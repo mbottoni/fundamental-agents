@@ -49,6 +49,15 @@ def price_history(sessions: int = 300) -> list[dict]:
     ]
 
 
+def segment_rows(newest: dict) -> list[dict]:
+    """Two years, newest first, with the provider's fields (seen 2026-11-28)."""
+    return [
+        {"symbol": "AAPL", "fiscalYear": year, "period": "FY", "reportedCurrency": "USD",
+         "date": f"{year}-09-26", "data": data}
+        for year, data in ((2026, newest), (2025, {"Last year": 1}))
+    ]
+
+
 @pytest.fixture
 def built_payload() -> dict:
     """What the orchestrator emits for a company with complete data."""
@@ -61,8 +70,8 @@ def built_payload() -> dict:
                 {"date": "2026-03-01", "close": 188.0, "high": 189.0, "low": 187.0, "volume": 4_000_000},
             ],
             "revenue_segments": {
-                "product": [{"date": "2025-09-30", "iPhone": 200_000, "Mac": 40_000}],
-                "geographic": [{"date": "2025-09-30", "Americas": 150_000}],
+                "product": segment_rows({"iPhone": 200_000, "Mac": 40_000}),
+                "geographic": segment_rows({"Americas": 150_000}),
             },
             "dividend_history": [{"date": "2026-02-10", "dividend": 0.25}],
         },
@@ -220,3 +229,27 @@ def test_every_technical_value_reaches_the_page(built_payload, section):
     values = ChartData.model_validate(built_payload).model_dump()[section]
     assert values
     assert all(value is not None for value in values.values()), values
+
+
+def test_revenue_segments_are_the_latest_years_and_nothing_else(built_payload):
+    """The year itself was charted as 100% of the revenue."""
+    assert built_payload["revenue_segments"] == {
+        "product": [
+            {"name": "iPhone", "value": 200_000.0},
+            {"name": "Mac", "value": 40_000.0},
+        ],
+        "geographic": [{"name": "Americas", "value": 150_000.0}],
+    }
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [None, [], {}, ["x"], [{"fiscalYear": 2026}], [{"fiscalYear": 2026, "data": None}],
+     [{"fiscalYear": 2026, "data": {"iPhone": None, "Mac": "n/a"}}]],
+)
+def test_without_usable_segments_there_is_no_chart(rows):
+    """No chart is better than a wrong one."""
+    built = Orchestrator._build_revenue_segments(
+        {"revenue_segments": {"product": rows, "geographic": rows}}
+    )
+    assert built == {"product": [], "geographic": []}
