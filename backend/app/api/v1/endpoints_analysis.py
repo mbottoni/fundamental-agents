@@ -7,6 +7,7 @@ from app import crud, models, schemas
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.db import get_db
+from app.services import provider_budget
 
 logger = logging.getLogger("stock_analyzer.api.analysis")
 
@@ -119,6 +120,13 @@ def start_analysis(
                 shared.id, job.id, request.ticker, current_user.id,
             )
             return job
+
+    # Only now: everything above is answered without the provider.
+    if not provider_budget.can_queue(db, current_user):
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=provider_budget.ANALYSIS_REFUSED,
+        )
 
     # Creating the row *is* the enqueue: the job table is the queue, and a
     # worker will claim this row. It no longer runs in the web process, so a

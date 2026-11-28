@@ -19,10 +19,12 @@ import json
 import logging
 import threading
 import time
+from contextvars import copy_context
 from typing import Any, Callable, Optional, Protocol
 
 import httpx
 
+from .budget import BUDGET, BudgetExhausted
 from .config import settings
 from .usage import USAGE
 
@@ -197,11 +199,22 @@ def identify(url: str) -> tuple[str, str]:
 
 
 class MarketDataClient:
-    """Fetches from FMP with retries and caching."""
+    """
+    Fetches from FMP with retries and caching.
 
-    def __init__(self, cache: Optional[CacheBackend] = None, use_cache: bool = True) -> None:
+    `limited=False` is only for a running analysis, which was admitted against
+    the shared quota before it started (services/provider_budget.py).
+    """
+
+    def __init__(
+        self,
+        cache: Optional[CacheBackend] = None,
+        use_cache: bool = True,
+        limited: bool = True,
+    ) -> None:
         self.cache = cache if cache is not None else CACHE
         self.use_cache = use_cache
+        self.limited = limited
 
     # ── HTTP ──────────────────────────────────────────────────
 
@@ -283,6 +296,10 @@ class MarketDataClient:
                 USAGE.add("fmp", endpoint, "cache_hits")
                 return PLAN_RESTRICTED if cached == _RESTRICTED_CACHE_VALUE else cached
 
+        # Past the cache, so data already here is served whatever is left.
+        if self.limited:
+            BUDGET.check()
+
         # The symbol goes in the label: "ratios-ttm refused" says nothing
         # without knowing for which listing.
         symbol = query.get("symbol")
@@ -310,6 +327,7 @@ class MarketDataClient:
         Run several fetches concurrently, returning what succeeded.
 
         A failing call yields None for its key rather than sinking the batch.
+        So does one the budget refuses: the rest may be in the cache.
         """
         from concurrent.futures import ThreadPoolExecutor
 
@@ -318,10 +336,17 @@ class MarketDataClient:
 
         results: dict[str, Any] = {}
         with ThreadPoolExecutor(max_workers=min(len(calls), max_workers)) as pool:
-            futures = {key: pool.submit(call) for key, call in calls.items()}
+            # A pool thread starts with an empty context, where a premium
+            # request would count as a free one. Each call needs its own copy:
+            # one context cannot be entered by two threads at once.
+            futures = {
+                key: pool.submit(copy_context().run, call) for key, call in calls.items()
+            }
             for key, future in futures.items():
                 try:
                     results[key] = future.result()
+                except BudgetExhausted:
+                    results[key] = None
                 except Exception as e:  # noqa: BLE001
                     logger.error("Concurrent fetch '%s' failed: %s", key, e, exc_info=True)
                     results[key] = None

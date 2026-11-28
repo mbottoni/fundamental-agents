@@ -28,7 +28,7 @@ from typing import Optional
 from .agents.orchestrator import Orchestrator
 from .core.config import logger as root_logger, settings
 from .core.db import SessionLocal
-from .services import health, job_queue
+from .services import health, job_queue, provider_budget
 from .services.provider_usage import UsageFlusher
 
 logger = logging.getLogger("stock_analyzer.worker")
@@ -72,6 +72,14 @@ def _run_one(job_id: int, ticker: str) -> None:
         job = crud.get_analysis_job(db, job_id)
         if job is None:
             logger.error("Claimed job %d vanished before it could run", job_id)
+            return
+
+        # Before every attempt, so a retry has to fit as well.
+        if not provider_budget.can_run(db, job):
+            logger.warning("Job %d (%s) not run: the free share is spent", job_id, ticker)
+            job_queue.requeue_or_fail(
+                db, job_id, provider_budget.ANALYSIS_REFUSED, retry=False
+            )
             return
 
         permanent = Orchestrator(ticker).run_analysis(db=db, job=job) is True
