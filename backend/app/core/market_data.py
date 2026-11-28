@@ -24,6 +24,7 @@ from typing import Any, Callable, Optional, Protocol
 import httpx
 
 from .config import settings
+from .usage import USAGE
 
 logger = logging.getLogger("stock_analyzer.market_data")
 
@@ -186,6 +187,15 @@ def cache_key(endpoint: str, params: dict[str, Any]) -> str:
     return "fmp:" + endpoint + ":" + json.dumps(scrubbed, sort_keys=True, default=str)
 
 
+def identify(url: str) -> tuple[str, str]:
+    """Which provider and endpoint a URL belongs to, for the usage counters."""
+    if url.startswith(FMP_BASE_URL + "/"):
+        return "fmp", url[len(FMP_BASE_URL) + 1:]
+    parsed = httpx.URL(url)
+    provider = "newsapi" if parsed.host.endswith("newsapi.org") else parsed.host
+    return provider, parsed.path.strip("/")
+
+
 class MarketDataClient:
     """Fetches from FMP with retries and caching."""
 
@@ -202,12 +212,18 @@ class MarketDataClient:
         Client errors other than 429 are permanent for this request (a bad
         symbol, a revoked key), so they fail fast rather than burning retries.
         """
+        provider, endpoint = identify(url)
         for attempt in range(MAX_RETRIES):
+            # Counted per attempt and before the answer is known: a retry
+            # spends quota like any other request, and one that times out may
+            # have reached the provider.
+            USAGE.add(provider, endpoint, "requests")
             try:
                 response = httpx.get(url, params=params, timeout=DEFAULT_TIMEOUT)
                 response.raise_for_status()
                 head = response.text[:200]
                 if any(marker in head for marker in RESTRICTED_MARKERS):
+                    USAGE.add(provider, endpoint, "restricted")
                     logger.warning(
                         "%s: not included in the current provider plan (%s)", label, head[:120]
                     )
@@ -217,6 +233,7 @@ class MarketDataClient:
                 except ValueError:
                     # A 200 that is not JSON is a provider-side problem, and
                     # retrying an unparseable body will not fix it.
+                    USAGE.add(provider, endpoint, "errors")
                     logger.error("%s: response was not valid JSON", label)
                     return None
             except httpx.HTTPStatusError as e:
@@ -225,11 +242,13 @@ class MarketDataClient:
                 if status_code == HTTP_PAYMENT_REQUIRED or any(
                     marker in head for marker in RESTRICTED_MARKERS
                 ):
+                    USAGE.add(provider, endpoint, "restricted")
                     logger.warning(
                         "%s: not included in the current provider plan (HTTP %d: %s)",
                         label, status_code, head[:120],
                     )
                     return PLAN_RESTRICTED
+                USAGE.add(provider, endpoint, "throttled" if status_code == 429 else "errors")
                 retryable = status_code == 429 or status_code >= 500
                 if not retryable or attempt == MAX_RETRIES - 1:
                     logger.error("%s: HTTP %d (giving up)", label, status_code)
@@ -238,6 +257,7 @@ class MarketDataClient:
                 logger.warning("%s: HTTP %d, retrying in %.1fs", label, status_code, delay)
                 time.sleep(delay)
             except httpx.RequestError as e:
+                USAGE.add(provider, endpoint, "errors")
                 if attempt == MAX_RETRIES - 1:
                     logger.error("%s: request failed (giving up): %s", label, e)
                     return None
@@ -260,6 +280,7 @@ class MarketDataClient:
             cached = self.cache.get(key)
             if cached is not _MISS:
                 logger.debug("Cache hit for %s", key)
+                USAGE.add("fmp", endpoint, "cache_hits")
                 return PLAN_RESTRICTED if cached == _RESTRICTED_CACHE_VALUE else cached
 
         # The symbol goes in the label: "ratios-ttm refused" says nothing

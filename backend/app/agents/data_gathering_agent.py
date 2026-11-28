@@ -31,9 +31,13 @@ from ..core.market_data import (
     TTL_STATEMENTS,
     MarketDataClient,
     cache_key,
+    identify,
 )
+from ..core.usage import USAGE
 
 logger = logging.getLogger("stock_analyzer.agents.data_gathering")
+
+NEWS_URL = "https://newsapi.org/v2/everything"
 
 # Why a ticker could not be gathered, in `raw_data["unavailable"]`. The first
 # three are facts about the ticker and will be the same on the next attempt;
@@ -157,10 +161,11 @@ class DataGatheringAgent:
         if self.use_cache:
             cached = self.client.cache.get(key)
             if cached is not _MISS:
+                USAGE.add(*identify(NEWS_URL), "cache_hits")
                 return cached
 
         articles = self.client.request(
-            "https://newsapi.org/v2/everything",
+            NEWS_URL,
             {
                 "q": query,
                 "apiKey": self.news_api_key,

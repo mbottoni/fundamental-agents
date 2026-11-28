@@ -230,10 +230,23 @@ def main() -> None:
     root_logger.info("Starting standalone analysis worker...")
     wait_for_schema()
     worker = Worker()
+
+    # Docker stops a container with SIGTERM. Python installs no handler for it,
+    # and the kernel ignores an unhandled one sent to a container's first
+    # process, so without this every deploy waited out the grace period and
+    # then killed the worker, idle or not, before it could finish anything.
+    # A running analysis still has only the grace period; past that it is
+    # killed, and reclaimed when its lease expires.
+    signal.signal(signal.SIGTERM, lambda *_: worker.stop())
+
+    flusher = UsageFlusher(SessionLocal)
+    flusher.start()
     try:
         worker.run_forever()
     except KeyboardInterrupt:
         worker.stop()
+    finally:
+        flusher.stop()
 
 
 if __name__ == "__main__":

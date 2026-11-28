@@ -106,6 +106,15 @@ class Settings(BaseSettings):
     WORKER_HEARTBEAT_SECONDS: int = 15
     WORKER_HEARTBEAT_STALE_SECONDS: int = 90
 
+    # --- Provider quota ---
+    # What the market-data plan allows in a day. Only used to say how much of
+    # it is gone; 0 turns the warning off. Change it with the plan.
+    PROVIDER_DAILY_QUOTA: int = 250
+    # Log a warning once this share of it has been used in the last 24 hours.
+    PROVIDER_USAGE_WARN_PERCENT: int = 80
+    # How often each process adds its request counts to the database.
+    PROVIDER_USAGE_FLUSH_SECONDS: int = 5
+
     # --- Caching (optional) ---
     # Set to share the market-data cache across gunicorn workers; without it
     # each worker keeps its own in-process cache.

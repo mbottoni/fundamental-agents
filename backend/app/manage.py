@@ -3,6 +3,7 @@ Things an operator does by hand, on the server.
 
     python -m app.manage verify <email>     mark an account's address as verified
     python -m app.manage users              list accounts
+    python -m app.manage usage              provider requests, last 24 hours
 
 In production, with docker compose:
 
@@ -17,11 +18,13 @@ log, means writing working tokens to the log; production does not do that.
 import sys
 
 from . import crud
+from .core.config import settings
 from .core.db import SessionLocal
 from .db import base as _models  # noqa: F401 - registers every model
 from .models.user import User
+from .services import provider_usage
 
-USAGE = "usage: python -m app.manage verify <email> | users"
+USAGE = "usage: python -m app.manage verify <email> | users | usage"
 
 
 def verify(email: str) -> int:
@@ -58,11 +61,36 @@ def users() -> int:
         db.close()
 
 
+def usage() -> int:
+    db = SessionLocal()
+    try:
+        used = provider_usage.requests_in_window(db)
+        rows = provider_usage.by_endpoint(db)
+    finally:
+        db.close()
+
+    print(f"FMP: {used} of {settings.PROVIDER_DAILY_QUOTA} daily requests, last 24 hours")
+    if not rows:
+        print("Nothing recorded.")
+        return 0
+    line = "{:<9} {:<30} {:>8} {:>9} {:>10} {:>6} {:>10} {:>8}"
+    print(line.format("provider", "endpoint", "requests", "throttled", "restricted", "errors",
+                      "cache hits", "hit rate"))
+    for row in rows:
+        lookups = row["requests"] + row["cache_hits"]
+        rate = f"{row['cache_hits'] / lookups:.0%}" if lookups else "-"
+        print(line.format(row["provider"], row["endpoint"], row["requests"], row["throttled"],
+                          row["restricted"], row["errors"], row["cache_hits"], rate))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "verify":
         return verify(argv[1])
     if argv == ["users"]:
         return users()
+    if argv == ["usage"]:
+        return usage()
     print(USAGE)
     return 2
 
