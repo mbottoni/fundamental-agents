@@ -760,10 +760,10 @@ export default function ReportPage() {
                   )}
 
                   {/* Support / Resistance */}
-                  {(cd.support_resistance?.support || cd.support_resistance?.resistance) && (
+                  {(cd.support_resistance?.support_20d || cd.support_resistance?.resistance_20d) && (
                     <div className="grid grid-cols-2 gap-4">
-                      <Stat label="Support Level" value={fmtCurrency(cd.support_resistance.support)} color="text-emerald-400" />
-                      <Stat label="Resistance Level" value={fmtCurrency(cd.support_resistance.resistance)} color="text-red-400" />
+                      <Stat label="Support (20-day low)" value={fmtCurrency(cd.support_resistance.support_20d)} color="text-emerald-400" />
+                      <Stat label="Resistance (20-day high)" value={fmtCurrency(cd.support_resistance.resistance_20d)} color="text-red-400" />
                     </div>
                   )}
                 </div>

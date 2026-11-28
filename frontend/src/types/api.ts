@@ -581,7 +581,12 @@ export interface paths {
         };
         /**
          * Get Stock List Detail
-         * @description Return a curated stock list with live quotes for each ticker.
+         * @description Return a curated stock list with a recent price for each ticker.
+         *
+         *     From company profiles, so a price can be up to six hours old. `batch-quote`
+         *     is not in the current plan, and neither are many single quotes (GOOGL,
+         *     MNST), while profiles are answered for those too. They are also cached for
+         *     longer, and shared with the analyses.
          */
         get: operations["get_stock_list_detail_api_v1_market_lists__list_id__get"];
         put?: never;
@@ -633,7 +638,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sector Performance */
+        /**
+         * Sector Performance
+         * @description How each sector moved on the latest trading day, in percent.
+         *
+         *     The provider gives one exchange per request, NASDAQ unless told otherwise.
+         */
         get: operations["sector_performance_api_v1_market_sector_performance_get"];
         put?: never;
         post?: never;
@@ -919,12 +929,14 @@ export interface components {
         };
         /** BollingerBands */
         BollingerBands: {
-            /** Lower */
-            lower: number | null;
-            /** Middle */
-            middle: number | null;
-            /** Upper */
-            upper: number | null;
+            /** Bb Bandwidth */
+            bb_bandwidth: number | null;
+            /** Bb Lower */
+            bb_lower: number | null;
+            /** Bb Middle */
+            bb_middle: number | null;
+            /** Bb Upper */
+            bb_upper: number | null;
         };
         /**
          * ChartData
@@ -1067,14 +1079,17 @@ export interface components {
             /** Signal Line */
             signal_line: number | null;
         };
-        /** Momentum */
+        /**
+         * Momentum
+         * @description Rate of change over 5, 20 and 60 sessions, in percent.
+         */
         Momentum: {
-            /** Price Momentum 1M */
-            price_momentum_1m: number | null;
-            /** Price Momentum 3M */
-            price_momentum_3m: number | null;
-            /** Price Momentum 6M */
-            price_momentum_6m: number | null;
+            /** Roc 20D */
+            roc_20d: number | null;
+            /** Roc 5D */
+            roc_5d: number | null;
+            /** Roc 60D */
+            roc_60d: number | null;
         };
         /** MovingAverages */
         MovingAverages: {
@@ -1286,12 +1301,19 @@ export interface components {
              */
             value: number;
         };
-        /** SupportResistance */
+        /**
+         * SupportResistance
+         * @description The lowest low and highest high of the last 20 and 252 sessions.
+         */
         SupportResistance: {
-            /** Resistance */
-            resistance: number | null;
-            /** Support */
-            support: number | null;
+            /** Resistance 20D */
+            resistance_20d: number | null;
+            /** Resistance 52W */
+            resistance_52w: number | null;
+            /** Support 20D */
+            support_20d: number | null;
+            /** Support 52W */
+            support_52w: number | null;
         };
         /** Token */
         Token: {
@@ -1347,10 +1369,12 @@ export interface components {
         };
         /** VolumeProfile */
         VolumeProfile: {
-            /** Avg Volume */
-            avg_volume: number | null;
-            /** Relative Volume */
-            relative_volume: number | null;
+            /** Avg Volume 20 */
+            avg_volume_20: number | null;
+            /** Avg Volume 50 */
+            avg_volume_50: number | null;
+            /** Volume Trend */
+            volume_trend: string | null;
         };
         /** WatchlistItem */
         WatchlistItem: {

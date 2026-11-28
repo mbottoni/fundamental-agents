@@ -213,33 +213,32 @@ class Orchestrator:
 
     @staticmethod
     def _build_revenue_segments(raw_data: dict) -> dict:
-        """Extract revenue segment data for pie/bar charts."""
-        segments = raw_data.get("revenue_segments", {})
-        result: dict[str, Any] = {"product": [], "geographic": []}
+        """The latest year's revenue by product and by region, for the charts."""
+        segments = raw_data.get("revenue_segments") or {}
+        return {
+            kind: Orchestrator._latest_segments(segments.get(kind))
+            for kind in ("product", "geographic")
+        }
 
-        # Product segments - FMP returns list of dicts per year
-        product_data = segments.get("product", [])
-        if product_data and isinstance(product_data, list) and len(product_data) > 0:
-            latest = product_data[0] if isinstance(product_data[0], dict) else {}
-            for k, v in latest.items():
-                if k not in ("date", "symbol") and v is not None:
-                    try:
-                        result["product"].append({"name": k, "value": float(v)})
-                    except (TypeError, ValueError):
-                        pass
+    @staticmethod
+    def _latest_segments(rows: Any) -> list[dict[str, Any]]:
+        """
+        The segments of the newest row.
 
-        # Geographic segments
-        geo_data = segments.get("geographic", [])
-        if geo_data and isinstance(geo_data, list) and len(geo_data) > 0:
-            latest = geo_data[0] if isinstance(geo_data[0], dict) else {}
-            for k, v in latest.items():
-                if k not in ("date", "symbol") and v is not None:
-                    try:
-                        result["geographic"].append({"name": k, "value": float(v)})
-                    except (TypeError, ValueError):
-                        pass
-
-        return result
+        Only from `data`, where the provider puts them. Beside it are facts
+        about the row, and `fiscalYear` is a number: taking every number in the
+        row charted the year 2026 as the whole of the company's revenue.
+        """
+        if not isinstance(rows, list) or not rows or not isinstance(rows[0], dict):
+            return []
+        data = rows[0].get("data")
+        if not isinstance(data, dict):
+            return []
+        return [
+            {"name": name, "value": float(value)}
+            for name, value in data.items()
+            if isinstance(value, (int, float)) and not isinstance(value, bool)
+        ]
 
     @staticmethod
     def _build_dividend_history(raw_data: dict) -> list[dict]:

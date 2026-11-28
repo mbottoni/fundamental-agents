@@ -18,7 +18,9 @@ interface Mover {
 
 interface SectorData {
   sector: string;
-  changesPercentage: string;
+  changesPercentage: number;
+  date: string | null;
+  exchange: string | null;
 }
 
 type TabKey = 'gainers' | 'losers' | 'active';
@@ -74,7 +76,12 @@ function MarketPageContent() {
 
         {/* Sector Performance */}
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-8">
-          <h2 className="text-xl font-bold mb-4">Sector Performance</h2>
+          <h2 className="text-xl font-bold mb-1">Sector Performance</h2>
+          <p className="text-sm text-gray-500 mb-4">
+            {sectors[0]?.date
+              ? `Average change among ${sectors[0].exchange || 'listed'} companies on ${sectors[0].date}`
+              : 'Average change by sector'}
+          </p>
           <PanelState
             loading={loading}
             error={error}
@@ -84,7 +91,7 @@ function MarketPageContent() {
           >
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {sectors.map((s) => {
-                const pct = parseFloat(s.changesPercentage);
+                const pct = s.changesPercentage;
                 const isPositive = pct >= 0;
                 return (
                   <div key={s.sector} className="flex items-center justify-between bg-gray-800/50 border border-gray-800 rounded-xl px-4 py-3">
