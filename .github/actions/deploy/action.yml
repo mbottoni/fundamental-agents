@@ -1,8 +1,8 @@
 name: Deploy to the server
 description: >
-  Copy the compose file, Caddyfile and backup script from the checked-out
-  commit to the server, start the given image tag, and fail unless /healthz
-  reports ok for that version. Used by the automatic deploy in ci.yml and by
+  Copy the compose file, site and scripts from the checked-out commit to the
+  server, start the given image tag, install the site into the shared Caddy,
+  and fail unless /healthz reports ok for that version. Used by the automatic deploy in ci.yml and by
   the manual deploy/rollback workflow, so both ship exactly the same way.
 
 inputs:
@@ -31,10 +31,27 @@ inputs:
     description: Directory on the server holding the compose file and .env.prod
     required: false
     default: /opt/fundamental-agents
+  user:
+    description: >
+      User to connect as. Not the neighbour's deploy user: `docker login` and
+      `docker logout` share one file per user, so two deploys running at once
+      as the same user could log each other out halfway through a pull.
+    required: false
+    default: deploy-fa
 
 runs:
   using: composite
   steps:
+    # Commits from before the shared server carry a Caddy of their own, which
+    # would fight the running one for ports 80 and 443.
+    - name: Check this commit can run on the shared server
+      shell: bash
+      run: |
+        if [ ! -f site.caddy ] || [ ! -f ops/install-site.sh ]; then
+          echo "This commit predates the shared server and cannot be deployed to it."
+          exit 1
+        fi
+
     - name: Configure SSH
       shell: bash
       env:
@@ -46,42 +63,48 @@ runs:
         chmod 600 ~/.ssh/id_ed25519
         printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
 
-    - name: Copy compose file, Caddyfile and backup script
+    - name: Copy the compose file, site and scripts
       shell: bash
       env:
-        HOST: ${{ inputs.host }}
+        TARGET: ${{ inputs.user }}@${{ inputs.host }}
         APP_DIR: ${{ inputs.app-dir }}
       run: |
-        scp docker-compose.prod.yml Caddyfile "deploy@$HOST:$APP_DIR/"
-        # Older commits (a rollback target) may predate the backup service.
-        if [ -f ops/backup.sh ]; then
-          scp ops/backup.sh "deploy@$HOST:$APP_DIR/backup.sh"
-          ssh "deploy@$HOST" "mkdir -p $APP_DIR/backups"
-        fi
+        scp docker-compose.prod.yml site.caddy ops/backup.sh ops/install-site.sh "$TARGET:$APP_DIR/"
+        ssh "$TARGET" "mkdir -p $APP_DIR/backups"
 
     # The job's own token authenticates the pull, so the server needs no
     # long-lived registry credential and the packages can stay private.
     - name: Pull and restart
       shell: bash
       env:
-        HOST: ${{ inputs.host }}
+        TARGET: ${{ inputs.user }}@${{ inputs.host }}
         APP_DIR: ${{ inputs.app-dir }}
         IMAGE_TAG: ${{ inputs.image-tag }}
         REGISTRY_USER: ${{ inputs.registry-user }}
         REGISTRY_TOKEN: ${{ inputs.registry-token }}
       run: |
-        printf '%s' "$REGISTRY_TOKEN" | ssh "deploy@$HOST" \
+        printf '%s' "$REGISTRY_TOKEN" | ssh "$TARGET" \
           "docker login ghcr.io -u '$REGISTRY_USER' --password-stdin >/dev/null"
         # The tag is recorded in .env.prod so a reboot brings back this
         # version, not :latest. Unused images newer than three days are kept,
         # so the previous release is still on disk when a rollback is needed.
-        ssh "deploy@$HOST" "cd $APP_DIR \
+        # The label keeps the clean-up to this app's images.
+        ssh "$TARGET" "cd $APP_DIR \
           && export IMAGE_TAG=$IMAGE_TAG \
           && docker compose -f docker-compose.prod.yml --env-file .env.prod pull -q api web \
           && docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --remove-orphans \
           && sed -i '/^IMAGE_TAG=/d' .env.prod && echo IMAGE_TAG=$IMAGE_TAG >> .env.prod \
           ; status=\$?; docker logout ghcr.io >/dev/null; \
-          docker image prune -af --filter until=72h >/dev/null; exit \$status"
+          docker image prune -af --filter until=72h --filter label=app=fundamental-agents >/dev/null; exit \$status"
+
+    # After the containers, so Caddy is never pointed at something that has
+    # not been started.
+    - name: Install the site into the shared Caddy
+      shell: bash
+      env:
+        TARGET: ${{ inputs.user }}@${{ inputs.host }}
+        APP_DIR: ${{ inputs.app-dir }}
+      run: ssh "$TARGET" "bash $APP_DIR/install-site.sh"
 
     # A deploy that leaves the site down must fail the run, not pass it. And
     # "ok" from the previous version is not success: wait until the version

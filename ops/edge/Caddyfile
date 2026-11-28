@@ -1,0 +1,8 @@
+# Stand-in for the Caddy this app shares on the server (terror-reco's), used by
+# the smoke test and `make prod-up`. Like the real one, it serves a site of its
+# own, named by its own SITE_ADDRESS, and imports everyone else's.
+{$SITE_ADDRESS} {
+	respond "neighbour ok"
+}
+
+import /etc/caddy/sites/*.caddy

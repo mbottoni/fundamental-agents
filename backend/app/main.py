@@ -216,7 +216,7 @@ app.add_middleware(RateLimitMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 
 # CORS
-# In production the site and the API share one origin (see the Caddyfile), so
+# In production the site and the API share one origin (see site.caddy), so
 # no cross-origin request is expected at all. The local development origins
 # are allowed in development only.
 allowed_origins = [settings.FRONTEND_URL]

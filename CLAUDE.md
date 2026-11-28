@@ -44,7 +44,7 @@ make shell-db                                 # psql -U user -d stock-analyzer
 Production stack, run locally from images built here (needs a `.env.prod`, see `.env.prod.example`):
 
 ```bash
-make prod-up        # build both images, start api + worker + web + db + caddy on :8080
+make prod-up        # build both images, start api + worker + web + db + a stand-in Caddy on :8080
 make prod-up PROD_PORT=18080
 make smoke          # what CI runs before pushing an image (ops/smoke-test.sh)
 make prod-logs / prod-down
@@ -100,8 +100,10 @@ When adding an agent: write the class with `run()`, instantiate it in `Orchestra
 
 ### Production stack
 
-`docker-compose.prod.yml` runs five services from two images: `api` and `worker` (the backend image; the worker is `python -m app.worker`), `web` (Next.js standalone), `db`, and `caddy`. It has no `build:` sections: the server holds the compose file, the `Caddyfile` and `.env.prod`, and pulls `ghcr.io/mbottoni/fundamental-agents-{api,web}:${IMAGE_TAG}`.
+`docker-compose.prod.yml` runs four services (and a backup job): `api` and `worker` (the backend image; the worker is `python -m app.worker`), `web` (Next.js standalone) and `db`. It has no `build:` sections: the server holds the compose file, `site.caddy`, two scripts and `.env.prod`, and pulls `ghcr.io/mbottoni/fundamental-agents-{api,web}:${IMAGE_TAG}`.
 
+- **The server and its Caddy are shared with terror-reco**, so a mistake here can take down someone else's site. terror-reco's stack owns ports 80 and 443, creates the `edge` network and imports `/opt/caddy-sites/*.caddy`; nothing here may publish a port. Only `api` and `web` join `edge`, under aliases of their own (`fundamental-agents-*`), and every service keeps a `mem_limit`.
+- **`site.caddy` reaches that Caddy only through `ops/install-site.sh`**, which validates the whole configuration and puts the old file back on failure. Keep the `__SITE_ADDRESS__` placeholder: `{$SITE_ADDRESS}` would be terror-reco's address. `ops/edge` is the stand-in used locally and in CI, with a neighbour site the smoke test checks is never harmed.
 - **One hostname.** Caddy sends `/api/*` and `/healthz` to the API and everything else to the frontend, so the browser never makes a cross-origin request and the backend's `/docs` and `/openapi.json` are not reachable from outside. `SITE_ADDRESS` in `.env.prod` is the only place the domain appears.
 - **Nothing the frontend needs may be a `NEXT_PUBLIC_*` runtime variable.** Next.js writes those into the bundle at build time; setting them on the container does nothing. The API base is the relative path `/api/v1` (a build argument in `frontend/Dockerfile`), and checkout navigates to the URL the backend returns rather than loading Stripe with a publishable key. Both were bugs of exactly this kind.
 - **One API process.** No gunicorn, no worker count: analyses run in the `worker` service, and the in-process cache, the alert sweep and the start-up migration each need to exist once.
@@ -110,9 +112,9 @@ When adding an agent: write the class with `run()`, instantiate it in `Orchestra
 
 ### Deploying
 
-`docs/deployment.md` is the guide. In short: a push to `main` runs `.github/workflows/ci.yml` (tests, then `images`, then `deploy`). `images` builds both images and runs `ops/smoke-test.sh`, which starts the real `docker-compose.prod.yml` behind Caddy and checks health, routing, a register-and-sign-in round trip, image resizing and non-root users; nothing is pushed to GHCR unless it passes. `deploy` (skipped until the `DEPLOY_URL` variable exists) uses the composite action in `.github/actions/deploy`, shared with the manual deploy/rollback workflow `deploy.yml`, and waits for `/healthz` to report `ok` **with the version just deployed**: "ok" from the previous version is not success.
+`docs/deployment.md` is the guide. In short: a push to `main` runs `.github/workflows/ci.yml` (tests, then `images`, then `deploy`). `images` builds both images and runs `ops/smoke-test.sh`, which starts the real `docker-compose.prod.yml` behind the stand-in Caddy and checks health, routing, a register-and-sign-in round trip, image resizing and non-root users; nothing is pushed to GHCR unless it passes. `deploy` (skipped until the `DEPLOY_URL` variable exists) uses the composite action in `.github/actions/deploy`, shared with the manual deploy/rollback workflow `deploy.yml`, and waits for `/healthz` to report `ok` **with the version just deployed**: "ok" from the previous version is not success.
 
-A change to the compose file, the Caddyfile or either Dockerfile is tested by running `make prod-build && make smoke`, not by reading it.
+A change to the compose file, `site.caddy`, `install-site.sh` or either Dockerfile is tested by running `make prod-build && make smoke`, not by reading it.
 
 ### API layer
 

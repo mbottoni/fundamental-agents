@@ -1,8 +1,22 @@
 # Deployment
 
-How this project is deployed: one server running Docker Compose, shipped by GitHub Actions on every push to `main`.
+How this project is deployed: Docker Compose on the server it shares with [terror-reco](https://github.com/mbottoni/terror-reco), shipped by GitHub Actions on every push to `main`.
 
-Production is a single server running `docker-compose.prod.yml`: the API, the analysis worker, the Next.js frontend, Postgres 17 and Caddy, which obtains and renews the HTTPS certificate.
+`docker-compose.prod.yml` runs the API, the analysis worker, the Next.js frontend and Postgres 17. It has no Caddy: **terror-reco's Caddy** owns ports 80 and 443, obtains the certificates, and serves both sites.
+
+## Sharing the server
+
+| | |
+|---|---|
+| Shared | The machine and its backups, the Caddy container, and the Docker network `edge`, which terror-reco's stack creates |
+| Separate | Compose project, database, database dumps, `.env.prod`, directory, deploy user and SSH key |
+
+- Only `api` and `web` join `edge`, under the aliases `fundamental-agents-api` and `fundamental-agents-web`. If the network does not exist this stack refuses to start.
+- `site.caddy` is this app's site. On each deploy `ops/install-site.sh` fills in `SITE_ADDRESS`, writes the result to `/opt/caddy-sites/fundamental-agents.caddy`, runs `caddy validate` on the **whole** configuration and reloads Caddy. If either step fails it puts the old file back and the deploy fails. This matters because a broken file there would stop Caddy from starting the next time it restarts, and take terror-reco down with it. Do not edit that file by hand.
+- `site.caddy` must never use Caddy's own `{$SITE_ADDRESS}`: in the shared Caddy that is terror-reco's address.
+- Each service has a memory limit, 2.4 GB in total. The server had 2.8 GB available when they were set (2026-11-28). Measured locally: about 260 MB for the whole stack when idle, and a 106 MB peak for one process gathering AAPL's data and running the metrics, technical, risk and peer agents.
+
+What sharing costs: if the server or that Caddy is down, both sites are. Rolling **terror-reco** back to a version from before it had the import and the network takes this site offline. And the separate deploy users keep the two deploys out of each other's way, but do not isolate the apps: access to Docker is access to the whole server, so either deploy key can control both.
 
 ## Deploying
 
@@ -13,8 +27,8 @@ Production is a single server running `docker-compose.prod.yml`: the API, the an
 | `backend-test` | The test suite, with a PostgreSQL service for the tests only PostgreSQL can run (queue locking, exact schema drift) |
 | `frontend-build` | Lint and build |
 | `types-check` | Regenerates the frontend's API types and fails if the committed file is stale |
-| `images` | Builds both images, then runs `ops/smoke-test.sh`: the real compose file behind Caddy, with production settings. Pushes to GHCR only from `main`, and only if the smoke test passed |
-| `deploy` | Copies `docker-compose.prod.yml`, `Caddyfile` and `ops/backup.sh` to the server, pulls the new images, restarts the stack, and fails the run unless `/healthz` reports `ok` **for the commit just deployed** |
+| `images` | Builds both images, then runs `ops/smoke-test.sh`: the real compose file and site behind a stand-in for the shared Caddy, with production settings. Pushes to GHCR only from `main`, and only if the smoke test passed |
+| `deploy` | Copies `docker-compose.prod.yml`, `site.caddy`, `ops/backup.sh` and `ops/install-site.sh` to the server, pulls the new images, restarts the stack, installs the site, and fails the run unless `/healthz` reports `ok` **for the commit just deployed** |
 
 The `deploy` job is skipped until the `DEPLOY_URL` variable is set, so the repository can be worked on before a server exists.
 
@@ -24,6 +38,8 @@ The images are `ghcr.io/mbottoni/fundamental-agents-api` and `ghcr.io/mbottoni/f
 
 `ops/smoke-test.sh <tag> [expected-version]` starts the stack from a scratch directory laid out like the server and requires:
 
+- a second site on the same Caddy to keep answering, including after Caddy restarts, while a duplicate address, an invalid address and a broken site file are each refused and the old file put back;
+- only `api`, `web` and Caddy to be on the shared network, and every service to have a memory limit;
 - `/healthz` through Caddy to report `ok`: database reachable, migrations applied, worker alive;
 - the version reported to be the commit that was built;
 - `/` to answer, `/api/*` to reach the backend, `/docs` and `/openapi.json` not to;
@@ -42,7 +58,7 @@ Actions → *Deploy a chosen version* → *Run workflow*, and enter the full com
 gh workflow run deploy.yml -f image_tag=<sha>
 ```
 
-It runs the images CI already built for that commit, with that commit's compose file and Caddyfile, and applies the same health check. Images from the last three days stay on the server, so a recent rollback downloads nothing.
+It runs the images CI already built for that commit, with that commit's compose file and site, and applies the same health check. Commits from before the shared server are refused: their stack has its own Caddy, which would fight the running one for ports 80 and 443. Images from the last three days stay on the server, so a recent rollback downloads nothing.
 
 **It does not roll the database back.** Migrations only run forward. An older image on a newer schema starts: the app leaves a database newer than itself alone, and `/healthz` reports `"migrations": "ahead"`, which counts as healthy. It works as long as the revisions in between only added things. Before rolling back across a revision that removed or renamed something, read `backend/alembic/versions/` between the two commits.
 
@@ -50,34 +66,44 @@ It runs the images CI already built for that commit, with that commit's compose 
 
 | Thing | Location |
 |-------|----------|
-| Code, compose file, Caddyfile | this repository |
+| Code, compose file, `site.caddy` | this repository |
+| Ports 80 and 443, the `edge` network, the import of `/opt/caddy-sites` | the terror-reco repository |
+| This app's installed site | `/opt/caddy-sites/fundamental-agents.caddy` on the server |
 | `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` | GitHub Actions secrets |
 | `DEPLOY_URL` (the site's origin; the health check uses it) | GitHub Actions variable |
 | App secrets, `SITE_ADDRESS`, the database password | `/opt/fundamental-agents/.env.prod` on the server |
 | Database | `fundamental-agents_pgdata` Docker volume on the server |
 | Database dumps | `/opt/fundamental-agents/backups/` on the server, and the bucket once configured |
-| TLS certificates | `fundamental-agents_caddy_data` Docker volume on the server |
+| TLS certificates, for both sites | `terror-reco_caddy_data` Docker volume on the server |
 
-## Setting up a new server
+## Setting up the server
 
-1. Ubuntu 24.04 with Docker. Firewall open on 22, 80 and 443 only. Docker publishes ports past `ufw`, which is why only Caddy has a `ports:` entry in the compose file; use the provider's cloud firewall as well.
-2. A `deploy` user in the `docker` group, owning `/opt/fundamental-agents`:
+terror-reco's side comes first: its stack must be deployed with the `edge` network and the `/opt/caddy-sites` import (see "Other apps on this server" in its deployment guide). That deploy recreates Caddy, so terror-reco is unreachable for a few seconds.
+
+1. Check it is in place:
 
    ```bash
-   adduser --disabled-password --gecos "" deploy
-   usermod -aG docker deploy
-   install -d -o deploy -g deploy /opt/fundamental-agents
-   install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+   docker network inspect edge --format '{{.Name}}'
+   docker exec terror-reco-caddy-1 grep import /etc/caddy/Caddyfile
    ```
 
-3. A key pair for deploys. The private half becomes the `DEPLOY_SSH_KEY` secret; the public half goes in `/home/deploy/.ssh/authorized_keys`:
+2. A `deploy-fa` user in the `docker` group, owning `/opt/fundamental-agents` and `/opt/caddy-sites`. It is not terror-reco's `deploy` user: `docker login` and `docker logout` share one file per user, so two deploys at once could log each other out halfway through a pull. Docker may already have created `/opt/caddy-sites` as root; this also changes its owner:
+
+   ```bash
+   adduser --disabled-password --gecos "" deploy-fa
+   usermod -aG docker deploy-fa
+   install -d -o deploy-fa -g deploy-fa /opt/fundamental-agents /opt/caddy-sites
+   install -d -m 700 -o deploy-fa -g deploy-fa /home/deploy-fa/.ssh
+   ```
+
+3. A key pair for deploys. The private half becomes the `DEPLOY_SSH_KEY` secret; the public half goes in `/home/deploy-fa/.ssh/authorized_keys` (mode 600, owned by `deploy-fa`). Not terror-reco's key:
 
    ```bash
    ssh-keygen -t ed25519 -N "" -C "github-deploy" -f deploy_key
    ssh-keyscan -t ed25519 <server address>     # this output is DEPLOY_KNOWN_HOSTS
    ```
 
-4. `/opt/fundamental-agents/.env.prod`, mode 600, owned by `deploy`. Start from `.env.prod.example`. The stack needs at least:
+4. `/opt/fundamental-agents/.env.prod`, mode 600, owned by `deploy-fa`. Start from `.env.prod.example`. The stack needs at least:
 
    ```bash
    SITE_ADDRESS=example.com
@@ -95,9 +121,11 @@ It runs the images CI already built for that commit, with that commit's compose 
 
    `POSTGRES_PASSWORD` is placed inside the database URL, so keep it to letters and digits. Use Stripe **test** keys until the go-live checklist is done.
 
-5. Point the name's `A` record at the server. Caddy asks for the certificate on the first request, so the name must resolve first.
+5. Point the name's `A` record at the server. Caddy asks for the certificate as soon as the site is installed, so the name must resolve first.
 6. In GitHub: the three `DEPLOY_*` secrets, the `DEPLOY_URL` variable (`https://example.com`), and an environment named `production`.
 7. Push to `main`, or run the `CI` workflow by hand.
+
+**To move to a server of its own**, something there has to play terror-reco's part: a Caddy on ports 80 and 443 that creates `edge` and imports `/opt/caddy-sites/*.caddy`. `ops/edge` is a minimal example of one, for local use: it publishes plain HTTP only and keeps no certificates. `EDGE_CADDY_CONTAINER` and `EDGE_SITES_DIR` in `.env.prod` tell `install-site.sh` where to find it.
 
 The first start creates the database and applies every migration. Then run one real analysis: the test suite stubs every provider call, so this is the first time the deployed code talks to the market-data provider.
 
@@ -219,7 +247,7 @@ make smoke                         # the checks CI runs, against the images just
 make prod-down
 ```
 
-`SITE_ADDRESS=:80` makes Caddy serve plain HTTP and ask for no certificate.
+`SITE_ADDRESS=:80` makes Caddy serve plain HTTP and ask for no certificate. The Caddy is the stand-in in `ops/edge`, which also serves a second site: `curl -H 'Host: neighbour.test' localhost:8080`.
 
 ## Uptime check
 

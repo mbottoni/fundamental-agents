@@ -217,8 +217,8 @@ jobs:
 
   # ── Deploy (main only) ─────────────────────────────────────
   # Ships the images just pushed to the server. The server holds only
-  # docker-compose.prod.yml, the Caddyfile and .env.prod; everything else
-  # comes from this repository. Skipped until a server is configured: set the
+  # docker-compose.prod.yml, site.caddy, two scripts and .env.prod; everything
+  # else comes from this repository. Skipped until a server is configured: set the
   # DEPLOY_URL variable (and the three DEPLOY_* secrets) to turn it on.
   deploy:
     needs: images
