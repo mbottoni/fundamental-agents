@@ -6,7 +6,7 @@ and NewsAPI.
 
 Two things matter here beyond the raw fetching:
 
-* **Concurrency.** An analysis needs eleven separate responses. Issued serially
+* **Concurrency.** An analysis needs 20 or more separate responses. Issued serially
   they dominate the runtime of the whole pipeline, so they are fanned out
   across a small thread pool.
 * **Shared transport.** Retries, backoff and caching live in

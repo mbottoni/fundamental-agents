@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     #   open    anyone
     #   invite  only the addresses in REGISTRATION_ALLOWLIST (comma-separated)
     #   closed  nobody
-    # The market-data plan allows 250 requests a day and an analysis costs about
-    # eleven, so a handful of new free accounts can spend the day's quota for
+    # The market-data plan allows 250 requests a day and a fresh analysis costs
+    # 20 to 27, so a handful of new free accounts can spend the day's quota for
     # everyone, paying users included. A new deployment should start on invite.
     REGISTRATION_MODE: Literal["open", "invite", "closed"] = "open"
     REGISTRATION_ALLOWLIST: str = ""
@@ -84,7 +84,7 @@ class Settings(BaseSettings):
     EMAILS_FROM_ADDRESS: str = "noreply@stockanalyzer.ai"
 
     # --- Analysis queue ---
-    # How many analyses one worker runs at once. Each fans out ~11 provider
+    # How many analyses one worker runs at once. Each makes 20 or more provider
     # requests, so this is the main defence against walking into the provider's
     # rate limit; raise it only alongside the quota.
     ANALYSIS_WORKER_CONCURRENCY: int = 2

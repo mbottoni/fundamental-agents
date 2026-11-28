@@ -38,7 +38,7 @@ def get_recent_complete_job(
     """
     The user's most recent completed analysis of a ticker, if it is fresh.
 
-    Re-running the same ticker minutes later costs a full pipeline pass, eleven
+    Re-running the same ticker minutes later costs a full pipeline pass, 20 or more
     provider requests and one of the user's daily analyses, to produce the same
     report from the same quarterly filings.
     """
@@ -51,7 +51,7 @@ def get_reusable_job(db: Session, ticker: str, within_hours: int) -> Optional[An
 
     The pipeline's output depends only on the ticker and the provider data
     behind it — nothing in a report is specific to who asked for it — so two
-    users analysing the same ticker an hour apart were spending eleven provider
+    users analysing the same ticker an hour apart were spending 20 or more provider
     requests each to build byte-identical documents. Against a 250 call/day
     quota that is the difference between serving twenty analyses a day and
     serving hundreds.

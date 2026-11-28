@@ -12,7 +12,7 @@ the web process, which meant:
     mark everything mid-flight as failed on the next boot, and the user was told
     to run it again — spending another of their daily analyses.
   * **No retries.** One transient provider failure killed the whole job.
-  * **No bound on concurrency.** Each analysis fans out around eleven provider
+  * **No bound on concurrency.** Each analysis makes 20 or more provider
     requests; twenty simultaneous users meant ~220 in flight against a 250/day
     quota, and the retry-on-429 logic then amplified it.
 

@@ -14,7 +14,7 @@ worker comes up next reclaims them — but a standalone worker keeps working
 through an API restart instead of stopping.
 
 Concurrency is capped at ANALYSIS_WORKER_CONCURRENCY. That cap is the point:
-each analysis fans out around eleven provider requests, so unbounded parallelism
+each analysis makes 20 or more provider requests, so unbounded parallelism
 walks straight into the provider's rate limit and the daily quota.
 """
 
