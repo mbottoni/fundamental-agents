@@ -5,6 +5,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
+from app.core.budget import PREMIUM
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.security import decode_access_token
@@ -53,3 +54,15 @@ def get_current_user(
         db.refresh(user)
 
     return user
+
+
+async def note_premium(current_user: models.User = Depends(get_current_user)) -> None:
+    """
+    Record whose request this is, for the provider budget (core/budget.py).
+
+    On every router that can reach the provider. It has to be `async`: FastAPI
+    runs a sync dependency in a thread with its own copy of the context, so
+    what it sets never reaches the endpoint. It is set for free accounts too,
+    so that nothing can be carried over from an earlier request.
+    """
+    PREMIUM.set(current_user.subscription_status == "active")

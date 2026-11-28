@@ -27,6 +27,8 @@ from .api.v1 import (
     endpoints_stripe,
     endpoints_watchlist,
 )
+from .api.deps import note_premium
+from .core.budget import BudgetExhausted
 from .core.config import logger, settings
 from .core.db import engine, get_db
 from .core.rate_limit import RateLimitMiddleware
@@ -216,6 +218,12 @@ app = FastAPI(
     openapi_url=None if settings.is_production else "/openapi.json",
 )
 
+
+@app.exception_handler(BudgetExhausted)
+async def budget_exhausted(request: Request, exc: BudgetExhausted) -> JSONResponse:
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
 # Rate limiting. See app/core/rate_limit.py — the previous slowapi wiring
 # never counted a single request.
 app.add_middleware(RateLimitMiddleware)
@@ -240,18 +248,21 @@ app.add_middleware(
 
 # ── Routers ───────────────────────────────────────────────────
 
+# Routers whose endpoints can reach the market-data provider.
+spends_quota = [Depends(note_premium)]
+
 app.include_router(endpoints_auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(endpoints_analysis.router, prefix="/api/v1/analysis", tags=["Analysis"])
 app.include_router(endpoints_reports.router, prefix="/api/v1/reports", tags=["Reports"])
 app.include_router(endpoints_stripe.router, prefix="/api/v1/stripe", tags=["Stripe"])
-app.include_router(endpoints_dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboard"])
+app.include_router(endpoints_dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboard"], dependencies=spends_quota)
 app.include_router(endpoints_watchlist.router, prefix="/api/v1/watchlist", tags=["Watchlist"])
-app.include_router(endpoints_compare.router, prefix="/api/v1/compare", tags=["Compare"])
-app.include_router(endpoints_screener.router, prefix="/api/v1/screener", tags=["Screener"])
-app.include_router(endpoints_chart.router, prefix="/api/v1/chart", tags=["Chart"])
-app.include_router(endpoints_market.router, prefix="/api/v1/market", tags=["Market"])
-app.include_router(endpoints_history.router, prefix="/api/v1/history", tags=["History"])
-app.include_router(endpoints_alerts.router, prefix="/api/v1/alerts", tags=["Alerts"])
+app.include_router(endpoints_compare.router, prefix="/api/v1/compare", tags=["Compare"], dependencies=spends_quota)
+app.include_router(endpoints_screener.router, prefix="/api/v1/screener", tags=["Screener"], dependencies=spends_quota)
+app.include_router(endpoints_chart.router, prefix="/api/v1/chart", tags=["Chart"], dependencies=spends_quota)
+app.include_router(endpoints_market.router, prefix="/api/v1/market", tags=["Market"], dependencies=spends_quota)
+app.include_router(endpoints_history.router, prefix="/api/v1/history", tags=["History"], dependencies=spends_quota)
+app.include_router(endpoints_alerts.router, prefix="/api/v1/alerts", tags=["Alerts"], dependencies=spends_quota)
 
 
 # ── Root & Health ─────────────────────────────────────────────

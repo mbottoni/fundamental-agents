@@ -60,6 +60,23 @@ def setup_db():
     Base.metadata.drop_all(bind=TEST_ENGINE)
 
 
+@pytest.fixture(autouse=True)
+def unspent_provider_budget():
+    """
+    Start every test with nothing spent.
+
+    Both are process-wide, and nothing stores and empties the counter during
+    tests as the running app does. Left alone, requests counted by earlier
+    tests would add up until later ones were refused.
+    """
+    from app.core.budget import BUDGET
+    from app.core.usage import USAGE
+
+    USAGE.drain()
+    BUDGET.refresh(0)
+    yield
+
+
 @pytest.fixture
 def db() -> Session:
     """Provide a test database session."""

@@ -157,7 +157,9 @@ Read from `.env.prod`. The app refuses to start without the first five.
 | `RATE_LIMIT_PER_MINUTE` | No | `30` | Requests a minute per signed-in user, or per address when signed out |
 | `ANALYSIS_REUSE_HOURS` | No | `12` | A completed analysis of a ticker is reused, for anyone, for this long |
 | `ANALYSIS_WORKER_CONCURRENCY` | No | `2` | Analyses the worker runs at once. Each makes 20 or more provider requests |
-| `PROVIDER_DAILY_QUOTA` | No | `250` | Requests a day the FMP plan allows. Change it with the plan; `0` turns the warning off |
+| `PROVIDER_DAILY_QUOTA` | No | `250` | Requests a day the FMP plan allows. Change it with the plan; `0` turns off the warning and the limits |
+| `PROVIDER_PREMIUM_RESERVE` | No | `100` | How many of them are kept for premium accounts |
+| `PROVIDER_ANALYSIS_COST` | No | `27` | What one new analysis may cost, to decide whether it fits |
 | `PROVIDER_USAGE_WARN_PERCENT` | No | `80` | Log a warning when this share has been used |
 | `PROVIDER_USAGE_FLUSH_SECONDS` | No | `5` | How often each process stores its counts |
 | `ALERT_SWEEP_MINUTES` | No | `60` | How often watchlists are checked for alerts. The compose file sets 0 on the worker so only the API sweeps |
@@ -212,6 +214,13 @@ $C exec api python -m app.manage usage
 ```
 
 This prints how many requests went to FMP over the last 24 hours, across the API and the worker, and for each endpoint how many were throttled, refused by the plan or failed, and how often the cache answered instead. The count can be up to an hour generous, since it is kept by the hour. When it passes `PROVIDER_USAGE_WARN_PERCENT` of `PROVIDER_DAILY_QUOTA`, the log says so once. It is this app's own count: anything else using the same API key is not in it. A process that is killed loses its last few seconds of counts.
+
+Part of the quota is kept for premium accounts (`PROVIDER_PREMIUM_RESERVE`). Once the last 24 hours' total reaches the rest:
+
+- free accounts, and the alert sweep for everyone, get cached data only. A page that needs a new request says the shared allowance is used up;
+- premium accounts carry on, and are never refused here, so they can use up the whole quota.
+
+A new free analysis is refused earlier, when `PROVIDER_ANALYSIS_COST` for it and for every unfinished job no longer fits. The worker checks again before each attempt. With the defaults, free accounts share 150 requests: about five new analyses a day if nothing else is used. Reused analyses cost nothing and are not refused.
 
 ## Backups
 
@@ -273,4 +282,4 @@ gh workflow run uptime.yml -f url=https://example.invalid/healthz
 
 ## Not set up yet
 
-Tracked in the [roadmap](https://github.com/mbottoni/fundamental-agents/issues/54): off-box backup storage, and a daily budget for provider requests. Until then, keep `REGISTRATION_MODE=invite` and Stripe test keys.
+Tracked in the [roadmap](https://github.com/mbottoni/fundamental-agents/issues/54): off-box backup storage, the data plan (#67) and its licences (#46), and the Stripe webhook (#45). Until then, keep `REGISTRATION_MODE` on `invite` or `closed`, and Stripe test keys.

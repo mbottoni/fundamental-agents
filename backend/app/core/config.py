@@ -107,9 +107,15 @@ class Settings(BaseSettings):
     WORKER_HEARTBEAT_STALE_SECONDS: int = 90
 
     # --- Provider quota ---
-    # What the market-data plan allows in a day. Only used to say how much of
-    # it is gone; 0 turns the warning off. Change it with the plan.
+    # What the market-data plan allows in a day. 0 turns off the warning and
+    # the limits below. Change it with the plan.
     PROVIDER_DAILY_QUOTA: int = 250
+    # How much of it is kept for premium accounts. Free accounts and the alert
+    # sweep share the rest. See core/budget.py.
+    PROVIDER_PREMIUM_RESERVE: int = 100
+    # What one fresh analysis may cost, to decide whether another one fits:
+    # up to 17 requests on an ordinary day, and up to 10 for peers.
+    PROVIDER_ANALYSIS_COST: int = 27
     # Log a warning once this share of it has been used in the last 24 hours.
     PROVIDER_USAGE_WARN_PERCENT: int = 80
     # How often each process adds its request counts to the database.
