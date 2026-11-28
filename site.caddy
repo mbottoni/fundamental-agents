@@ -1,10 +1,16 @@
-# One hostname for the site and the API. SITE_ADDRESS comes from .env.prod
-# (e.g. example.com), so this file names no domain. Caddy obtains and renews
-# the certificate.
+# This app's site, for the Caddy it shares with terror-reco. One hostname for
+# the site and the API. ops/install-site.sh fills in the address from .env.prod
+# and puts the result where that Caddy imports it.
+#
+# Do not write the address as Caddy's own {$SITE_ADDRESS}: it would be read
+# from the shared Caddy's environment, which holds the OTHER site's address.
 #
 # Only /api/* and /healthz reach the backend. Its interactive documentation
 # (/docs, /redoc, /openapi.json) is therefore not reachable from outside.
-{$SITE_ADDRESS} {
+#
+# The upstreams are this app's aliases on the shared network. Plain names such
+# as "api" or "web" could belong to anyone on it.
+__SITE_ADDRESS__ {
 	encode gzip
 
 	header {
@@ -23,10 +29,10 @@
 	# one shared bucket.
 	@api path /api/* /healthz
 	handle @api {
-		reverse_proxy api:8000
+		reverse_proxy fundamental-agents-api:8000
 	}
 
 	handle {
-		reverse_proxy web:3000
+		reverse_proxy fundamental-agents-web:3000
 	}
 }

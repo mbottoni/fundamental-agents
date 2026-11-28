@@ -22,7 +22,7 @@ FROM deps AS builder
 COPY . .
 # Next.js writes NEXT_PUBLIC_* values into the bundle while it builds; setting
 # them on the running container does nothing. The API is served from the same
-# hostname as the site (see the Caddyfile), so the address is a path and this
+# hostname as the site (see site.caddy), so the address is a path and this
 # one image works on any domain.
 ARG NEXT_PUBLIC_API_URL=/api/v1
 ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
@@ -31,6 +31,8 @@ RUN npm run build
 
 
 FROM node:22-alpine AS prod
+# The server is shared: the deploy's image clean-up removes only this label.
+LABEL app=fundamental-agents
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \

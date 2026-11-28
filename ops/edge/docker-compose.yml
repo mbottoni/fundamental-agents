@@ -1,0 +1,23 @@
+# A local front Caddy, standing in for the one on the server. There, the
+# terror-reco stack owns ports 80 and 443, the `edge` network and the import of
+# /opt/caddy-sites; here this file does. Not deployed anywhere.
+name: fa-edge
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      # The neighbour's address, deliberately under the same variable name the
+      # real neighbour uses.
+      SITE_ADDRESS: http://neighbour.test
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${EDGE_SITES_DIR:?set EDGE_SITES_DIR}:/etc/caddy/sites:ro
+    networks:
+      - edge
+
+networks:
+  edge:
+    name: ${EDGE_NETWORK:-edge}

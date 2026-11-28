@@ -38,14 +38,14 @@ jobs:
           echo "$IMAGE_TAG" | grep -Eq '^[0-9a-f]{40}$' \
             || { echo "image_tag must be a 40-character commit sha"; exit 1; }
 
-      # The compose file and Caddyfile come from that same commit, so the
+      # The compose file and site.caddy come from that same commit, so the
       # whole stack is the one that was tested together.
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.image_tag }}
           sparse-checkout: |
             docker-compose.prod.yml
-            Caddyfile
+            site.caddy
             ops
           sparse-checkout-cone-mode: false
 

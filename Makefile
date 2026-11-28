@@ -51,8 +51,12 @@ restart-frontend: ## Restart only the frontend
 # with SITE_ADDRESS=:80, so Caddy serves plain HTTP and asks for no
 # certificate, and FRONTEND_URL=http://localhost:$(PROD_PORT).
 PROD_PORT ?= 8080
-PROD_COMPOSE = IMAGE_TAG=local HTTP_PORT=$(PROD_PORT) HTTPS_PORT=8443 \
+PROD_COMPOSE = IMAGE_TAG=local EDGE_NETWORK=fa-edge \
 	docker compose -f docker-compose.prod.yml --env-file .env.prod
+# Stands in for the Caddy shared with terror-reco on the server.
+EDGE_SITES = $(CURDIR)/.edge-sites
+EDGE_COMPOSE = HTTP_PORT=$(PROD_PORT) EDGE_NETWORK=fa-edge EDGE_SITES_DIR=$(EDGE_SITES) \
+	docker compose -f ops/edge/docker-compose.yml
 
 prod-build: ## Build the two production images, tagged :local
 	docker build -t ghcr.io/mbottoni/fundamental-agents-api:local \
@@ -60,13 +64,18 @@ prod-build: ## Build the two production images, tagged :local
 	docker build -t ghcr.io/mbottoni/fundamental-agents-web:local frontend
 
 prod-up: prod-build ## Run the production stack locally (PROD_PORT, default 8080)
+	mkdir -p $(EDGE_SITES)
+	$(EDGE_COMPOSE) up -d
 	$(PROD_COMPOSE) up -d
+	APP_DIR=$(CURDIR) EDGE_SITES_DIR=$(EDGE_SITES) EDGE_CADDY_CONTAINER=fa-edge-caddy-1 \
+		ops/install-site.sh
 
 smoke: ## Run CI's smoke test against the images from prod-build
 	ops/smoke-test.sh local local
 
 prod-down: ## Stop the local production stack
 	$(PROD_COMPOSE) down
+	$(EDGE_COMPOSE) down
 
 prod-logs: ## Tail the local production stack's logs
 	$(PROD_COMPOSE) logs -f

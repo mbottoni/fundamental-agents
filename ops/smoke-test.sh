@@ -4,8 +4,9 @@
 #   ops/smoke-test.sh <image-tag> [expected-version]
 #
 # Run by CI before an image may be pushed, and by hand after `make prod-build`
-# (tag: local). It uses the real docker-compose.prod.yml and Caddyfile, laid
-# out the way the server holds them, so what passes here is what is deployed:
+# (tag: local). It uses the real docker-compose.prod.yml, site.caddy and
+# install-site.sh, laid out the way the server holds them, behind a stand-in for
+# the Caddy shared there (ops/edge), so what passes here is what is deployed:
 # a compose file that cannot start, a Caddy route that points nowhere or an
 # image that needs something it does not contain all fail here, not in
 # production.
@@ -21,11 +22,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d)"
 BASE="http://127.0.0.1:${PORT}"
 
-cp "$ROOT/docker-compose.prod.yml" "$ROOT/Caddyfile" "$WORK/"
+cp "$ROOT/docker-compose.prod.yml" "$ROOT/site.caddy" "$ROOT/ops/install-site.sh" "$WORK/"
 # The deploy copies ops/backup.sh to the server as backup.sh, beside the
 # compose file, which mounts it into the backup service.
 cp "$ROOT/ops/backup.sh" "$WORK/backup.sh"
-mkdir -p "$WORK/backups"
+mkdir -p "$WORK/backups" "$WORK/sites"
+chmod 755 "$WORK" "$WORK/sites"
 cat > "$WORK/.env.prod" <<EOF
 SITE_ADDRESS=:80
 FRONTEND_URL=https://smoke.example.com
@@ -38,8 +40,15 @@ STRIPE_WEBHOOK_SECRET=whsec_placeholder
 PREMIUM_EMAILS=
 EOF
 
+export EDGE_NETWORK=fa-smoke-edge EDGE_SITES_DIR="$WORK/sites"
+export EDGE_CADDY_CONTAINER=fa-smoke-edge-caddy-1
+
+edge() {
+  HTTP_PORT="$PORT" docker compose --project-name fa-smoke-edge \
+    -f "$ROOT/ops/edge/docker-compose.yml" "$@"
+}
 compose() {
-  IMAGE_TAG="$TAG" HTTP_PORT="$PORT" HTTPS_PORT="$((PORT + 363))" \
+  IMAGE_TAG="$TAG" \
     docker compose --project-name fa-smoke --project-directory "$WORK" \
     -f "$WORK/docker-compose.prod.yml" --env-file "$WORK/.env.prod" "$@"
 }
@@ -51,13 +60,16 @@ pass() { echo "ok:   $*"; }
 finish() {
   status=$?
   if [ "$status" -ne 0 ] || [ "$failed" -ne 0 ]; then
-    echo "----- container status -----"; compose ps -a || true
-    for service in api worker web caddy backup; do
+    echo "----- container status -----"; compose ps -a || true; edge ps -a || true
+    echo "----- shared Caddy (last 40 lines) -----"; edge logs --no-color --tail 40 || true
+    for service in api worker web backup; do
       echo "----- $service (last 40 lines) -----"
       compose logs --no-color --tail 40 "$service" 2>&1 | grep -v "alembic.runtime.plugins" || true
     done
   fi
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  # Second: its network cannot be removed while the app is still on it.
+  edge down --volumes >/dev/null 2>&1 || true
   # On Linux the dumps belong to the container's postgres user, so removing
   # them can fail. A leftover temp directory must not fail the test.
   rm -rf "$WORK" 2>/dev/null || true
@@ -69,8 +81,13 @@ trap finish EXIT
 # The two app images never are: `--pull never` makes a missing one an error,
 # so the test can only ever run the images just built, not whatever the
 # registry has under the same tag.
-compose pull --quiet db caddy
+compose pull --quiet db
+edge pull --quiet
+# The order on the server: the shared Caddy is there first, then the app
+# starts, then its site is installed.
+edge up -d
 compose up -d --pull never
+bash "$WORK/install-site.sh"
 
 # "ok" means the database answers, the migrations ran and the worker is alive.
 body=""
@@ -100,6 +117,44 @@ code="$(status_of "$BASE/api/v1/auth/me")"
 for path in /docs /openapi.json; do
   code="$(status_of "$BASE$path")"
   [ "$code" = "404" ] && pass "$path is not reachable from outside" || fail "GET $path returned $code, expected 404"
+done
+
+# The other site on the shared Caddy. Its address comes from a variable this
+# app also has, so a site.caddy that used that variable would collide with it.
+neighbour() { curl -s -m 5 -H 'Host: neighbour.test' "$BASE/" 2>/dev/null || true; }
+[ "$(neighbour)" = "neighbour ok" ] && pass "the other site on the shared Caddy still answers" \
+  || fail "the other site stopped answering: $(neighbour | head -c 200)"
+
+# A bad site must be refused, put back as it was, and harm neither site, even
+# if Caddy restarts afterwards and loads whatever is on disk.
+refused() { # description, command...
+  local what="$1" before after; shift
+  before="$(cat "$WORK/sites/fundamental-agents.caddy")"
+  if "$@" >/dev/null 2>&1; then fail "$what was accepted"; else pass "$what is refused"; fi
+  after="$(cat "$WORK/sites/fundamental-agents.caddy")"
+  [ "$before" = "$after" ] && pass "  and the previous site file is back" || fail "  but the site file was left changed"
+}
+refused "an address another site already uses" \
+  env SITE_ADDRESS=http://neighbour.test bash "$WORK/install-site.sh"
+refused "an address that is not one" \
+  env SITE_ADDRESS='a.test { respond hi }' bash "$WORK/install-site.sh"
+cp "$WORK/site.caddy" "$WORK/site.good"
+echo "not_a_directive {" >> "$WORK/site.caddy"
+refused "a site file Caddy cannot read" bash "$WORK/install-site.sh"
+cp "$WORK/site.good" "$WORK/site.caddy"
+edge restart >/dev/null 2>&1
+for _ in $(seq 1 20); do [ "$(neighbour)" = "neighbour ok" ] && break; sleep 1; done
+[ "$(neighbour)" = "neighbour ok" ] && [ "$(status_of "$BASE/healthz")" = "200" ] \
+  && pass "both sites are up after Caddy restarts" || fail "a site is down after Caddy restarted"
+
+# Only what Caddy has to reach is on the shared network.
+on_edge="$(docker network inspect "$EDGE_NETWORK" --format '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | grep . | sort | tr '\n' ' ')"
+[ "$on_edge" = "fa-smoke-api-1 fa-smoke-edge-caddy-1 fa-smoke-web-1 " ] \
+  && pass "only api, web and Caddy are on the shared network" || fail "on the shared network: $on_edge"
+
+for service in api worker web db backup; do
+  limit="$(docker inspect "fa-smoke-$service-1" --format '{{.HostConfig.Memory}}')"
+  [ "$limit" -gt 0 ] && pass "$service is limited to $((limit / 1048576)) MB" || fail "$service has no memory limit"
 done
 
 # A real request through the whole path: Caddy, the API, Postgres.

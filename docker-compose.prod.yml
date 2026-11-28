@@ -1,9 +1,16 @@
-# Single-server production stack: API, analysis worker, web frontend, Postgres
-# and Caddy (automatic HTTPS). Secrets and SITE_ADDRESS live in .env.prod on
-# the server, never in git; see .env.prod.example.
+# Production stack: API, analysis worker, web frontend and Postgres. Secrets
+# live in .env.prod on the server, never in git; see .env.prod.example.
 #
-# The server holds only this file, the Caddyfile and .env.prod. The images come
-# from GHCR, built and tested by CI. By hand, on the server:
+# The server is shared with terror-reco, whose Caddy owns ports 80 and 443 and
+# serves this site too: it reaches `api` and `web` over the `edge` network,
+# which that stack creates, and reads site.caddy as installed by
+# ops/install-site.sh. Nothing here may have a `ports:` entry: Docker
+# publishes ports past the host firewall.
+#
+# Every service has a memory limit, so a leak here is this app's problem and
+# not the neighbour's. Together they stay below what the server has free.
+#
+# The images come from GHCR, built and tested by CI. By hand, on the server:
 #   IMAGE_TAG=<commit sha> docker compose -f docker-compose.prod.yml --env-file .env.prod up -d
 name: fundamental-agents
 
@@ -28,8 +35,9 @@ services:
     # --forwarded-allow-ips=*: without it uvicorn ignores Caddy's
     # X-Forwarded-For, every request appears to come from the proxy, and the
     # per-client rate limit becomes one global bucket. The wildcard is safe
-    # only because this service publishes no ports: nothing but the caddy
-    # container can reach it. Do not keep it if this port is ever exposed.
+    # only because this service publishes no ports: it can be reached by this
+    # stack and by what else is on the edge network, which is the shared Caddy.
+    # Do not keep it if this port is ever exposed.
     command: >
       uvicorn app.main:app --host 0.0.0.0 --port 8000
       --proxy-headers --forwarded-allow-ips=*
@@ -41,6 +49,11 @@ services:
       ENVIRONMENT: production
     expose:
       - "8000"
+    networks:
+      default:
+      edge:
+        aliases: [fundamental-agents-api]
+    mem_limit: 512m
     # "ok" means the database answers, the schema is current and a worker is
     # alive, not merely that the port is open. python, because the slim image
     # has no curl.
@@ -64,10 +77,11 @@ services:
   # Runs the analysis pipeline off the job queue. It waits for the API to
   # migrate the database before it starts claiming jobs. Several can run
   # (`--scale worker=N`): rows are claimed with FOR UPDATE SKIP LOCKED. Mind
-  # the provider quota: every concurrent analysis is about eleven requests.
+  # the provider quota: every concurrent analysis is 20 or more requests.
   worker:
     <<: *backend
     command: python -m app.worker
+    mem_limit: 768m
     environment:
       DATABASE_URL: postgresql://app:${POSTGRES_PASSWORD:?set in .env.prod}@db:5432/app
       # The alert sweep belongs to the API process; a worker running it too
@@ -82,6 +96,11 @@ services:
     image: ghcr.io/mbottoni/fundamental-agents-web:${IMAGE_TAG:-latest}
     expose:
       - "3000"
+    # Only the edge: the frontend never talks to the database.
+    networks:
+      edge:
+        aliases: [fundamental-agents-web]
+    mem_limit: 384m
     healthcheck:
       test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:3000/ || exit 1"]
       interval: 30s
@@ -93,6 +112,7 @@ services:
 
   db:
     image: postgres:17-alpine
+    mem_limit: 512m
     environment:
       POSTGRES_USER: app
       POSTGRES_DB: app
@@ -113,6 +133,7 @@ services:
   # running when the app is the thing that is broken.
   backup:
     image: postgres:17-alpine
+    mem_limit: 256m
     entrypoint: ["/bin/sh", "/backup.sh"]
     command: ["loop"]
     environment:
@@ -131,26 +152,12 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
-  # The only service with published ports. Docker publishes ports past the
-  # host firewall, so nothing else here may have a `ports:` entry.
-  caddy:
-    image: caddy:2-alpine
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set in .env.prod}
-    ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - api
-      - web
-    restart: unless-stopped
-    logging: *default-logging
+networks:
+  # Created by the stack that owns the shared Caddy. If it is missing, this
+  # one refuses to start instead of running where nothing can reach it.
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-edge}
 
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:

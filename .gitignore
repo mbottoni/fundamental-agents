@@ -264,3 +264,4 @@ backend/openapi.json
 # Local runs of the production stack
 /backups/
 /backup.sh
+/.edge-sites/

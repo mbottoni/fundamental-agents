@@ -33,6 +33,8 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload
 
 
 FROM base AS prod
+# The server is shared: the deploy's image clean-up removes only this label.
+LABEL app=fundamental-agents
 RUN useradd --create-home --uid 10001 app
 # Only what runs: the app, and the migrations it applies at start-up.
 COPY --chown=app:app alembic.ini ./
