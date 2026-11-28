@@ -15,6 +15,7 @@ from sqlalchemy import func
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
+from ..core.budget import BUDGET
 from ..core.config import logger, settings
 from ..core.usage import FIELDS, USAGE, Counts, UsageCounter
 from ..models.provider_usage import ProviderUsage
@@ -123,22 +124,25 @@ class UsageFlusher:
     def flush(self) -> None:
         """Store what has been counted. Never raises; on failure, keeps it."""
         counts = self._counter.drain()
-        if not counts:
-            return
-        try:
-            db = self._session_factory()
+        if counts:
             try:
-                store(db, counts)
-            finally:
-                db.close()
-        except Exception as e:  # noqa: BLE001 - counting must not break the app
-            self._counter.restore(counts)
-            logger.warning("Could not store provider usage, will retry: %s", e)
-            return
-        self._check_threshold()
+                db = self._session_factory()
+                try:
+                    store(db, counts)
+                finally:
+                    db.close()
+            except Exception as e:  # noqa: BLE001 - counting must not break the app
+                self._counter.restore(counts)
+                logger.warning("Could not store provider usage, will retry: %s", e)
+                return
+        # Even with nothing to store: the other process may have spent some.
+        self._refresh_total()
 
-    def _check_threshold(self) -> None:
-        """Warn once when the day's requests pass the threshold, then re-arm."""
+    def _refresh_total(self) -> None:
+        """
+        Tell the budget the latest total, and warn once when it passes the
+        threshold (again only after it has dropped below).
+        """
         try:
             db = self._session_factory()
             try:
@@ -148,6 +152,7 @@ class UsageFlusher:
         except Exception as e:  # noqa: BLE001
             logger.warning("Could not read provider usage: %s", e)
             return
+        BUDGET.refresh(used)
 
         quota = settings.PROVIDER_DAILY_QUOTA
         over = quota > 0 and used * 100 >= quota * settings.PROVIDER_USAGE_WARN_PERCENT
@@ -164,6 +169,9 @@ class UsageFlusher:
             self.flush()
 
     def start(self) -> None:
+        # At once, not after the first interval: a process that has just
+        # restarted would otherwise think nothing has been spent.
+        self.flush()
         self._thread = threading.Thread(target=self._run, name="usage-flusher", daemon=True)
         self._thread.start()
 

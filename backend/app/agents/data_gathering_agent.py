@@ -80,7 +80,7 @@ class DataGatheringAgent:
     def __init__(self, use_cache: bool = True) -> None:
         self.news_api_key = settings.NEWS_API_KEY
         self.use_cache = use_cache
-        self.client = MarketDataClient(use_cache=use_cache)
+        self.client = MarketDataClient(use_cache=use_cache, limited=False)
 
     # ── HTTP ──────────────────────────────────────────────────
 

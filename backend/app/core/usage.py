@@ -34,6 +34,13 @@ class UsageCounter:
             counts, self._counts = self._counts, {}
             return counts
 
+    def pending(self, provider: str) -> int:
+        """Requests to a provider counted here and not yet taken away."""
+        with self._lock:
+            return sum(
+                row["requests"] for (name, _), row in self._counts.items() if name == provider
+            )
+
     def restore(self, counts: Counts) -> None:
         """Hand back counts that could not be stored, to go with the next lot."""
         for (provider, endpoint), row in counts.items():
