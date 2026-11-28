@@ -8,3 +8,4 @@ from ..models.watchlist import WatchlistItem
 from ..models.analysis_snapshot import AnalysisSnapshot
 from ..models.alert import Alert
 from ..models.worker_heartbeat import WorkerHeartbeat
+from ..models.provider_usage import ProviderUsage

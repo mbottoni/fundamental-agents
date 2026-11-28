@@ -193,4 +193,11 @@ else
   pass "the frontend bundle has no localhost address"
 fi
 
+# Last, because it stops the worker. Docker asks with SIGTERM and kills after
+# the grace period; 137 means it had to, and what the worker had not stored yet
+# was lost. `docker stop` is what a deploy does.
+compose stop worker >/dev/null 2>&1
+code="$(docker inspect fa-smoke-worker-1 --format '{{.State.ExitCode}}')"
+[ "$code" = "0" ] && pass "the worker stops cleanly when asked" || fail "the worker exited with $code when asked to stop"
+
 [ "$failed" -eq 0 ] && echo "Smoke test passed." || echo "Smoke test FAILED."

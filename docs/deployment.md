@@ -44,6 +44,7 @@ The images are `ghcr.io/mbottoni/fundamental-agents-api` and `ghcr.io/mbottoni/f
 - the version reported to be the commit that was built;
 - `/` to answer, `/api/*` to reach the backend, `/docs` and `/openapi.json` not to;
 - an account to register and sign in (Caddy, API and Postgres in one request);
+- the worker to stop cleanly when Docker asks, instead of being killed;
 - `next/image` to return a resized image;
 - every app container to run as a non-root user;
 - no `localhost:8000` in the frontend bundle.
@@ -156,6 +157,9 @@ Read from `.env.prod`. The app refuses to start without the first five.
 | `RATE_LIMIT_PER_MINUTE` | No | `30` | Requests a minute per signed-in user, or per address when signed out |
 | `ANALYSIS_REUSE_HOURS` | No | `12` | A completed analysis of a ticker is reused, for anyone, for this long |
 | `ANALYSIS_WORKER_CONCURRENCY` | No | `2` | Analyses the worker runs at once. Each makes 20 or more provider requests |
+| `PROVIDER_DAILY_QUOTA` | No | `250` | Requests a day the FMP plan allows. Change it with the plan; `0` turns the warning off |
+| `PROVIDER_USAGE_WARN_PERCENT` | No | `80` | Log a warning when this share has been used |
+| `PROVIDER_USAGE_FLUSH_SECONDS` | No | `5` | How often each process stores its counts |
 | `ALERT_SWEEP_MINUTES` | No | `60` | How often watchlists are checked for alerts. The compose file sets 0 on the worker so only the API sweeps |
 | `LOG_LEVEL` | No | `INFO` | |
 | `REDIS_URL` | No | -- | Not needed with one API process |
@@ -200,6 +204,14 @@ curl -s https://<domain>/healthz
 | `version` | the commit the running image was built from |
 
 With no worker, every analysis stays `pending`. `$C up -d worker` starts it; jobs that were claimed by a worker that died are picked up again once their lease expires (five minutes).
+
+### Provider requests
+
+```bash
+$C exec api python -m app.manage usage
+```
+
+This prints how many requests went to FMP over the last 24 hours, across the API and the worker, and for each endpoint how many were throttled, refused by the plan or failed, and how often the cache answered instead. The count can be up to an hour generous, since it is kept by the hour. When it passes `PROVIDER_USAGE_WARN_PERCENT` of `PROVIDER_DAILY_QUOTA`, the log says so once. It is this app's own count: anything else using the same API key is not in it. A process that is killed loses its last few seconds of counts.
 
 ## Backups
 

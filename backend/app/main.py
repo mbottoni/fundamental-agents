@@ -157,6 +157,13 @@ async def lifespan(app: FastAPI):
 
     sweep_task = asyncio.create_task(_watchlist_sweep())
 
+    # Covers the inline worker too: it shares this process and its counter.
+    from .core.db import SessionLocal
+    from .services.provider_usage import UsageFlusher
+
+    usage_flusher = UsageFlusher(SessionLocal)
+    usage_flusher.start()
+
     # The worker runs in-process for local development so `make up` still needs
     # one container. Production sets ANALYSIS_WORKER_INLINE=false and runs
     # `python -m app.worker` as its own service, so deploying the API does not
@@ -189,6 +196,7 @@ async def lifespan(app: FastAPI):
         # courtesy rather than a correctness requirement.
         if worker_thread is not None:
             worker_thread.join(timeout=5)
+    usage_flusher.stop()  # before the engine goes: this is the last write
     engine.dispose()
     logger.info("Database connections closed.")
 
