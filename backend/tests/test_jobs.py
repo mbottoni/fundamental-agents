@@ -86,6 +86,80 @@ class TestOrchestratorMessages:
         assert "KeyError" not in message
 
 
+class TestPermanentFailures:
+    """Which failures the worker is told not to retry."""
+
+    @staticmethod
+    def gathered(**overrides) -> dict:
+        return {
+            "unavailable": None,
+            "profile": {"companyName": "Subject Inc."},
+            "financials": {"income_statement": [{"revenue": 1}]},
+            "prices": [{"close": 1.0}],
+            **overrides,
+        }
+
+    def failure(self, **overrides) -> DataUnavailableError:
+        with pytest.raises(DataUnavailableError) as caught:
+            Orchestrator("MNST")._require_gathered(self.gathered(**overrides))
+        return caught.value
+
+    def test_a_ticker_outside_the_plan(self):
+        error = self.failure(unavailable="not_in_plan", financials={}, prices=[])
+        assert error.permanent
+        assert "not covered by the current market data plan" in str(error)
+        assert "temporary" not in str(error)
+
+    def test_an_unknown_ticker(self):
+        error = self.failure(unavailable="unknown_ticker", profile=None)
+        assert error.permanent
+        assert "Check that the ticker symbol is correct" in str(error)
+
+    def test_a_fund(self):
+        error = self.failure(unavailable="no_statements", financials={})
+        assert error.permanent
+        assert "Funds" in str(error)
+
+    @pytest.mark.parametrize("profile", [None, {"companyName": "Subject Inc."}])
+    def test_an_outage_is_worth_another_attempt(self, profile):
+        """Even with no profile, which otherwise reads as an unknown ticker."""
+        error = self.failure(unavailable="provider_error", profile=profile, financials={})
+        assert not error.permanent
+        assert "temporary" in str(error)
+
+    def test_missing_prices_are_worth_another_attempt(self):
+        assert not self.failure(prices=[]).permanent
+
+    def test_a_complete_payload_passes(self):
+        Orchestrator("AAPL")._require_gathered(self.gathered())
+
+    @pytest.mark.parametrize(
+        ("error", "permanent"),
+        [
+            (DataUnavailableError("gone", permanent=True), True),
+            (DataUnavailableError("try later"), False),
+            (KeyError("weightedAverageShsOut"), False),
+        ],
+    )
+    def test_run_analysis_reports_whether_to_retry(
+        self, client, auth_headers, db, monkeypatch, error, permanent
+    ):
+        job_id = client.post(
+            "/api/v1/analysis/", json={"ticker": "MNST"}, headers=auth_headers
+        ).json()["id"]
+        job = crud.get_analysis_job(db, job_id)
+
+        def explode(ticker):
+            raise error
+
+        orchestrator = Orchestrator("MNST")
+        monkeypatch.setattr(orchestrator.data_agent, "run", explode)
+
+        assert orchestrator.run_analysis(db=db, job=job) is permanent
+        db.refresh(job)
+        assert job.status == "failed"
+
+
 class TestQuotaAccounting:
     def test_failed_jobs_do_not_consume_the_daily_allowance(self, client, auth_headers, db):
         user = crud.get_user_by_email(db, "test@example.com")

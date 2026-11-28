@@ -183,6 +183,20 @@ class TestRetries:
         assert job.error_message == "provider timed out"
         assert job_queue.claim_next_job(db, worker_id="w1") is None
 
+    def test_a_permanent_failure_is_not_retried(self, db: Session, user):
+        job = _queue(db, user.id)
+        job_queue.claim_next_job(db, worker_id="w1")
+
+        retried = job_queue.requeue_or_fail(db, job.id, "not in the plan", retry=False)
+
+        db.refresh(job)
+        assert retried is False
+        assert job.status == "failed"
+        assert job.attempts == 1
+        assert job.error_message == "not in the plan"
+        assert job.locked_at is None
+        assert job_queue.claim_next_job(db, worker_id="w1") is None
+
     def test_release_clears_the_lease(self, db: Session, user):
         job = _queue(db, user.id)
         job_queue.claim_next_job(db, worker_id="w1")

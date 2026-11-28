@@ -181,6 +181,34 @@ class TestWorkerHandlesFailure:
         db.refresh(job)
         assert job.status == "pending"
 
+    def test_a_permanent_failure_is_final_on_the_first_attempt(
+        self, db: Session, user, session_factory, monkeypatch
+    ):
+        class RefusedOrchestrator:
+            def __init__(self, ticker):
+                pass
+
+            def run_analysis(self, db, job):
+                crud.update_job_status(
+                    db, job_id=job.id, status="failed", error_message="Not in the plan.",
+                )
+                return True
+
+        monkeypatch.setattr("app.worker.Orchestrator", RefusedOrchestrator)
+        job = _queue(db, user.id)
+
+        from concurrent.futures import ThreadPoolExecutor
+
+        worker = Worker(concurrency=1)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            worker.run_once(executor)
+
+        time.sleep(0.5)
+        db.refresh(job)
+        assert job.status == "failed"
+        assert job.error_message == "Not in the plan."
+        assert job.attempts == 1
+
     def test_a_job_keeps_failing_and_eventually_stops(
         self, db: Session, user, session_factory, monkeypatch
     ):
