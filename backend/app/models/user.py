@@ -1,7 +1,12 @@
-from sqlalchemy import Boolean, Column, Integer, String
-from sqlalchemy.orm import relationship
+from sqlalchemy import Boolean, Column, Index, Integer, String, func
+from sqlalchemy.orm import relationship, validates
 
 from ..db.base_class import Base, TableNameMixin, TimestampMixin
+
+
+def normalise_email(email: str) -> str:
+    """The one form an address is stored and looked up in."""
+    return email.strip().lower()
 
 
 class User(Base, TableNameMixin, TimestampMixin):
@@ -25,5 +30,15 @@ class User(Base, TableNameMixin, TimestampMixin):
         lazy="selectin",
     )
 
+    @validates("email")
+    def _store_normalised(self, _key: str, email: str) -> str:
+        # On the model, so that no way of creating or changing a user misses it.
+        return normalise_email(email)
+
     def __repr__(self) -> str:
         return f"<User(id={self.id}, email={self.email})>"
+
+
+# A second guard, in the database: PostgreSQL would otherwise accept the same
+# address again with different capitals.
+Index("uq_users_email_lower", func.lower(User.email), unique=True)

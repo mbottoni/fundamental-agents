@@ -139,6 +139,7 @@ All FMP traffic goes through `app/core/market_data.py` — retries with backoff 
 ### Auth, tiers, and payments
 
 - Access token + refresh token, both HS256 (`app/core/security.py`); `generate_timed_token`/`verify_timed_token` back email verification and password reset (emails are logged to console when SMTP is unset).
+- **An email address is one account, however it is capitalised.** `User` stores it stripped and lower-cased (a `validates` hook), `crud.get_user_by_email` normalises what it is given, and a unique index on `lower(email)` backs both. Look users up by address only through that function: tokens issued earlier may hold the original capitals.
 - `get_current_user` has a deliberate side effect: **verified** accounts whose address is listed in `settings.PREMIUM_EMAILS` are force-upgraded to `subscription_status = "active"` on every request. The setting defaults to empty and must stay that way: a default address is published with the source and granted premium wherever the variable is forgotten. Verification is required because registering an address does not prove owning it.
 - Free tier is capped at `FREE_TIER_DAILY_ANALYSES` (default 3) — enforced in `endpoints_analysis.start_analysis` via `crud.count_user_analyses_today`, returning 429. The frontend duplicates the number as `FREE_ANALYSIS_LIMIT` in `dashboard/page.tsx`.
 - Stripe subscription status is updated through the webhook in `endpoints_stripe.py`.

@@ -6,14 +6,19 @@ from sqlalchemy.orm import Session
 
 from ..core.config import logger
 from ..core.security import get_password_hash
-from ..models.user import User
+from ..models.user import User, normalise_email
 from ..models.analysis_job import AnalysisJob
 from ..schemas.user import UserCreate
 
 
 def get_user_by_email(db: Session, email: str) -> Optional[User]:
-    """Retrieve a user by their email address."""
-    return db.query(User).filter(User.email == email).first()
+    """
+    Retrieve a user by their email address, however it is capitalised.
+
+    Every lookup by address comes through here, including the addresses inside
+    tokens issued before addresses were stored in lower case.
+    """
+    return db.query(User).filter(User.email == normalise_email(email)).first()
 
 
 def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
