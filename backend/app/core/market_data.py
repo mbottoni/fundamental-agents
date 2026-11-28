@@ -41,6 +41,9 @@ TTL_QUOTE = 60
 TTL_MARKET = 5 * 60
 TTL_NEWS = 30 * 60
 TTL_SEARCH = 60 * 60
+# A refusal is a property of the subscription, not of the moment: asking again
+# an hour later spends a request to hear the same answer.
+TTL_RESTRICTED = 24 * 60 * 60
 
 _MISS = object()
 
@@ -49,9 +52,12 @@ class _PlanRestricted:
     """
     Sentinel for an endpoint the provider subscription does not include.
 
-    FMP answers those with HTTP 200 and a plain-text body, so without this they
-    look like a successful empty response and the feature silently renders "no
-    results" instead of explaining that it needs a different plan.
+    FMP answers a restricted *endpoint* with HTTP 200 and a plain-text body,
+    and a restricted *symbol* on an endpoint the plan does include (a listing
+    outside the US, for one) with HTTP 402. Without this the first looks like
+    a successful empty response and the second like an outage, and either way
+    the feature silently renders "no results" instead of explaining that it
+    needs a different plan.
     """
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
@@ -62,9 +68,23 @@ class _PlanRestricted:
 
 
 PLAN_RESTRICTED = _PlanRestricted()
-# The provider signals out-of-plan access in more than one way, and always
-# with HTTP 200 and a plain-text body.
+# The provider signals out-of-plan access in more than one way: these phrases
+# in a plain-text body, with HTTP 200 or with 402.
 RESTRICTED_MARKERS = ("Restricted Endpoint", "Premium Query Parameter", "Exclusive Endpoint")
+HTTP_PAYMENT_REQUIRED = 402
+
+
+def not_in_plan(ticker: str) -> str:
+    """What to tell a user who asked for a symbol the subscription excludes."""
+    return (
+        f"{ticker} is not covered by the current market data plan. "
+        "Trying again will not help."
+    )
+
+
+# What a refusal is stored as. The sentinel itself cannot go through a JSON
+# cache, and it has to come back out as the same object callers test with `is`.
+_RESTRICTED_CACHE_VALUE = {"__plan_restricted__": True}
 
 
 class CacheBackend(Protocol):
@@ -188,7 +208,7 @@ class MarketDataClient:
                 response.raise_for_status()
                 head = response.text[:200]
                 if any(marker in head for marker in RESTRICTED_MARKERS):
-                    logger.error(
+                    logger.warning(
                         "%s: not included in the current provider plan (%s)", label, head[:120]
                     )
                     return PLAN_RESTRICTED
@@ -201,6 +221,15 @@ class MarketDataClient:
                     return None
             except httpx.HTTPStatusError as e:
                 status_code = e.response.status_code
+                head = e.response.text[:200]
+                if status_code == HTTP_PAYMENT_REQUIRED or any(
+                    marker in head for marker in RESTRICTED_MARKERS
+                ):
+                    logger.warning(
+                        "%s: not included in the current provider plan (HTTP %d: %s)",
+                        label, status_code, head[:120],
+                    )
+                    return PLAN_RESTRICTED
                 retryable = status_code == 429 or status_code >= 500
                 if not retryable or attempt == MAX_RETRIES - 1:
                     logger.error("%s: HTTP %d (giving up)", label, status_code)
@@ -231,16 +260,24 @@ class MarketDataClient:
             cached = self.cache.get(key)
             if cached is not _MISS:
                 logger.debug("Cache hit for %s", key)
-                return cached
+                return PLAN_RESTRICTED if cached == _RESTRICTED_CACHE_VALUE else cached
 
+        # The symbol goes in the label: "ratios-ttm refused" says nothing
+        # without knowing for which listing.
+        symbol = query.get("symbol")
+        label = f"FMP {endpoint} [{symbol}]" if symbol else f"FMP {endpoint}"
         query["apikey"] = settings.FINANCIAL_MODELING_PREP_API_KEY
-        data = self.request(f"{FMP_BASE_URL}/{endpoint}", query, f"FMP {endpoint}")
+        data = self.request(f"{FMP_BASE_URL}/{endpoint}", query, label)
 
-        # Only successful responses are cached, so a transient outage does not
-        # get frozen in for hours. A plan restriction is not transient, but it
-        # is not serialisable either, so it is left uncached.
-        if self.use_cache and data is not None and data is not PLAN_RESTRICTED:
-            self.cache.set(key, data, ttl)
+        # Failures are not cached, so a transient outage does not get frozen
+        # in for hours. A refusal is cached, and for longer than the data would
+        # have been: it will not change until the subscription does, and every
+        # repeat costs a request from the daily quota.
+        if self.use_cache and data is not None:
+            if data is PLAN_RESTRICTED:
+                self.cache.set(key, _RESTRICTED_CACHE_VALUE, TTL_RESTRICTED)
+            else:
+                self.cache.set(key, data, ttl)
         return data
 
     def get_many(

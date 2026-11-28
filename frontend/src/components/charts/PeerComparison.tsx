@@ -35,29 +35,37 @@ export default function PeerComparison({ peers }: { peers: Peers }) {
   const rows = peers.comparisons.filter((c) => c.peer_median != null);
   const sector = peers.sector;
 
-  if (!peers.peer_count) {
+  const hasSector = sector.sector_pe != null || sector.industry_pe != null;
+
+  // No peer group: the summary says why (none listed, or none the data plan
+  // can price). The sector benchmarks do not depend on it and still render.
+  if (!peers.peer_count && !hasSector) {
     return (
       <p className="text-gray-500 text-sm">
-        No comparable companies were available for this ticker.
+        {peers.summary || 'No comparable companies were available for this ticker.'}
       </p>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-gray-400">Compared against</span>
-        {peers.companies.map((company) => (
-          <Link
-            key={company.symbol}
-            href={`/chart/${company.symbol}`}
-            className="text-xs font-mono bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-1 text-blue-300 transition"
-            title={company.name || company.symbol || undefined}
-          >
-            {company.symbol}
-          </Link>
-        ))}
-      </div>
+      {peers.peer_count > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-gray-400">
+            {rows.length > 0 ? 'Compared against' : 'Priced'}
+          </span>
+          {peers.companies.map((company) => (
+            <Link
+              key={company.symbol}
+              href={`/chart/${company.symbol}`}
+              className="text-xs font-mono bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2 py-1 text-blue-300 transition"
+              title={company.name || company.symbol || undefined}
+            >
+              {company.symbol}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {rows.length > 0 && (
         <div className="overflow-x-auto">
@@ -91,7 +99,7 @@ export default function PeerComparison({ peers }: { peers: Peers }) {
         </div>
       )}
 
-      {(sector.sector_pe != null || sector.industry_pe != null) && (
+      {hasSector && (
         <div className="grid sm:grid-cols-2 gap-3">
           {sector.sector_pe != null && (
             <BenchmarkCard

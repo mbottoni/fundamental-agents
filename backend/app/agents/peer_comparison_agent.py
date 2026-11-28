@@ -193,11 +193,50 @@ class PeerComparisonAgent:
 
         return result
 
+    def _why_no_comparison(self, listed: int, priced: int, restricted: int) -> str:
+        """
+        Say why there is no peer comparison, in terms a reader can act on.
+
+        "No peers" and "peers the data plan will not price" look identical in
+        the numbers and are different facts about the company.
+        """
+        if listed == 0:
+            return "No comparable companies are listed for this ticker."
+        if priced == 0:
+            if restricted:
+                return (
+                    f"None of the {listed} comparable companies listed for this ticker "
+                    "could be priced: the current market data plan does not cover them. "
+                    "The valuation rests on the company's own figures and its sector."
+                )
+            return (
+                f"Figures for the {listed} comparable companies listed for this ticker "
+                "were unavailable, so it could not be placed against them."
+            )
+        if priced < self.MIN_PEERS:
+            reason = (
+                "the current market data plan does not cover the rest"
+                if restricted
+                else "figures for the rest were unavailable"
+            )
+            return (
+                f"Only {priced} of the {listed} comparable companies listed could be "
+                f"priced ({reason}), which is too few to compare against."
+            )
+        return "Not enough comparable data to place this company against its peers."
+
     def _summary(
-        self, comparisons: list[Comparison], score: Optional[float], peer_count: int
+        self,
+        comparisons: list[Comparison],
+        score: Optional[float],
+        peer_count: int,
+        listed: Optional[int] = None,
+        restricted: int = 0,
     ) -> str:
         if score is None:
-            return "Not enough comparable data to place this company against its peers."
+            return self._why_no_comparison(
+                peer_count if listed is None else listed, peer_count, restricted
+            )
 
         if score > 0.25:
             stance = "trades at a discount to its peer group"
@@ -225,6 +264,12 @@ class PeerComparisonAgent:
         peers_payload = raw_data.get("peers") or {}
         peer_ratios: dict[str, dict] = peers_payload.get("ratios") or {}
         companies = peers_payload.get("companies") or []
+        # How many the provider listed, against how many could be priced. Older
+        # payloads carry no count; the priced ones are then all that is known.
+        listed = peers_payload.get("listed")
+        if not isinstance(listed, int):
+            listed = len(peer_ratios)
+        restricted = len(peers_payload.get("restricted") or [])
         sector_valuation = raw_data.get("sector_valuation") or {}
 
         company_ratios = ((raw_data.get("ttm") or {}).get("ratios")) or {}
@@ -249,6 +294,8 @@ class PeerComparisonAgent:
 
         result = {
             "peer_count": len(peer_ratios),
+            "listed_count": listed,
+            "restricted_count": restricted,
             "peers": [
                 {
                     "symbol": company.get("symbol"),
@@ -261,14 +308,19 @@ class PeerComparisonAgent:
             "comparisons": [c.as_dict() for c in comparisons],
             "sector": sector,
             "relative_valuation_score": round(score, 3) if score is not None else None,
-            "summary": self._summary(comparisons, score, len(peer_ratios)),
+            "summary": self._summary(comparisons, score, len(peer_ratios), listed, restricted),
         }
 
         if not peer_ratios:
-            result["error"] = "No comparable companies were available for this ticker."
+            result["error"] = result["summary"]
 
-        logger.info(
-            "Peer comparison complete: %d peers, %d comparable metrics, relative score %s",
-            len(peer_ratios), len(complete), result["relative_valuation_score"],
+        # A missing comparison removes a quarter of the valuation factor's
+        # weight without failing anything, so it is logged where an operator
+        # will see it rather than only written into one user's report.
+        logger.log(
+            logging.WARNING if score is None and listed else logging.INFO,
+            "Peer comparison complete: %d of %d listed peers priced, %d comparable metrics, "
+            "relative score %s",
+            len(peer_ratios), listed, len(complete), result["relative_valuation_score"],
         )
         return result

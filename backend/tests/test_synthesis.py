@@ -199,6 +199,24 @@ class TestPeerSection:
         )
         assert "No comparable companies" in report
 
+    def test_sector_benchmarks_render_without_a_peer_group(self, raw_data, valuation, risk, peers):
+        """
+        The sector figures come from a different request and do not depend on
+        the peers; the section used to stop at the missing-peers line.
+        """
+        reason = "None of the 10 comparable companies listed for this ticker could be priced."
+        peers.update({
+            "peer_count": 0, "peers": [], "comparisons": [],
+            "relative_valuation_score": None, "summary": reason, "error": reason,
+        })
+        report = SynthesisReportingAgent().run(
+            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
+            valuation=valuation, technical=technical_payload(), risk=risk, peers=peers,
+        )
+        assert report.count(reason) == 1  # stated once, not as error and summary both
+        assert "Technology sector P/E" in report
+        assert "Peer Median" not in report
+
     def test_report_renders_without_peer_data_at_all(self, raw_data, valuation, risk):
         report = render(raw_data, valuation, risk)
         assert "## Peer & Sector Comparison" in report

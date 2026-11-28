@@ -221,3 +221,210 @@ class TestRun:
         DataGatheringAgent(use_cache=False).run("AAPL")
 
         assert in_flight["peak"] > 1
+
+
+class PeerProvider:
+    """
+    A provider that lists peers and prices only some of them.
+
+    Refused symbols get the answer the real one gives for a listing outside
+    the plan: HTTP 402 with a plain-text body.
+    """
+
+    def __init__(self, listed: list[dict], refused: set[str] = frozenset(), empty: set[str] = frozenset()):
+        self.listed = listed
+        self.refused = set(refused)
+        self.empty = set(empty)
+        self.ratio_requests: list[str] = []
+
+    def __call__(self, url, params=None, timeout=None):
+        request = httpx.Request("GET", url)
+        symbol = (params or {}).get("symbol")
+        if "stock-peers" in url:
+            return httpx.Response(200, json=self.listed, request=request)
+        if "ratios-ttm" in url:
+            self.ratio_requests.append(symbol)
+            if symbol in self.refused:
+                return httpx.Response(
+                    402,
+                    text="Premium Query Parameter: 'Special Endpoint : This value set for "
+                         "'symbol' is not available under your current subscription",
+                    request=request,
+                )
+            if symbol in self.empty:
+                return httpx.Response(200, json=[], request=request)
+            return httpx.Response(
+                200, json=[{"symbol": symbol, "priceToEarningsRatioTTM": 20.0}], request=request
+            )
+        if "profile" in url:
+            return httpx.Response(
+                200, json=[{"companyName": "Subject Inc.", "marketCap": 300e9}], request=request
+            )
+        return httpx.Response(200, json=[], request=request)
+
+
+def peer(symbol: str, cap_billions: float = 10.0) -> dict:
+    return {"symbol": symbol, "companyName": f"{symbol} Corp", "mktCap": cap_billions * 1e9}
+
+
+# What the provider returned for AAPL on 2026-11-27: alphabetical, and nine of
+# the ten are listings the plan answers 402 for.
+AAPL_PEERS = [
+    peer("002241.SZ", 77.4), peer("066570.KS", 23500.5), peer("300857.SZ", 67.7),
+    peer("300866.SZ", 60.0), peer("603296.SS", 96.2), peer("688036.SS", 67.5),
+    peer("PCRFF", 41.7), peer("SONY", 163.0), peer("SSNLF", 843.1), peer("XIACF", 90.5),
+]
+AAPL_REFUSED = {p["symbol"] for p in AAPL_PEERS} - {"SONY"}
+
+KO_PEERS = [
+    peer("CELH", 7.6), peer("COCO", 3.5), peer("EMBVF", 20.9), peer("FIZZ", 3.5),
+    peer("KDP", 48.2), peer("MNST", 83.4), peer("PEP", 197.1), peer("STBFF", 10.1),
+    peer("VBL.NS", 1437.2), peer("ZVIA", 0.1),
+]
+
+
+class TestPeerOrder:
+    def test_us_listings_are_asked_about_before_foreign_ones(self):
+        ranked = [p["symbol"] for p in DataGatheringAgent.rank_peers(AAPL_PEERS, 3e12)]
+        assert ranked[0] == "SONY"
+        # Over-the-counter foreign shares next, exchange-suffixed listings last.
+        assert set(ranked[1:4]) == {"PCRFF", "SSNLF", "XIACF"}
+        assert all("." in symbol for symbol in ranked[4:])
+
+    def test_the_nearest_in_size_come_first(self):
+        """
+        The provider's list is alphabetical, so its first five are an accident
+        of spelling: Coca-Cola's would include Vita Coco and omit PepsiCo.
+        """
+        ranked = [p["symbol"] for p in DataGatheringAgent.rank_peers(KO_PEERS, 300e9)]
+        assert ranked[:5] == ["PEP", "MNST", "KDP", "CELH", "COCO"]
+
+    def test_size_is_measured_from_the_company_not_from_the_top(self):
+        peers = [peer("BIG", 2000), peer("MID", 12), peer("TINY", 0.5)]
+        ranked = [p["symbol"] for p in DataGatheringAgent.rank_peers(peers, 10e9)]
+        assert ranked == ["MID", "TINY", "BIG"]
+
+    def test_without_a_reference_size_the_largest_come_first(self):
+        ranked = [p["symbol"] for p in DataGatheringAgent.rank_peers(KO_PEERS, None)]
+        assert ranked[:3] == ["PEP", "MNST", "KDP"]
+
+    def test_a_peer_without_a_market_cap_is_kept_and_asked_last_of_its_kind(self):
+        peers = [{"symbol": "NOCAP"}, peer("AAA", 5), {"symbol": "BAD", "mktCap": "n/a"}]
+        ranked = [p["symbol"] for p in DataGatheringAgent.rank_peers(peers, 10e9)]
+        assert ranked == ["AAA", "NOCAP", "BAD"]
+
+    def test_a_five_letter_us_listing_is_not_mistaken_for_a_foreign_one(self):
+        assert DataGatheringAgent._listing_rank("GOOGL") == 0
+        assert DataGatheringAgent._listing_rank("NSRGY") == 1
+        assert DataGatheringAgent._listing_rank("VBL.NS") == 2
+
+    def test_the_company_is_not_its_own_peer(self, monkeypatch):
+        provider = PeerProvider([peer("KO", 300), peer("PEP", 197)])
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+        assert [p["symbol"] for p in DataGatheringAgent().get_peers("KO")] == ["PEP"]
+
+
+class TestPeerPricing:
+    def test_a_refused_peer_is_replaced_by_the_next_one(self, monkeypatch):
+        listed = [peer(s) for s in ("AA", "BB", "CC", "DD", "EE", "FF", "GG")]
+        provider = PeerProvider(listed, refused={"BB", "DD"})
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        result = DataGatheringAgent().price_peers([p["symbol"] for p in listed])
+
+        assert set(result["ratios"]) == {"AA", "CC", "EE", "FF", "GG"}
+        assert result["restricted"] == ["BB", "DD"]
+        assert result["unavailable"] == []
+
+    def test_a_list_that_prices_straight_away_costs_five_requests(self, monkeypatch):
+        listed = [peer(f"P{i}") for i in range(10)]
+        provider = PeerProvider(listed)
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        result = DataGatheringAgent().price_peers([p["symbol"] for p in listed])
+
+        assert len(result["ratios"]) == DataGatheringAgent.MAX_PEERS
+        assert len(provider.ratio_requests) == DataGatheringAgent.MAX_PEERS
+
+    def test_the_search_is_bounded(self, monkeypatch):
+        listed = [peer(f"P{i}") for i in range(25)]
+        provider = PeerProvider(listed, refused={p["symbol"] for p in listed})
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        result = DataGatheringAgent().price_peers([p["symbol"] for p in listed])
+
+        assert result["ratios"] == {}
+        assert len(provider.ratio_requests) == DataGatheringAgent.MAX_PEER_REQUESTS
+
+    def test_a_peer_with_no_figures_is_told_apart_from_a_refused_one(self, monkeypatch):
+        listed = [peer("AA"), peer("BB"), peer("CC")]
+        provider = PeerProvider(listed, refused={"AA"}, empty={"BB"})
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        result = DataGatheringAgent().price_peers(["AA", "BB", "CC"])
+
+        assert result["restricted"] == ["AA"]
+        assert result["unavailable"] == ["BB"]
+        assert set(result["ratios"]) == {"CC"}
+
+    def test_refusals_are_not_paid_for_twice(self, monkeypatch):
+        provider = PeerProvider(AAPL_PEERS, refused=AAPL_REFUSED)
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+        agent = DataGatheringAgent()
+        symbols = [p["symbol"] for p in AAPL_PEERS]
+
+        agent.price_peers(symbols)
+        first = len(provider.ratio_requests)
+        again = agent.price_peers(symbols)
+
+        assert len(provider.ratio_requests) == first
+        assert sorted(again["restricted"]) == sorted(AAPL_REFUSED)
+
+
+class TestPeersInARun:
+    def test_the_one_peer_the_plan_prices_is_found(self, monkeypatch):
+        """
+        The case that was silently empty: the first five were all refused and
+        the search stopped there, three places short of the one that works.
+        """
+        provider = PeerProvider(AAPL_PEERS, refused=AAPL_REFUSED)
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        peers = DataGatheringAgent().run("AAPL")["peers"]
+
+        assert list(peers["ratios"]) == ["SONY"]
+        assert [c["symbol"] for c in peers["companies"]] == ["SONY"]
+        assert peers["listed"] == 10
+        assert sorted(peers["restricted"]) == sorted(AAPL_REFUSED)
+
+    def test_the_peer_group_is_chosen_by_size(self, monkeypatch):
+        provider = PeerProvider(KO_PEERS, refused={"EMBVF", "STBFF", "VBL.NS"})
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        peers = DataGatheringAgent().run("KO")["peers"]
+
+        assert list(peers["ratios"]) == ["PEP", "MNST", "KDP", "CELH", "COCO"]
+        # Five that price are found in the first round; the refused ones are
+        # never asked about.
+        asked = [s for s in provider.ratio_requests if s != "KO"]  # KO's own ratios aside
+        assert len(asked) == 5
+        assert peers["restricted"] == []
+
+    def test_unpriced_peers_are_logged(self, monkeypatch, caplog):
+        provider = PeerProvider(AAPL_PEERS, refused=AAPL_REFUSED)
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        with caplog.at_level("WARNING", logger="stock_analyzer.agents.data_gathering"):
+            DataGatheringAgent().run("AAPL")
+
+        messages = [r.getMessage() for r in caplog.records if r.name.endswith("data_gathering")]
+        assert any("10 listed, 1 priced, 9 not in the provider plan" in m for m in messages)
+
+    def test_a_full_peer_group_is_not_a_warning(self, monkeypatch, caplog):
+        provider = PeerProvider(KO_PEERS)
+        monkeypatch.setattr(market_data.httpx, "get", provider)
+
+        with caplog.at_level("WARNING", logger="stock_analyzer.agents.data_gathering"):
+            DataGatheringAgent().run("KO")
+
+        assert not [r for r in caplog.records if r.name.endswith("data_gathering")]
