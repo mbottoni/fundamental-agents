@@ -26,6 +26,16 @@ cd backend && pytest -k "free_tier"                                  # by name
 
 The agent tests (`test_valuation`, `test_risk`, `test_metrics`, `test_recommendation`, `test_peer_comparison`, `test_sentiment`, `test_data_gathering`, `test_synthesis`) are pure and fast — no network, no database. `conftest.py` still loads the app, so they need the full dependency set installed.
 
+Python dependencies are declared in `backend/pyproject.toml` and locked in `backend/uv.lock`. `requirements.txt` and `requirements-dev.txt` are **generated** (exact versions, with hashes); never edit them:
+
+```bash
+cd backend && uv sync --frozen && uv run pytest   # tests with the locked versions
+make lock                                         # after editing pyproject.toml; commit all the files
+make lock-upgrade                                 # take newer versions, on purpose
+```
+
+Every push to `main` builds and deploys, so without the lock a release of any package could reach the live site without a change here. CI fails if the lock or the generated files are stale, and the smoke test fails if the image holds anything else (`ops/check-packages.py`). Use the uv version CI pins: another one may format the files differently.
+
 Frontend checks (what CI runs — `.github/workflows/ci.yml`):
 
 ```bash

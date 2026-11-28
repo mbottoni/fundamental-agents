@@ -185,6 +185,13 @@ for service in api worker web; do
   [ "$uid" != "0" ] && pass "$service runs as uid $uid" || fail "$service runs as root"
 done
 
+# What was tested is what is locked, and what is locked is what is running.
+if packages="$(compose exec -T api pip freeze | python3 "$ROOT/ops/check-packages.py" "$ROOT/backend/requirements.txt" 2>&1)"; then
+  pass "the image has the locked packages ($packages)"
+else
+  fail "the image does not match backend/requirements.txt: $packages"
+fi
+
 # The API address is compiled into the bundle. A localhost address there means
 # every browser would call the visitor's own machine.
 if compose exec -T web sh -c 'grep -rlq "localhost:8000" .next server.js' 2>/dev/null; then

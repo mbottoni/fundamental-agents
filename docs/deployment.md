@@ -46,6 +46,7 @@ The images are `ghcr.io/mbottoni/fundamental-agents-api` and `ghcr.io/mbottoni/f
 - an account to register and sign in (Caddy, API and Postgres in one request);
 - the worker to stop cleanly when Docker asks, instead of being killed;
 - `next/image` to return a resized image;
+- the API image to hold exactly the locked Python packages;
 - every app container to run as a non-root user;
 - no `localhost:8000` in the frontend bundle.
 
