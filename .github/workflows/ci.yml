@@ -75,7 +75,7 @@ jobs:
       # models describe. A skipped test is not a test.
       - name: Fail if the PostgreSQL tests were skipped
         run: |
-          if uv run --frozen pytest tests/test_job_queue_postgres.py tests/test_migrations.py tests/test_provider_usage_postgres.py -q --tb=no -rs 2>&1 | grep -q "TEST_POSTGRES_URL is not set"; then
+          if uv run --frozen pytest tests/test_job_queue_postgres.py tests/test_migrations.py tests/test_provider_usage_postgres.py tests/test_email_case.py -q --tb=no -rs 2>&1 | grep -q "TEST_POSTGRES_URL is not set"; then
             echo "::error::The PostgreSQL tests skipped — TEST_POSTGRES_URL was not set."
             exit 1
           fi
