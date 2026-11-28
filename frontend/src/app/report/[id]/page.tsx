@@ -6,6 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import type { Report, ChartData, PricePoint, BarDataPoint } from '@/types';
 import AppNav from '@/components/AppNav';
 import RecommendationScorecard from '@/components/charts/RecommendationScorecard';
@@ -13,7 +14,7 @@ import PeerComparison from '@/components/charts/PeerComparison';
 import {
   AreaChart, Area, LineChart, Line, BarChart, Bar, PieChart, Pie, Cell,
   XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
-  ReferenceLine, Legend, RadialBarChart, RadialBar,
+  ReferenceLine, Legend, RadialBarChart, RadialBar, PolarAngleAxis,
   ComposedChart,
 } from 'recharts';
 
@@ -152,7 +153,7 @@ function RSIGauge({ value }: { value: number | null }) {
   const gaugeData = [{ name: 'RSI', value, fill: color }];
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center gap-6">
       <ResponsiveContainer width={140} height={140}>
         <RadialBarChart
           innerRadius="70%"
@@ -162,6 +163,9 @@ function RSIGauge({ value }: { value: number | null }) {
           endAngle={0}
           barSize={12}
         >
+          {/* Without a fixed scale the only bar is also the longest one, so
+              every reading fills the dial. */}
+          <PolarAngleAxis type="number" domain={[0, 100]} tick={false} axisLine={false} />
           <RadialBar background={{ fill: 'rgba(255,255,255,0.05)' }} dataKey="value" cornerRadius={6} />
         </RadialBarChart>
       </ResponsiveContainer>
@@ -611,8 +615,18 @@ export default function ReportPage() {
               prose-p:text-gray-300
               prose-hr:border-gray-800
             ">
+              {/* Tables are not part of basic Markdown: without remark-gfm the
+                  report's show as rows of pipes. A single ~ stays a ~, rather
+                  than striking text out. */}
               <ReactMarkdown
+                remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
                 components={{
+                  // Scrolls by itself on a narrow screen, not the whole page.
+                  table: ({ node: _node, ...props }) => (
+                    <div className="overflow-x-auto">
+                      <table {...props} />
+                    </div>
+                  ),
                   h2: ({ children, ...props }) => {
                     const text = typeof children === 'string' ? children : String(children);
                     const id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -790,7 +804,7 @@ function RevenueDonut({ data }: { data: { name: string; value: number }[] }) {
   const total = data.reduce((s, d) => s + d.value, 0);
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center gap-6">
       <ResponsiveContainer width={180} height={180}>
         <PieChart>
           <Pie
