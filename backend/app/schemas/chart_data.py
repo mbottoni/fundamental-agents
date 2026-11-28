@@ -62,10 +62,16 @@ class MovingAverages(_ChartModel):
     sma_200: Optional[float] = None
 
 
-class BollingerBands(_ChartModel):
-    upper: Optional[float] = None
-    lower: Optional[float] = None
-    middle: Optional[float] = None
+# The four models marked "technical agent" use that agent's own field names. A
+# name it does not produce is not an error here: the value is dropped and the
+# page shows nothing.
+
+
+class BollingerBands(_ChartModel):  # technical agent
+    bb_upper: Optional[float] = None
+    bb_middle: Optional[float] = None
+    bb_lower: Optional[float] = None
+    bb_bandwidth: Optional[float] = None
 
 
 class Macd(_ChartModel):
@@ -78,20 +84,27 @@ class Macd(_ChartModel):
     macd_histogram: Optional[float] = None
 
 
-class VolumeProfile(_ChartModel):
-    avg_volume: Optional[float] = None
-    relative_volume: Optional[float] = None
+class VolumeProfile(_ChartModel):  # technical agent
+    avg_volume_20: Optional[float] = None
+    avg_volume_50: Optional[float] = None
+    volume_trend: Optional[str] = None
 
 
-class Momentum(_ChartModel):
-    price_momentum_1m: Optional[float] = None
-    price_momentum_3m: Optional[float] = None
-    price_momentum_6m: Optional[float] = None
+class Momentum(_ChartModel):  # technical agent
+    """Rate of change over 5, 20 and 60 sessions, in percent."""
+
+    roc_5d: Optional[float] = None
+    roc_20d: Optional[float] = None
+    roc_60d: Optional[float] = None
 
 
-class SupportResistance(_ChartModel):
-    support: Optional[float] = None
-    resistance: Optional[float] = None
+class SupportResistance(_ChartModel):  # technical agent
+    """The lowest low and highest high of the last 20 and 252 sessions."""
+
+    support_20d: Optional[float] = None
+    resistance_20d: Optional[float] = None
+    support_52w: Optional[float] = None
+    resistance_52w: Optional[float] = None
 
 
 class RiskSummary(_ChartModel):

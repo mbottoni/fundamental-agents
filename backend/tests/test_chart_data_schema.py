@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from app.agents.orchestrator import Orchestrator
+from app.agents.technical_analysis_agent import TechnicalAnalysisAgent
 from app.schemas.chart_data import ChartData
 
 
@@ -34,6 +35,29 @@ def _assert_preserved(source: Any, result: Any, path: str = "") -> None:
         assert source == result, f"{path}: {source!r} became {result!r}"
 
 
+def price_history(sessions: int = 300) -> list[dict]:
+    """Newest first, as the provider returns them; long enough for every window."""
+    return [
+        {
+            "date": f"session-{i}",
+            "close": 200 - i * 0.2 + (i % 7),
+            "high": 202 - i * 0.2 + (i % 7),
+            "low": 198 - i * 0.2 + (i % 7),
+            "volume": 5_000_000 + (i % 11) * 100_000,
+        }
+        for i in range(sessions)
+    ]
+
+
+def segment_rows(newest: dict) -> list[dict]:
+    """Two years, newest first, with the provider's fields (seen 2026-11-28)."""
+    return [
+        {"symbol": "AAPL", "fiscalYear": year, "period": "FY", "reportedCurrency": "USD",
+         "date": f"{year}-09-26", "data": data}
+        for year, data in ((2026, newest), (2025, {"Last year": 1}))
+    ]
+
+
 @pytest.fixture
 def built_payload() -> dict:
     """What the orchestrator emits for a company with complete data."""
@@ -46,8 +70,8 @@ def built_payload() -> dict:
                 {"date": "2026-03-01", "close": 188.0, "high": 189.0, "low": 187.0, "volume": 4_000_000},
             ],
             "revenue_segments": {
-                "product": [{"date": "2025-09-30", "iPhone": 200_000, "Mac": 40_000}],
-                "geographic": [{"date": "2025-09-30", "Americas": 150_000}],
+                "product": segment_rows({"iPhone": 200_000, "Mac": 40_000}),
+                "geographic": segment_rows({"Americas": 150_000}),
             },
             "dividend_history": [{"date": "2026-02-10", "dividend": 0.25}],
         },
@@ -66,21 +90,10 @@ def built_payload() -> dict:
                 "leverage": {"de_ratio": 1.8, "interest_coverage": 25.0},
             },
         },
-        technical={
-            "rsi": 58.2,
-            "atr": 3.4,
-            "moving_averages": {"sma_20": 189.0, "sma_50": 185.0, "sma_200": 175.0},
-            "bollinger_bands": {"upper": 195.0, "lower": 180.0, "middle": 187.5},
-            "macd": {"macd_line": 1.2, "signal_line": 0.9, "macd_histogram": 0.3},
-            "volume_profile": {"avg_volume": 4_500_000, "relative_volume": 1.1},
-            "momentum": {
-                "price_momentum_1m": 0.04,
-                "price_momentum_3m": 0.09,
-                "price_momentum_6m": 0.15,
-            },
-            "trend_signals": ["Golden cross", "Above 200-day"],
-            "support_resistance": {"support": 180.0, "resistance": 196.0},
-        },
+        # From the agent itself, never by hand: a hand-written version used the
+        # same wrong names as the schema, so the two agreed with each other
+        # while every real value was dropped.
+        technical=TechnicalAnalysisAgent().run({"prices": price_history()}),
         risk={
             "risk_rating": "Moderate",
             "annual_volatility": 0.27,
@@ -206,3 +219,37 @@ class TestSchemaToleratesThinData:
     def test_unknown_extra_keys_do_not_raise(self):
         """A new field added upstream must not break existing deployments."""
         ChartData.model_validate({"ticker": "XYZ", "something_new": 1})
+
+
+@pytest.mark.parametrize(
+    "section", ["bollinger_bands", "volume_profile", "momentum", "support_resistance", "macd"]
+)
+def test_every_technical_value_reaches_the_page(built_payload, section):
+    """With enough history nothing should be empty; all of four sections were."""
+    values = ChartData.model_validate(built_payload).model_dump()[section]
+    assert values
+    assert all(value is not None for value in values.values()), values
+
+
+def test_revenue_segments_are_the_latest_years_and_nothing_else(built_payload):
+    """The year itself was charted as 100% of the revenue."""
+    assert built_payload["revenue_segments"] == {
+        "product": [
+            {"name": "iPhone", "value": 200_000.0},
+            {"name": "Mac", "value": 40_000.0},
+        ],
+        "geographic": [{"name": "Americas", "value": 150_000.0}],
+    }
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [None, [], {}, ["x"], [{"fiscalYear": 2026}], [{"fiscalYear": 2026, "data": None}],
+     [{"fiscalYear": 2026, "data": {"iPhone": None, "Mac": "n/a"}}]],
+)
+def test_without_usable_segments_there_is_no_chart(rows):
+    """No chart is better than a wrong one."""
+    built = Orchestrator._build_revenue_segments(
+        {"revenue_segments": {"product": rows, "geographic": rows}}
+    )
+    assert built == {"product": [], "geographic": []}
