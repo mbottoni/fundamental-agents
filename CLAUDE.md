@@ -125,7 +125,7 @@ All FMP traffic goes through `app/core/market_data.py` — retries with backoff 
 **FMP gotchas:**
 - The app targets the `/stable` API (`https://financialmodelingprep.com/stable`), which takes `?symbol=AAPL` query params, not the legacy `/api/v3/{path}/AAPL` form.
 - Out-of-plan endpoints answer with **HTTP 200 and a plain-text body**, not an error status. The client detects those (`PLAN_RESTRICTED`) so a feature can say it needs a different plan instead of rendering "no results". `company-screener` and `batch-quote` are restricted on the current plan, and `earnings` caps `limit` at 5.
-- **The plan covers only some symbols**, and a symbol outside it gets **HTTP 402** on an endpoint that works for others. That is `PLAN_RESTRICTED` too. It is not only foreign listings: `quote`, statements, prices and `ratios-ttm` are refused for ordinary US companies (MNST, KDP), while `profile` answers for them, so a profile is not evidence that a ticker can be analysed.
+- **The plan covers only some symbols**, and a symbol outside it gets **HTTP 402** on an endpoint that works for others. That is `PLAN_RESTRICTED` too. It is not only foreign listings: `ratios-ttm` is refused for many ordinary US companies (KDP, ORCL, IBM), and for MNST so are `quote`, the income statement and prices, while `profile` answers. A profile is not evidence that a ticker can be analysed.
 - A refusal is cached for a day (`TTL_RESTRICTED`); failures are not cached at all. `PLAN_RESTRICTED` is falsy, so `if not data` still works, but **`data is None` does not catch it** and returning it from an endpoint serialises as `{}`: check for it by name.
 
 ### Auth, tiers, and payments
