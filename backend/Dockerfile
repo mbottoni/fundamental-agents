@@ -16,6 +16,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Dependencies first, so the layer is reused until the requirements change.
+# The file is generated from uv.lock by `make lock`: exact versions, with
+# hashes, so pip refuses a download that is not the one that was locked.
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 

@@ -1,6 +1,6 @@
 .PHONY: help up down build restart logs logs-backend logs-frontend logs-db \
        shell-backend shell-frontend shell-db \
-       health test test-backend test-ci gen-types \
+       health test test-backend test-ci gen-types lock lock-upgrade \
        clean clean-volumes reset \
        migrate migrate-create migrate-history migrate-check \
        prod-build prod-up prod-down prod-logs smoke \
@@ -120,6 +120,16 @@ test-backend: ## Run backend pytest suite
 
 test-local: ## Run backend tests locally (no Docker)
 	cd backend && pytest -v --tb=short
+
+lock: ## Update uv.lock after editing pyproject.toml, and export the requirements
+	cd backend && uv lock && $(EXPORT_REQUIREMENTS)
+
+lock-upgrade: ## Move every Python dependency to the newest version allowed
+	cd backend && uv lock --upgrade && $(EXPORT_REQUIREMENTS)
+
+# The images install from these two files; CI fails if they are stale.
+EXPORT_REQUIREMENTS = uv export -q --frozen --no-dev -o requirements.txt \
+	&& uv export -q --frozen -o requirements-dev.txt
 
 gen-types: ## Regenerate frontend types from the backend's OpenAPI schema
 	cd backend && python scripts/dump_openapi.py openapi.json
