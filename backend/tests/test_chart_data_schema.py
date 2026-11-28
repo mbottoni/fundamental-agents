@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from app.agents.orchestrator import Orchestrator
+from app.agents.technical_analysis_agent import TechnicalAnalysisAgent
 from app.schemas.chart_data import ChartData
 
 
@@ -32,6 +33,20 @@ def _assert_preserved(source: Any, result: Any, path: str = "") -> None:
             _assert_preserved(item, result[i], f"{path}[{i}]")
     else:
         assert source == result, f"{path}: {source!r} became {result!r}"
+
+
+def price_history(sessions: int = 300) -> list[dict]:
+    """Newest first, as the provider returns them; long enough for every window."""
+    return [
+        {
+            "date": f"session-{i}",
+            "close": 200 - i * 0.2 + (i % 7),
+            "high": 202 - i * 0.2 + (i % 7),
+            "low": 198 - i * 0.2 + (i % 7),
+            "volume": 5_000_000 + (i % 11) * 100_000,
+        }
+        for i in range(sessions)
+    ]
 
 
 @pytest.fixture
@@ -66,21 +81,10 @@ def built_payload() -> dict:
                 "leverage": {"de_ratio": 1.8, "interest_coverage": 25.0},
             },
         },
-        technical={
-            "rsi": 58.2,
-            "atr": 3.4,
-            "moving_averages": {"sma_20": 189.0, "sma_50": 185.0, "sma_200": 175.0},
-            "bollinger_bands": {"upper": 195.0, "lower": 180.0, "middle": 187.5},
-            "macd": {"macd_line": 1.2, "signal_line": 0.9, "macd_histogram": 0.3},
-            "volume_profile": {"avg_volume": 4_500_000, "relative_volume": 1.1},
-            "momentum": {
-                "price_momentum_1m": 0.04,
-                "price_momentum_3m": 0.09,
-                "price_momentum_6m": 0.15,
-            },
-            "trend_signals": ["Golden cross", "Above 200-day"],
-            "support_resistance": {"support": 180.0, "resistance": 196.0},
-        },
+        # From the agent itself, never by hand: a hand-written version used the
+        # same wrong names as the schema, so the two agreed with each other
+        # while every real value was dropped.
+        technical=TechnicalAnalysisAgent().run({"prices": price_history()}),
         risk={
             "risk_rating": "Moderate",
             "annual_volatility": 0.27,
@@ -206,3 +210,13 @@ class TestSchemaToleratesThinData:
     def test_unknown_extra_keys_do_not_raise(self):
         """A new field added upstream must not break existing deployments."""
         ChartData.model_validate({"ticker": "XYZ", "something_new": 1})
+
+
+@pytest.mark.parametrize(
+    "section", ["bollinger_bands", "volume_profile", "momentum", "support_resistance", "macd"]
+)
+def test_every_technical_value_reaches_the_page(built_payload, section):
+    """With enough history nothing should be empty; all of four sections were."""
+    values = ChartData.model_validate(built_payload).model_dump()[section]
+    assert values
+    assert all(value is not None for value in values.values()), values

@@ -12,7 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app import models
 from app.api.deps import get_current_user
-from app.core.market_data import TTL_PROFILE, TTL_QUOTE, fmp_get
+from app.core.market_data import (
+    PLAN_RESTRICTED,
+    TTL_PROFILE,
+    TTL_QUOTE,
+    fmp_get,
+    not_in_plan,
+)
 
 logger = logging.getLogger("stock_analyzer.api.compare")
 router = APIRouter()
@@ -32,10 +38,15 @@ def _safe(v: Any) -> Optional[float]:
 
 def _get_stock_data(ticker: str) -> dict:
     """Fetch profile, key metrics, ratios, and quote for one ticker."""
+    # First, because a ticker outside the plan is refused here, while its
+    # profile is still served: the table would have a name and nothing else.
+    ratios_raw = _fmp("ratios", {"symbol": ticker, "limit": "1"})
+    if ratios_raw is PLAN_RESTRICTED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=not_in_plan(ticker))
+
     profile_raw = _fmp("profile", {"symbol": ticker})
     profile = profile_raw[0] if isinstance(profile_raw, list) and profile_raw else {}
 
-    ratios_raw = _fmp("ratios", {"symbol": ticker, "limit": "1"})
     ratios = ratios_raw[0] if isinstance(ratios_raw, list) and ratios_raw else {}
 
     metrics_raw = _fmp("key-metrics", {"symbol": ticker, "limit": "1"})
@@ -55,34 +66,36 @@ def _get_stock_data(ticker: str) -> dict:
         "description": profile.get("description", "")[:300],
         "price": _safe(quote.get("price")),
         "market_cap": _safe(profile.get("mktCap") or profile.get("marketCap")),
-        "change_pct": _safe(quote.get("changesPercentage")),
+        "change_pct": _safe(quote.get("changePercentage")),
         # Valuation
-        "pe_ratio": _safe(ratios.get("priceEarningsRatio")),
-        "pb_ratio": _safe(ratios.get("priceBookValueRatio") or ratios.get("priceToBookRatio")),
+        "pe_ratio": _safe(ratios.get("priceToEarningsRatio")),
+        "pb_ratio": _safe(ratios.get("priceToBookRatio")),
         "ps_ratio": _safe(ratios.get("priceToSalesRatio")),
-        "ev_ebitda": _safe(metrics.get("enterpriseValueOverEBITDA")),
-        "peg_ratio": _safe(ratios.get("priceEarningsToGrowthRatio")),
+        "ev_ebitda": _safe(metrics.get("evToEBITDA")),
+        "peg_ratio": _safe(ratios.get("priceToEarningsGrowthRatio")),
         # Profitability
         "gross_margin": _safe(ratios.get("grossProfitMargin")),
         "operating_margin": _safe(ratios.get("operatingProfitMargin")),
         "net_margin": _safe(ratios.get("netProfitMargin")),
-        "roe": _safe(ratios.get("returnOnEquity")),
-        "roa": _safe(ratios.get("returnOnAssets")),
-        "roic": _safe(ratios.get("returnOnCapitalEmployed")),
+        "roe": _safe(metrics.get("returnOnEquity")),
+        "roa": _safe(metrics.get("returnOnAssets")),
+        "roic": _safe(metrics.get("returnOnInvestedCapital")),
         # Growth
         "revenue_growth": _safe(growth.get("revenueGrowth")),
         "net_income_growth": _safe(growth.get("netIncomeGrowth")),
         "eps_growth": _safe(growth.get("epsgrowth") or growth.get("epsGrowth")),
         # Financial Health
         "current_ratio": _safe(ratios.get("currentRatio")),
-        "debt_equity": _safe(ratios.get("debtEquityRatio")),
-        "interest_coverage": _safe(ratios.get("interestCoverage")),
+        "debt_equity": _safe(ratios.get("debtToEquityRatio")),
+        # The provider reports 0 when there is no separate interest expense
+        # (Apple's). That is "not available", not "cannot cover its interest".
+        "interest_coverage": _safe(ratios.get("interestCoverageRatio") or None),
         # Dividends
         "dividend_yield": _safe(ratios.get("dividendYield")),
-        "payout_ratio": _safe(ratios.get("payoutRatio")),
+        "payout_ratio": _safe(ratios.get("dividendPayoutRatio")),
         # Other
         "beta": _safe(profile.get("beta")),
-        "avg_volume": _safe(quote.get("avgVolume")),
+        "avg_volume": _safe(profile.get("averageVolume")),
     }
 
 

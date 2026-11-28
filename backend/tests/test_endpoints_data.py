@@ -29,7 +29,18 @@ def price_history(days: int = 400, start: float = 100.0) -> list[dict]:
 
 
 class Provider:
-    """Serves canned responses keyed by URL fragment."""
+    """
+    Serves canned responses, by exact endpoint name.
+
+    Only names the real provider has been seen to answer are listed, with the
+    field names it used then (checked on 2026-11-28; the values are made up).
+    Anything else is a 404, as it is there. This used to match any part of the
+    URL and make the fields up, so the tests passed while the whole market page
+    and half of the comparison were broken.
+
+    `company-screener` is the exception: the plan refuses it, so its answer
+    here has never been checked.
+    """
 
     def __init__(self):
         self.calls: list[tuple[str, dict]] = []
@@ -37,27 +48,47 @@ class Provider:
             "historical-price-eod/full": price_history(),
             "profile": [{"symbol": "AAPL", "companyName": "Apple Inc.", "sector": "Technology",
                          "industry": "Consumer Electronics", "exchange": "NASDAQ",
-                         "marketCap": 3e12, "beta": 1.2, "price": 200.0}],
-            "quote": [{"symbol": "AAPL", "price": 200.0, "marketCap": 3e12, "volume": 5e7}],
-            "ratios": [{"priceToEarningsRatioTTM": 30.0, "netProfitMarginTTM": 0.25}],
-            "key-metrics": [{"returnOnEquityTTM": 0.4}],
-            "financial-growth": [{"revenueGrowth": 0.1}],
-            "gainers": [{"symbol": "AAA", "name": "AAA Corp", "changesPercentage": 12.0}],
-            "losers": [{"symbol": "BBB", "name": "BBB Corp", "changesPercentage": -9.0}],
-            "actives": [{"symbol": "CCC", "name": "CCC Corp", "volume": 9e7}],
-            "most-active": [{"symbol": "CCC", "name": "CCC Corp", "volume": 9e7}],
-            "sector-performance": [{"sector": "Technology", "changesPercentage": "1.2%"}],
+                         "marketCap": 3e12, "beta": 1.2, "price": 200.0, "change": 2.0,
+                         "changePercentage": 1.01, "volume": 5e7, "averageVolume": 6e7}],
+            "quote": [{"symbol": "AAPL", "name": "Apple Inc.", "price": 200.0, "change": 1.5,
+                       "changePercentage": 0.75, "marketCap": 3e12, "volume": 5e7}],
+            "ratios": [{"priceToEarningsRatio": 30.0, "priceToBookRatio": 45.0,
+                        "priceToSalesRatio": 8.0, "priceToEarningsGrowthRatio": 2.0,
+                        "grossProfitMargin": 0.45, "operatingProfitMargin": 0.3,
+                        "netProfitMargin": 0.25, "currentRatio": 1.1,
+                        "debtToEquityRatio": 0.7, "interestCoverageRatio": 12.0,
+                        "dividendYield": 0.004, "dividendPayoutRatio": 0.15}],
+            "key-metrics": [{"evToEBITDA": 22.0, "returnOnEquity": 1.5, "returnOnAssets": 0.3,
+                             "returnOnInvestedCapital": 0.5, "returnOnCapitalEmployed": 0.6}],
+            "financial-growth": [{"revenueGrowth": 0.1, "netIncomeGrowth": 0.12,
+                                  "epsgrowth": 0.13}],
+            "biggest-gainers": [{"symbol": "AAA", "name": "AAA Corp", "price": 5.0,
+                                 "change": 0.5, "changesPercentage": 12.0}],
+            "biggest-losers": [{"symbol": "BBB", "name": "BBB Corp", "price": 4.0,
+                                "change": -0.4, "changesPercentage": -9.0}],
+            "most-actives": [{"symbol": "CCC", "name": "CCC Corp", "price": 9.0,
+                              "change": 0.1, "changesPercentage": 1.0}],
+            "sector-performance-snapshot": [{"date": "2026-11-27", "sector": "Technology",
+                                             "exchange": "NASDAQ", "averageChange": 1.2}],
             "company-screener": [{"symbol": "DDD", "companyName": "DDD Corp", "marketCap": 5e9}],
             "search-symbol": [{"symbol": "AAPL", "name": "Apple Inc."}],
+            "search-name": [{"symbol": "APC.DE", "name": "Apple Inc."},
+                            {"symbol": "AAPL", "name": "Apple Inc."},
+                            {"symbol": "APPLX", "name": "Appleseed Fund"}],
         }
 
     def __call__(self, url, params=None, timeout=None):
         self.calls.append((url, dict(params or {})))
         request = httpx.Request("GET", url)
-        for fragment, payload in self.routes.items():
-            if fragment in url:
-                return httpx.Response(200, json=payload, request=request)
-        return httpx.Response(200, json=[], request=request)
+        endpoint = url.removeprefix(market_data.FMP_BASE_URL + "/")
+        if endpoint not in self.routes:
+            return httpx.Response(404, json=[], request=request)
+        payload = self.routes[endpoint]
+        if callable(payload):
+            payload = payload(dict(params or {}))
+        if isinstance(payload, str):  # refused by the plan
+            return httpx.Response(402, text=payload, request=request)
+        return httpx.Response(200, json=payload, request=request)
 
     def params_for(self, fragment: str) -> list[dict]:
         return [p for url, p in self.calls if fragment in url]
@@ -309,3 +340,103 @@ class TestWatchlist:
         other = {"Authorization": f"Bearer {token}"}
 
         assert client.delete(f"/api/v1/watchlist/{item_id}", headers=other).status_code in (403, 404)
+
+
+class TestWhatThePagesShow:
+    """A 200 is not enough: these were 200s with the values missing."""
+
+    def test_every_comparison_value_is_filled_in(self, client: TestClient, auth_headers):
+        body = client.get(
+            "/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers
+        ).json()
+        for side in ("stock1", "stock2"):
+            assert [k for k, v in body[side].items() if v is None] == []
+        assert body["stock1"]["roic"] == 0.5  # invested capital, not capital employed
+        assert body["stock1"]["change_pct"] == 0.75
+
+    def test_no_interest_expense_is_not_zero_coverage(self, client, auth_headers, provider):
+        provider.routes["ratios"][0]["interestCoverageRatio"] = 0
+        body = client.get(
+            "/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers
+        ).json()
+        assert body["stock1"]["interest_coverage"] is None
+
+    def test_comparing_a_ticker_outside_the_plan_says_which(self, client, auth_headers, provider):
+        ratios = provider.routes["ratios"]
+        provider.routes["ratios"] = lambda p: REFUSED_SYMBOL if p["symbol"] == "MNST" else ratios
+        response = client.get(
+            "/api/v1/compare/?ticker1=AAPL&ticker2=MNST", headers=auth_headers
+        )
+        assert response.status_code == 404
+        assert "MNST is not covered" in response.json()["detail"]
+
+    def test_lists_have_prices_without_using_quotes(self, client, auth_headers, provider):
+        provider.routes["profile"] = lambda p: [
+            {"symbol": p["symbol"], "companyName": p["symbol"] + " Inc.", "price": 10.0,
+             "change": 0.1, "changePercentage": 1.0, "marketCap": 1e9, "volume": 5}
+        ]
+        stocks = client.get(
+            "/api/v1/market/lists/magnificent-7", headers=auth_headers
+        ).json()["stocks"]
+        assert len(stocks) == 7
+        assert all(v is not None for stock in stocks for v in stock.values())
+        assert stocks[0]["name"] == "AAPL Inc."
+        assert {url.rsplit("/", 1)[-1] for url, _ in provider.calls} == {"profile"}
+
+    def test_a_list_survives_a_missing_profile(self, client, auth_headers, provider):
+        provider.routes["profile"] = lambda p: (
+            [] if p["symbol"] == "TSLA" else [{"symbol": p["symbol"], "price": 10.0}]
+        )
+        stocks = client.get(
+            "/api/v1/market/lists/magnificent-7", headers=auth_headers
+        ).json()["stocks"]
+        assert {s["ticker"]: s["price"] for s in stocks}["TSLA"] is None
+        assert sum(s["price"] is not None for s in stocks) == 6
+
+    def test_sectors_go_back_to_the_latest_trading_day(self, client, auth_headers, provider):
+        asked = []
+        rows = provider.routes["sector-performance-snapshot"]
+
+        def snapshot(params):
+            asked.append(params["date"])
+            return rows if len(asked) == 3 else []
+
+        provider.routes["sector-performance-snapshot"] = snapshot
+        body = client.get("/api/v1/market/sector-performance", headers=auth_headers).json()
+        assert body == [{"sector": "Technology", "changesPercentage": 1.2,
+                         "date": "2026-11-27", "exchange": "NASDAQ"}]
+        assert asked == sorted(asked, reverse=True) and len(set(asked)) == 3
+
+    def test_a_sector_outage_is_asked_about_once(self, client, auth_headers, provider):
+        del provider.routes["sector-performance-snapshot"]  # 404
+        response = client.get("/api/v1/market/sector-performance", headers=auth_headers)
+        assert response.status_code == 502
+        assert len(provider.calls) == 1
+
+    def test_search_finds_a_company_by_name_us_listing_first(
+        self, client, auth_headers, provider
+    ):
+        provider.routes["search-symbol"] = []
+        rows = client.get("/api/v1/dashboard/search?q=apple", headers=auth_headers).json()
+        assert [row["symbol"] for row in rows] == ["AAPL", "APPLX", "APC.DE"]
+
+    def test_search_works_when_one_half_fails_and_lists_each_match_once(
+        self, client, auth_headers, provider
+    ):
+        rows = client.get("/api/v1/dashboard/search?q=aapl", headers=auth_headers).json()
+        assert sorted(row["symbol"] for row in rows) == ["AAPL", "APC.DE", "APPLX"]
+        market_data.CACHE.clear()
+        del provider.routes["search-name"]
+        rows = client.get("/api/v1/dashboard/search?q=aapl", headers=auth_headers).json()
+        assert [row["symbol"] for row in rows] == ["AAPL"]
+
+    @pytest.mark.parametrize(
+        "path", ["/api/v1/dashboard/search?q=apple", "/api/v1/market/lists/magnificent-7"]
+    )
+    def test_a_spent_allowance_is_the_reason_given(self, client, auth_headers, path):
+        from app.core.budget import BUDGET, free_share
+
+        BUDGET.refresh(free_share())
+        response = client.get(path, headers=auth_headers)
+        assert response.status_code == 503
+        assert "allowance for free accounts" in response.json()["detail"]

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app import crud, models
 from app.api.deps import get_current_user
+from app.core.budget import BUDGET
 from app.core.config import settings
 from app.core.db import get_db
 from app.core.market_data import (
@@ -150,12 +151,29 @@ def search_ticker(
     current_user: models.User = Depends(get_current_user),
 ):
     """Search for stock tickers or companies by name or symbol."""
-    data = fmp_get("search-symbol", {"query": q.strip(), "limit": "10"}, ttl=TTL_SEARCH)
-    if data is PLAN_RESTRICTED:
+    # Two endpoints: one matches symbols only, the other names only, so "apple"
+    # finds nothing in the first.
+    query = {"query": q.strip(), "limit": "10"}
+    found = client.get_many(
+        {
+            endpoint: (lambda e=endpoint: fmp_get(e, query, ttl=TTL_SEARCH))
+            for endpoint in ("search-symbol", "search-name")
+        }
+    )
+    answers = [found["search-symbol"], found["search-name"]]
+
+    if all(answer is PLAN_RESTRICTED for answer in answers):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Ticker search is not included in the current market data plan.",
         )
-    if data is None:
+    usable = [answer for answer in answers if isinstance(answer, list)]
+    if not usable:
+        BUDGET.check()  # if the shared allowance is why, say that instead
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Search failed.")
+
+    matches = {row["symbol"]: row for rows in usable for row in rows if row.get("symbol")}
+    # Foreign listings of the same company carry a suffix (AAPL.DE) and come
+    # back mixed in with, and often ahead of, the US one. The sort is stable.
+    data = sorted(matches.values(), key=lambda row: "." in row["symbol"])
     return data
