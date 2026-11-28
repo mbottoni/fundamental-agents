@@ -60,7 +60,7 @@ make prod-logs / prod-down
 
 `app/services/job_queue.py` owns the claim logic. A worker takes a row with `FOR UPDATE SKIP LOCKED` (Postgres only — SQLite serialises writers anyway), holds a **lease** by refreshing `locked_at` from a heartbeat thread, and releases it when finished. A lease that stops being refreshed expires and the job is reclaimed rather than abandoned, which is what lets an analysis survive a deploy. Failures are retried up to `ANALYSIS_MAX_ATTEMPTS`; the user-facing `error_message` is only set once a job is genuinely finished with, so a retry in progress does not surface a failure that is about to be undone.
 
-`app/worker.py` is the loop. It runs **inline in the API process** by default (`ANALYSIS_WORKER_INLINE=true`) so `make up` still needs one container; production sets it false and runs `python -m app.worker` as its own service, so deploying the API does not interrupt an analysis. `ANALYSIS_WORKER_CONCURRENCY` caps parallel analyses — each makes 20 or more provider requests, most of them at once, so that cap is the main defence against the provider's rate limit.
+`app/worker.py` is the loop. `main()` handles SIGTERM as Ctrl-C: without a handler, Docker's stop does nothing to a container's first process, and every deploy ended in a kill.  It runs **inline in the API process** by default (`ANALYSIS_WORKER_INLINE=true`) so `make up` still needs one container; production sets it false and runs `python -m app.worker` as its own service, so deploying the API does not interrupt an analysis. `ANALYSIS_WORKER_CONCURRENCY` caps parallel analyses — each makes 20 or more provider requests, most of them at once, so that cap is the main defence against the provider's rate limit.
 
 Anything the worker runs opens its **own** session (`SessionLocal`) — request-scoped `get_db()` sessions are closed by then, and the worker runs on threads outside the request lifecycle entirely.
 
@@ -123,6 +123,8 @@ One module per resource in `app/api/v1/endpoints_*.py`, each exporting `router`,
 **Every provider-backed endpoint must require auth.** Without it the deployment is an open proxy to a paid market-data key; `tests/test_endpoint_auth.py` walks the route list, so a new unauthenticated one fails CI.
 
 All FMP traffic goes through `app/core/market_data.py` — retries with backoff on 429/5xx, per-endpoint TTL caching, and an optional Redis backend via `REDIS_URL`. Do not add a local `_fmp()` helper to an endpoint module.
+
+**Provider usage** is counted in `MarketDataClient.request`, once per attempt and before the answer is known: a retry spends quota, and a timeout may have. The client only touches an in-memory counter (`core/usage.py`). Each process runs a `UsageFlusher` (`services/provider_usage.py`) that adds its counts to the `providerusages` table every few seconds and when it stops, so the total covers the API and the worker. Rows are per hour and the total is the last 24 to 25 hours, because when the provider's own day ends is not known: it can overstate what was spent, never understate it for that reason. Keep the upsert adding in the database and the rows in sorted order; the PostgreSQL test fails on lost counts or a deadlock without them. `python -m app.manage usage` prints it.
 
 **FMP gotchas:**
 - The app targets the `/stable` API (`https://financialmodelingprep.com/stable`), which takes `?symbol=AAPL` query params, not the legacy `/api/v3/{path}/AAPL` form.

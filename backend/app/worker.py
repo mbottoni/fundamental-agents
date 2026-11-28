@@ -19,6 +19,7 @@ walks straight into the provider's rate limit and the daily quota.
 """
 
 import logging
+import signal
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -28,6 +29,7 @@ from .agents.orchestrator import Orchestrator
 from .core.config import logger as root_logger, settings
 from .core.db import SessionLocal
 from .services import health, job_queue
+from .services.provider_usage import UsageFlusher
 
 logger = logging.getLogger("stock_analyzer.worker")
 
@@ -235,9 +237,12 @@ def main() -> None:
     # and the kernel ignores an unhandled one sent to a container's first
     # process, so without this every deploy waited out the grace period and
     # then killed the worker, idle or not, before it could finish anything.
+    # It is treated like Ctrl-C. Calling worker.stop() from the handler could
+    # deadlock: it takes the lock that the interrupted main thread may be
+    # holding inside its own wait.
     # A running analysis still has only the grace period; past that it is
     # killed, and reclaimed when its lease expires.
-    signal.signal(signal.SIGTERM, lambda *_: worker.stop())
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
     flusher = UsageFlusher(SessionLocal)
     flusher.start()
