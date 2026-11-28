@@ -153,7 +153,7 @@ function RSIGauge({ value }: { value: number | null }) {
   const gaugeData = [{ name: 'RSI', value, fill: color }];
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center gap-6">
       <ResponsiveContainer width={140} height={140}>
         <RadialBarChart
           innerRadius="70%"
@@ -804,7 +804,7 @@ function RevenueDonut({ data }: { data: { name: string; value: number }[] }) {
   const total = data.reduce((s, d) => s + d.value, 0);
 
   return (
-    <div className="flex items-center gap-6">
+    <div className="flex flex-wrap items-center gap-6">
       <ResponsiveContainer width={180} height={180}>
         <PieChart>
           <Pie
