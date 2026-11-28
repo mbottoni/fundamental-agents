@@ -315,11 +315,16 @@ class SynthesisReportingAgent:
         """Company multiples next to the peer group and the wider sector."""
         lines = ["## Peer & Sector Comparison", ""]
 
-        if not peers or peers.get("error"):
-            lines.append(
-                f"*{(peers or {}).get('error', 'No peer data was available for this ticker.')}*"
-            )
+        if not peers:
+            lines.append("*No peer data was available for this ticker.*")
             return "\n".join(lines)
+
+        # Without a peer group the reason is stated and the section carries
+        # on: the sector benchmarks below do not depend on it.
+        no_peers = peers.get("error")
+        if no_peers:
+            lines.append(f"*{no_peers}*")
+            lines.append("")
 
         peer_list = peers.get("peers") or []
         if peer_list:
@@ -373,7 +378,7 @@ class SynthesisReportingAgent:
                 lines.append(f"\n*Snapshot as of {sector['as_of']}.*")
             lines.append("")
 
-        if peers.get("summary"):
+        if peers.get("summary") and peers["summary"] != no_peers:
             lines.append(peers["summary"])
 
         return "\n".join(lines)

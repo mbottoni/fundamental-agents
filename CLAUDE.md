@@ -72,7 +72,7 @@ Anything the worker runs opens its **own** session (`SessionLocal`) — request-
 4. `RiskAssessmentAgent` — volatility, Sharpe/Sortino, VaR, drawdown over a trailing 252-session window, plus beta regressed against SPY
 5. `NewsSentimentAgent` — VADER with a finance lexicon, relevance filtering, and recency weighting
 6. `ValuationAgent` — two-stage FCFF DCF: discount unlevered FCF at WACC, then bridge to equity via `EV − debt + cash`. Returns a sensitivity grid, not just a point estimate
-7. `PeerComparisonAgent` — multiples against the peer median and the sector/industry P/E snapshots. Both sides come from FMP's `ratios-ttm` so the comparison is like for like; feeds a relative valuation score into the recommendation
+7. `PeerComparisonAgent` — multiples against the peer median and the sector/industry P/E snapshots. Both sides come from FMP's `ratios-ttm` so the comparison is like for like; feeds a relative valuation score into the recommendation. The provider's peer list is alphabetical and mostly symbols the plan refuses, so `DataGatheringAgent` orders it (likeliest to be priced, then nearest in size) and walks down it until five are priced (`price_peers`). With fewer than two there is no comparison, and the summary says why
 8. `EarningsAgent` — next report date and the recent surprise record; an imminent report lowers confidence
 9. `RecommendationEngine` (`recommendation.py`) — scores six weighted factors into the buy/hold/sell call; run by the orchestrator, not by an agent
 10. `NarrativeAgent` — the only model call in the pipeline. Explains the conclusions in prose; disabled without `ANTHROPIC_API_KEY`, and never fatal
@@ -125,6 +125,8 @@ All FMP traffic goes through `app/core/market_data.py` — retries with backoff 
 **FMP gotchas:**
 - The app targets the `/stable` API (`https://financialmodelingprep.com/stable`), which takes `?symbol=AAPL` query params, not the legacy `/api/v3/{path}/AAPL` form.
 - Out-of-plan endpoints answer with **HTTP 200 and a plain-text body**, not an error status. The client detects those (`PLAN_RESTRICTED`) so a feature can say it needs a different plan instead of rendering "no results". `company-screener` and `batch-quote` are restricted on the current plan, and `earnings` caps `limit` at 5.
+- **The plan covers only some symbols**, and a symbol outside it gets **HTTP 402** on an endpoint that works for others. That is `PLAN_RESTRICTED` too. It is not only foreign listings: `quote`, statements, prices and `ratios-ttm` are refused for ordinary US companies (MNST, KDP), while `profile` answers for them, so a profile is not evidence that a ticker can be analysed.
+- A refusal is cached for a day (`TTL_RESTRICTED`); failures are not cached at all. `PLAN_RESTRICTED` is falsy, so `if not data` still works, but **`data is None` does not catch it** and returning it from an endpoint serialises as `{}`: check for it by name.
 
 ### Auth, tiers, and payments
 

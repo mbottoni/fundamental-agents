@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app import models
 from app.api.deps import get_current_user
-from app.core.market_data import TTL_PRICES, fmp_get
+from app.core.market_data import PLAN_RESTRICTED, TTL_PRICES, fmp_get, not_in_plan
 
 logger = logging.getLogger("stock_analyzer.api.chart")
 router = APIRouter()
@@ -141,6 +141,8 @@ def get_chart_data(
         params |= {"from": start.isoformat(), "to": date.today().isoformat()}
 
     raw = _fmp("historical-price-eod/full", params)
+    if raw is PLAN_RESTRICTED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=not_in_plan(ticker))
     if not raw or not isinstance(raw, list):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No price data for {ticker}")
 

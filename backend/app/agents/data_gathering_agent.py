@@ -15,6 +15,7 @@ Two things matter here beyond the raw fetching:
 """
 
 import logging
+import math
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -23,6 +24,7 @@ from typing import Any, Callable, Optional
 from ..core.config import settings
 from ..core.market_data import (
     _MISS,
+    PLAN_RESTRICTED,
     TTL_NEWS,
     TTL_PRICES,
     TTL_PROFILE,
@@ -51,9 +53,14 @@ class DataGatheringAgent:
 
     MAX_WORKERS = 8
 
-    # Peer ratios cost one request each, so the list is capped. Peers overlap
+    # Peer ratios cost one request each, so the group is capped. Peers overlap
     # heavily between companies, so the cache absorbs most of the repeat cost.
     MAX_PEERS = 5
+    # How many listed peers may be asked about in the search for MAX_PEERS the
+    # plan will price. Refusals are cached for a day, so the worst case (a list
+    # the plan covers almost none of) is paid once per process, not per
+    # analysis.
+    MAX_PEER_REQUESTS = 10
     # Sector snapshots are only published for trading days; how many days back
     # to look before giving up.
     MAX_TRADING_DAY_LOOKBACK = 5
@@ -181,45 +188,115 @@ class DataGatheringAgent:
         )
         return data if isinstance(data, list) else []
 
-    def get_peers(self, ticker: str) -> list[dict]:
+    @staticmethod
+    def _listing_rank(symbol: str) -> int:
         """
-        Fetch comparable companies.
+        How likely the plan is to price a listing: lower is likelier.
+
+        The provider's peer lists mix US exchange listings with foreign ones
+        (`066570.KS`) and over-the-counter shares of foreign companies
+        (`SSNLF`, `NSRGY`), and the current plan answered 402 for every one of
+        the last two kinds that was tried. It refuses many US listings as well
+        (which ones cannot be told from the symbol), so this is not a test of
+        coverage. It only orders the attempts: nothing is skipped on the
+        strength of its name, and a wider plan is used as soon as it exists.
+        """
+        if "." in symbol:
+            return 2
+        if len(symbol) == 5 and symbol[-1] in "FY":
+            return 1
+        return 0
+
+    @classmethod
+    def rank_peers(cls, peers: list[dict], company_market_cap: Optional[float]) -> list[dict]:
+        """
+        Order listed peers by which to ask about first.
+
+        Listings the plan can price come first, and among those the companies
+        nearest the subject's own size: the provider's list is alphabetical, so
+        its first five are an accident of spelling (Coca-Cola's would include
+        Vita Coco and leave out PepsiCo).
+        """
+
+        def size_gap(peer: dict) -> float:
+            try:
+                cap = float(peer.get("mktCap") or 0)
+            except (TypeError, ValueError):
+                cap = 0.0
+            if cap <= 0:
+                return math.inf
+            if company_market_cap and company_market_cap > 0:
+                return abs(math.log(cap / company_market_cap))
+            return -cap  # no reference size: largest first
+
+        # sorted() is stable, so ties keep the provider's order.
+        return sorted(peers, key=lambda p: (cls._listing_rank(p["symbol"]), size_gap(p)))
+
+    def get_peers(self, ticker: str, company_market_cap: Optional[float] = None) -> list[dict]:
+        """
+        Fetch comparable companies, ordered by which to price first.
 
         A multiple only means something next to the multiples of similar
         businesses, so this is what makes the relative valuation possible.
+        The whole list is returned: which of them can be priced is only known
+        by asking (`price_peers`).
         """
         data = self._fmp_get("stock-peers", {"symbol": ticker}, ttl=PROFILE_TTL)
         if not isinstance(data, list):
             return []
-        peers = [p for p in data if isinstance(p, dict) and p.get("symbol")]
-        return peers[: self.MAX_PEERS]
+        peers = [
+            p for p in data
+            if isinstance(p, dict) and p.get("symbol") and p["symbol"] != ticker
+        ]
+        return self.rank_peers(peers, company_market_cap)
 
-    def get_peer_ratios(self, symbols: list[str]) -> dict[str, dict]:
+    def price_peers(self, symbols: list[str]) -> dict[str, Any]:
         """
-        Fetch TTM ratios for each peer, concurrently.
+        Fetch TTM ratios for peers, in order, until MAX_PEERS have them.
 
         The company itself is measured with the same endpoint, so the
         comparison is like for like rather than provider-computed figures set
         against ones we derived ourselves.
-        """
-        if not symbols:
-            return {}
 
+        A peer the plan refuses is replaced by the next one down the list
+        instead of leaving a hole in the group. Each round asks only for as
+        many as are still missing, so a list that prices straight away costs
+        MAX_PEERS requests and no more.
+        """
         ratios: dict[str, dict] = {}
-        with ThreadPoolExecutor(max_workers=min(len(symbols), self.MAX_WORKERS)) as pool:
-            futures = {
-                symbol: pool.submit(self._fmp_get, "ratios-ttm", {"symbol": symbol}, PROFILE_TTL)
-                for symbol in symbols
-            }
-            for symbol, future in futures.items():
-                try:
-                    payload = future.result()
-                except Exception as e:
-                    logger.warning("Peer ratios failed for %s: %s", symbol, e)
-                    continue
-                if isinstance(payload, list) and payload:
-                    ratios[symbol] = payload[0]
-        return ratios
+        restricted: list[str] = []
+        unavailable: list[str] = []
+        queue = list(symbols)[: self.MAX_PEER_REQUESTS]
+
+        while queue and len(ratios) < self.MAX_PEERS:
+            wanted = self.MAX_PEERS - len(ratios)
+            batch, queue = queue[:wanted], queue[wanted:]
+            with ThreadPoolExecutor(max_workers=min(len(batch), self.MAX_WORKERS)) as pool:
+                futures = {
+                    symbol: pool.submit(
+                        self._fmp_get, "ratios-ttm", {"symbol": symbol}, PROFILE_TTL
+                    )
+                    for symbol in batch
+                }
+                for symbol, future in futures.items():
+                    try:
+                        payload = future.result()
+                    except Exception as e:
+                        logger.warning("Peer ratios failed for %s: %s", symbol, e)
+                        unavailable.append(symbol)
+                        continue
+                    if payload is PLAN_RESTRICTED:
+                        restricted.append(symbol)
+                    elif isinstance(payload, list) and payload and isinstance(payload[0], dict):
+                        ratios[symbol] = payload[0]
+                    else:
+                        unavailable.append(symbol)
+
+        return {"ratios": ratios, "restricted": restricted, "unavailable": unavailable}
+
+    def get_peer_ratios(self, symbols: list[str]) -> dict[str, dict]:
+        """TTM ratios for the peers that could be priced. See `price_peers`."""
+        return self.price_peers(symbols)["ratios"]
 
     def get_sector_valuation(
         self, sector: Optional[str], industry: Optional[str], exchange: Optional[str]
@@ -312,7 +389,7 @@ class DataGatheringAgent:
             "dividend_history": lambda: self.get_dividend_history(ticker),
             "ttm": lambda: self.get_ttm_metrics(ticker),
             "earnings": lambda: self.get_earnings(ticker),
-            "peers": lambda: self.get_peers(ticker),
+            "peers": lambda: self.get_peers(ticker, (profile or {}).get("marketCap")),
             "sector_valuation": lambda: self.get_sector_valuation(
                 (profile or {}).get("sector"),
                 (profile or {}).get("industry"),
@@ -336,8 +413,25 @@ class DataGatheringAgent:
 
         # Second wave: peer ratios can only be requested once the peer list is
         # known. Still concurrent, just necessarily after the list arrives.
-        peers = results.get("peers") or []
-        peer_ratios = self.get_peer_ratios([p["symbol"] for p in peers])
+        listed_peers = results.get("peers") or []
+        priced = self.price_peers([p["symbol"] for p in listed_peers])
+        peer_ratios = priced["ratios"]
+        peers = [p for p in listed_peers if p["symbol"] in peer_ratios]
+        if priced["restricted"] or priced["unavailable"]:
+            # Said out loud because nothing downstream fails: an analysis with
+            # no peers completes and looks like any other.
+            logger.log(
+                logging.INFO if len(peer_ratios) >= self.MAX_PEERS else logging.WARNING,
+                "Peers for %s: %d listed, %d priced, %d not in the provider plan (%s), "
+                "%d without data (%s)",
+                ticker,
+                len(listed_peers),
+                len(peer_ratios),
+                len(priced["restricted"]),
+                ", ".join(priced["restricted"]) or "none",
+                len(priced["unavailable"]),
+                ", ".join(priced["unavailable"]) or "none",
+            )
 
         logger.info(
             "Data gathering complete for %s in %.1fs: profile=%s, prices=%d, benchmark=%d, "
@@ -370,6 +464,12 @@ class DataGatheringAgent:
             "dividend_history": dividends,
             "ttm": results.get("ttm") or {},
             "earnings": results.get("earnings") or [],
-            "peers": {"companies": peers, "ratios": peer_ratios},
+            "peers": {
+                "companies": peers,
+                "ratios": peer_ratios,
+                "listed": len(listed_peers),
+                "restricted": priced["restricted"],
+                "unavailable": priced["unavailable"],
+            },
             "sector_valuation": results.get("sector_valuation") or {},
         }

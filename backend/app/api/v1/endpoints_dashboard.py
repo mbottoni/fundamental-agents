@@ -15,7 +15,14 @@ from app import crud, models
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.db import get_db
-from app.core.market_data import TTL_QUOTE, TTL_SEARCH, client, fmp_get
+from app.core.market_data import (
+    PLAN_RESTRICTED,
+    TTL_QUOTE,
+    TTL_SEARCH,
+    client,
+    fmp_get,
+    not_in_plan,
+)
 
 logger = logging.getLogger("stock_analyzer.api.dashboard")
 
@@ -37,6 +44,9 @@ def get_quick_quote(
     ticker = ticker.strip().upper()
     data = fmp_get("quote", {"symbol": ticker}, ttl=TTL_QUOTE)
 
+    if data is PLAN_RESTRICTED:
+        # Not a 502: the provider answered, and asking again changes nothing.
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=not_in_plan(ticker))
     if data is None:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -141,6 +151,11 @@ def search_ticker(
 ):
     """Search for stock tickers or companies by name or symbol."""
     data = fmp_get("search-symbol", {"query": q.strip(), "limit": "10"}, ttl=TTL_SEARCH)
+    if data is PLAN_RESTRICTED:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Ticker search is not included in the current market data plan.",
+        )
     if data is None:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Search failed.")
     return data

@@ -152,7 +152,11 @@ class TestClient:
         assert result is market_data.PLAN_RESTRICTED
         assert not result  # falsy, so `if not data` guards still work
 
-    def test_restrictions_are_not_cached(self, monkeypatch):
+    def test_a_refusal_is_asked_for_once(self, monkeypatch):
+        """
+        A refusal will not change until the subscription does, and every
+        repeat spends a request from the daily quota to hear it again.
+        """
         calls = {"n": 0}
 
         def restricted(url, params=None, timeout=None):
@@ -163,9 +167,47 @@ class TestClient:
 
         monkeypatch.setattr(market_data.httpx, "get", restricted)
         client = MarketDataClient()
-        client.get("company-screener", {})
-        client.get("company-screener", {})
-        assert calls["n"] == 2
+        first = client.get("company-screener", {})
+        second = client.get("company-screener", {})
+        assert calls["n"] == 1
+        # Callers test with `is`, so the cached answer has to be the sentinel
+        # itself and not whatever it was stored as.
+        assert first is market_data.PLAN_RESTRICTED
+        assert second is market_data.PLAN_RESTRICTED
+
+    def test_a_refused_symbol_is_a_restriction_not_an_outage(self, monkeypatch):
+        """
+        A listing outside the plan is answered with HTTP 402, not with the 200
+        a restricted endpoint gets. Read as an ordinary client error it comes
+        back as None, which is what an outage looks like.
+        """
+        calls = {"n": 0}
+
+        def payment_required(url, params=None, timeout=None):
+            calls["n"] += 1
+            return httpx.Response(
+                402,
+                text="Premium Query Parameter: 'Special Endpoint : This value set for "
+                     "'symbol' is not available under your current subscription",
+                request=httpx.Request("GET", url),
+            )
+
+        monkeypatch.setattr(market_data.httpx, "get", payment_required)
+        result = MarketDataClient(use_cache=False).get("ratios-ttm", {"symbol": "066570.KS"})
+        assert result is market_data.PLAN_RESTRICTED
+        assert calls["n"] == 1  # never retried
+
+    def test_one_refused_symbol_does_not_refuse_the_endpoint(self, monkeypatch):
+        def by_symbol(url, params=None, timeout=None):
+            request = httpx.Request("GET", url)
+            if params["symbol"] == "066570.KS":
+                return httpx.Response(402, text="Premium Query Parameter", request=request)
+            return httpx.Response(200, json=[{"symbol": params["symbol"]}], request=request)
+
+        monkeypatch.setattr(market_data.httpx, "get", by_symbol)
+        client = MarketDataClient()
+        assert client.get("ratios-ttm", {"symbol": "066570.KS"}) is market_data.PLAN_RESTRICTED
+        assert client.get("ratios-ttm", {"symbol": "SONY"}) == [{"symbol": "SONY"}]
 
     def test_a_non_json_body_is_a_failure_not_a_crash(self, monkeypatch):
         monkeypatch.setattr(

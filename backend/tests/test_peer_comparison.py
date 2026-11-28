@@ -206,4 +206,77 @@ class TestSummary:
 
     def test_summary_without_data_says_so(self):
         result = PeerComparisonAgent().run(raw_data(peers={}))
-        assert "Not enough comparable data" in result["summary"]
+        assert "No comparable companies are listed" in result["summary"]
+
+
+def unpriced(data: dict, listed: int, restricted: list[str], unavailable: list[str] = ()) -> dict:
+    """Mark a payload as the data agent does when peers could not be priced."""
+    data["peers"].update(
+        {"listed": listed, "restricted": list(restricted), "unavailable": list(unavailable)}
+    )
+    return data
+
+
+class TestWhyThereIsNoComparison:
+    """
+    "This company has no peers" and "its peers are not on the data plan" look
+    the same in the numbers. The reader, and whoever runs the site, need to
+    know which.
+    """
+
+    FOREIGN = ["002241.SZ", "066570.KS", "300857.SZ", "PCRFF", "SSNLF", "XIACF"]
+
+    def test_peers_the_plan_cannot_price_are_named_as_the_reason(self):
+        result = PeerComparisonAgent().run(
+            unpriced(raw_data(peers={}), listed=6, restricted=self.FOREIGN)
+        )
+        assert result["relative_valuation_score"] is None
+        assert "None of the 6 comparable companies" in result["summary"]
+        assert "market data plan" in result["summary"]
+        assert result["error"] == result["summary"]
+        assert result["listed_count"] == 6
+        assert result["restricted_count"] == 6
+
+    def test_one_priced_peer_is_reported_as_too_few(self):
+        result = PeerComparisonAgent().run(
+            unpriced(raw_data(peers={"SONY": ratios(pe=18)}), listed=7, restricted=self.FOREIGN)
+        )
+        assert result["peer_count"] == 1
+        assert result["relative_valuation_score"] is None
+        assert "Only 1 of the 7" in result["summary"]
+        assert "market data plan" in result["summary"]
+        # One peer is listed in the report, so this is not the "no peers" error.
+        assert "error" not in result
+
+    def test_an_outage_is_not_blamed_on_the_plan(self):
+        result = PeerComparisonAgent().run(
+            unpriced(raw_data(peers={}), listed=4, restricted=[], unavailable=["A", "B", "C", "D"])
+        )
+        assert "unavailable" in result["summary"]
+        assert "plan" not in result["summary"]
+
+    def test_the_sector_comparison_survives_a_missing_peer_group(self):
+        result = PeerComparisonAgent().run(
+            unpriced(raw_data(company=ratios(pe=70.0), peers={}), listed=6, restricted=self.FOREIGN)
+        )
+        assert result["sector"]["vs_sector_pe"] is not None
+
+    def test_a_missing_comparison_is_logged_as_a_warning(self, caplog):
+        with caplog.at_level("INFO", logger="stock_analyzer.agents.peer_comparison"):
+            PeerComparisonAgent().run(
+                unpriced(raw_data(peers={}), listed=6, restricted=self.FOREIGN)
+            )
+        record = next(r for r in caplog.records if "Peer comparison complete" in r.getMessage())
+        assert record.levelname == "WARNING"
+        assert "0 of 6 listed peers priced" in record.getMessage()
+
+    def test_a_company_with_no_listed_peers_is_not_a_warning(self, caplog):
+        with caplog.at_level("INFO", logger="stock_analyzer.agents.peer_comparison"):
+            PeerComparisonAgent().run(raw_data(peers={}))
+        record = next(r for r in caplog.records if "Peer comparison complete" in r.getMessage())
+        assert record.levelname == "INFO"
+
+    def test_a_payload_without_counts_still_works(self):
+        """Reports are rebuilt from stored payloads that predate the counts."""
+        result = PeerComparisonAgent().run(raw_data())
+        assert result["listed_count"] == result["peer_count"] == 3

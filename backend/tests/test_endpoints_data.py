@@ -195,6 +195,55 @@ class TestCompare:
         assert response.status_code == 400
 
 
+REFUSED_SYMBOL = (
+    "Premium Query Parameter: 'Special Endpoint : This value set for 'symbol' is not "
+    "available under your current subscription"
+)
+
+
+class TestSymbolsOutsideThePlan:
+    """
+    The provider answers HTTP 402 for a symbol the subscription excludes. The
+    user should be told that, not that the provider is down (they would retry)
+    and not be handed an empty object.
+    """
+
+    @pytest.fixture(autouse=True)
+    def refuse_everything(self, monkeypatch):
+        calls = {"n": 0}
+
+        def refused(url, params=None, timeout=None):
+            calls["n"] += 1
+            return httpx.Response(402, text=REFUSED_SYMBOL, request=httpx.Request("GET", url))
+
+        monkeypatch.setattr(market_data.httpx, "get", refused)
+        return calls
+
+    def test_a_quote_says_the_symbol_is_not_covered(self, client: TestClient, auth_headers):
+        response = client.get("/api/v1/dashboard/quote/MNST", headers=auth_headers)
+        assert response.status_code == 404
+        assert "MNST is not covered by the current market data plan" in response.json()["detail"]
+
+    def test_a_chart_says_the_symbol_is_not_covered(self, client: TestClient, auth_headers):
+        response = client.get("/api/v1/chart/MNST", headers=auth_headers)
+        assert response.status_code == 404
+        assert "not covered by the current market data plan" in response.json()["detail"]
+
+    def test_the_refusal_is_asked_for_once(self, client, auth_headers, refuse_everything):
+        client.get("/api/v1/dashboard/quote/MNST", headers=auth_headers)
+        client.get("/api/v1/dashboard/quote/MNST", headers=auth_headers)
+        assert refuse_everything["n"] == 1
+
+    def test_a_refused_search_is_not_an_empty_object(self, client: TestClient, auth_headers):
+        response = client.get("/api/v1/dashboard/search?q=monster", headers=auth_headers)
+        assert response.status_code == 503
+        assert "not included" in response.json()["detail"]
+
+    def test_batch_quotes_treat_a_refused_symbol_as_missing(self, client, auth_headers):
+        response = client.get("/api/v1/dashboard/quote-batch?symbols=MNST,KDP", headers=auth_headers)
+        assert response.status_code == 200
+
+
 class TestDashboardStats:
     def test_quota_is_reported_so_the_frontend_need_not_hardcode_it(
         self, client: TestClient, auth_headers
