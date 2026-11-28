@@ -110,7 +110,7 @@ Read from `.env.prod`. The app refuses to start without the first five.
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `SECRET_KEY` | Yes | -- | Signs access, refresh, reset and verification tokens. At least 32 characters |
-| `FINANCIAL_MODELING_PREP_API_KEY` | Yes | -- | Market data. The current plan allows 250 requests a day; an analysis costs about eleven |
+| `FINANCIAL_MODELING_PREP_API_KEY` | Yes | -- | Market data. The current plan allows 250 requests a day; a fresh analysis costs 20 to 27 |
 | `NEWS_API_KEY` | Yes | -- | Headlines for the sentiment stage |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Yes | -- | Stripe. The webhook endpoint is `https://<domain>/api/v1/stripe/webhook` |
 | `POSTGRES_PASSWORD` | Yes | -- | Used by the `db` service and to build `DATABASE_URL` for the API and worker |
@@ -127,7 +127,7 @@ Read from `.env.prod`. The app refuses to start without the first five.
 | `FREE_TIER_DAILY_ANALYSES` | No | `3` | Daily analyses for a free account |
 | `RATE_LIMIT_PER_MINUTE` | No | `30` | Requests a minute per signed-in user, or per address when signed out |
 | `ANALYSIS_REUSE_HOURS` | No | `12` | A completed analysis of a ticker is reused, for anyone, for this long |
-| `ANALYSIS_WORKER_CONCURRENCY` | No | `2` | Analyses the worker runs at once. Each is about eleven provider requests |
+| `ANALYSIS_WORKER_CONCURRENCY` | No | `2` | Analyses the worker runs at once. Each makes 20 or more provider requests |
 | `ALERT_SWEEP_MINUTES` | No | `60` | How often watchlists are checked for alerts. The compose file sets 0 on the worker so only the API sweeps |
 | `LOG_LEVEL` | No | `INFO` | |
 | `REDIS_URL` | No | -- | Not needed with one API process |

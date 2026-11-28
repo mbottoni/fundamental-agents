@@ -14,7 +14,7 @@ worker comes up next reclaims them — but a standalone worker keeps working
 through an API restart instead of stopping.
 
 Concurrency is capped at ANALYSIS_WORKER_CONCURRENCY. That cap is the point:
-each analysis fans out around eleven provider requests, so unbounded parallelism
+each analysis makes 20 or more provider requests, so unbounded parallelism
 walks straight into the provider's rate limit and the daily quota.
 """
 
@@ -72,14 +72,19 @@ def _run_one(job_id: int, ticker: str) -> None:
             logger.error("Claimed job %d vanished before it could run", job_id)
             return
 
-        Orchestrator(ticker).run_analysis(db=db, job=job)
+        permanent = Orchestrator(ticker).run_analysis(db=db, job=job) is True
 
         db.refresh(job)
         if job.status == "failed":
             # The orchestrator records a user-facing reason and stops. Retrying
-            # is still worthwhile: most of its failures are provider timeouts.
+            # is still worthwhile for most of its failures, which are provider
+            # timeouts, and pointless for the ones it marks permanent: a ticker
+            # that does not exist will not exist on the third attempt either.
             requeued = job_queue.requeue_or_fail(
-                db, job_id, job.error_message or "The analysis could not be completed."
+                db,
+                job_id,
+                job.error_message or "The analysis could not be completed.",
+                retry=not permanent,
             )
             if not requeued:
                 logger.info("Job %d finished as failed", job_id)

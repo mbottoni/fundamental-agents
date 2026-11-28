@@ -12,7 +12,7 @@ the web process, which meant:
     mark everything mid-flight as failed on the next boot, and the user was told
     to run it again — spending another of their daily analyses.
   * **No retries.** One transient provider failure killed the whole job.
-  * **No bound on concurrency.** Each analysis fans out around eleven provider
+  * **No bound on concurrency.** Each analysis makes 20 or more provider
     requests; twenty simultaneous users meant ~220 in flight against a 250/day
     quota, and the retry-on-429 logic then amplified it.
 
@@ -129,9 +129,10 @@ def release(db: Session, job_id: int) -> None:
     db.commit()
 
 
-def requeue_or_fail(db: Session, job_id: int, message: str) -> bool:
+def requeue_or_fail(db: Session, job_id: int, message: str, retry: bool = True) -> bool:
     """
-    Put a failed job back on the queue, unless it has used up its attempts.
+    Put a failed job back on the queue, unless it has used up its attempts or
+    the failure is one another attempt cannot change (`retry=False`).
 
     Returns True when the job will be retried. The message is only shown to the
     user once the job is genuinely finished with — a user watching a job that is
@@ -141,7 +142,7 @@ def requeue_or_fail(db: Session, job_id: int, message: str) -> bool:
     if job is None:
         return False
 
-    if (job.attempts or 0) < settings.ANALYSIS_MAX_ATTEMPTS:
+    if retry and (job.attempts or 0) < settings.ANALYSIS_MAX_ATTEMPTS:
         job.status = QUEUED_STATUS
         job.locked_at = None
         job.locked_by = None

@@ -145,8 +145,13 @@ class TestRetries:
 
 
 class TestRun:
-    def test_payload_has_every_dataset(self, http):
+    @pytest.fixture(autouse=True)
+    def analysable(self, http):
+        """The two answers a run needs before it asks for anything else."""
         http.queue("profile", [[{"companyName": "Apple Inc."}]])
+        http.queue("income-statement", [[{"revenue": 1}]])
+
+    def test_payload_has_every_dataset(self, http):
         result = DataGatheringAgent().run("AAPL")
 
         for key in (
@@ -183,7 +188,7 @@ class TestRun:
         assert "Ford Motor Company" in news_params[0]["q"]
 
     def test_news_falls_back_to_the_ticker_alone(self, http):
-        http.queue("profile", [[]])
+        http.queue("profile", [[{"marketCap": 1e9}]])  # found, but unnamed
         DataGatheringAgent().run("AAPL")
 
         news_params = [params for url, params in http.calls if "newsapi" in url]
@@ -200,7 +205,7 @@ class TestRun:
         assert "financials" in result
 
     def test_datasets_are_fetched_concurrently(self, monkeypatch):
-        """The nine requests should overlap rather than run end to end."""
+        """After the first two, the requests should overlap, not run end to end."""
         import threading
 
         in_flight = {"current": 0, "peak": 0}
@@ -215,7 +220,10 @@ class TestRun:
             real_time.sleep(barrier_delay)
             with lock:
                 in_flight["current"] -= 1
-            return httpx.Response(200, json=[], request=httpx.Request("GET", url))
+            found = "profile" in url or "income-statement" in url
+            return httpx.Response(
+                200, json=[{"revenue": 1}] if found else [], request=httpx.Request("GET", url)
+            )
 
         monkeypatch.setattr(market_data.httpx, "get", slow_get)
         DataGatheringAgent(use_cache=False).run("AAPL")
@@ -260,6 +268,8 @@ class PeerProvider:
             return httpx.Response(
                 200, json=[{"companyName": "Subject Inc.", "marketCap": 300e9}], request=request
             )
+        if "income-statement" in url:
+            return httpx.Response(200, json=[{"revenue": 1}], request=request)
         return httpx.Response(200, json=[], request=request)
 
 
@@ -428,3 +438,74 @@ class TestPeersInARun:
             DataGatheringAgent().run("KO")
 
         assert not [r for r in caplog.records if r.name.endswith("data_gathering")]
+
+
+class TestStoppingEarly:
+    """
+    A ticker that cannot be analysed is found out in at most two requests, and
+    the payload says why: an empty answer or a refusal will be the same on the
+    next attempt, a failed request may not be.
+    """
+
+    @staticmethod
+    def provider(monkeypatch, answers: dict[str, tuple[int, object]]) -> list[str]:
+        """Answer by URL fragment with (status, body); returns the URLs asked for."""
+        asked: list[str] = []
+
+        def get(url, params=None, timeout=None):
+            asked.append(url.rsplit("/stable/", 1)[-1])
+            request = httpx.Request("GET", url)
+            for fragment, (status, body) in answers.items():
+                if fragment in url:
+                    if isinstance(body, str):
+                        return httpx.Response(status, text=body, request=request)
+                    return httpx.Response(status, json=body, request=request)
+            return httpx.Response(200, json=[], request=request)
+
+        monkeypatch.setattr(market_data.httpx, "get", get)
+        return asked
+
+    FOUND = (200, [{"companyName": "Subject Inc."}])
+    REFUSED = (402, "Premium Query Parameter: not available under your current subscription")
+
+    def test_an_unknown_ticker_costs_one_request(self, monkeypatch):
+        asked = self.provider(monkeypatch, {"profile": (200, [])})
+        result = DataGatheringAgent().run("AAPLL")
+        assert result["unavailable"] == module.UNKNOWN_TICKER
+        assert asked == ["profile"]
+
+    def test_a_fund_costs_two_requests(self, monkeypatch):
+        asked = self.provider(
+            monkeypatch, {"profile": self.FOUND, "income-statement": (200, [])}
+        )
+        result = DataGatheringAgent().run("SPY")
+        assert result["unavailable"] == module.NO_STATEMENTS
+        assert asked == ["profile", "income-statement"]
+
+    def test_a_ticker_outside_the_plan_costs_two_requests(self, monkeypatch):
+        """The provider serves a profile for these, so the profile proves nothing."""
+        asked = self.provider(
+            monkeypatch, {"profile": self.FOUND, "income-statement": self.REFUSED}
+        )
+        result = DataGatheringAgent().run("MNST")
+        assert result["unavailable"] == module.NOT_IN_PLAN
+        assert asked == ["profile", "income-statement"]
+
+    @pytest.mark.parametrize("failing", ["profile", "income-statement"])
+    def test_an_outage_is_not_a_fact_about_the_ticker(self, monkeypatch, failing):
+        answers = {"profile": self.FOUND, "income-statement": (200, [{"revenue": 1}])}
+        answers[failing] = (503, {})
+        self.provider(monkeypatch, answers)
+        assert DataGatheringAgent().run("AAPL")["unavailable"] == module.PROVIDER_ERROR
+
+    def test_the_payload_keeps_its_shape(self, monkeypatch, http):
+        http.queue("profile", [[{"companyName": "Apple Inc."}]])
+        http.queue("income-statement", [[{"revenue": 1}]])
+        complete = DataGatheringAgent().run("AAPL")
+        market_data.CACHE.clear()
+        self.provider(monkeypatch, {"profile": (200, [])})
+        stopped = DataGatheringAgent().run("AAPLL")
+
+        assert complete["unavailable"] is None
+        assert stopped.keys() == complete.keys()
+        assert stopped["peers"].keys() == complete["peers"].keys()

@@ -6,7 +6,7 @@ and NewsAPI.
 
 Two things matter here beyond the raw fetching:
 
-* **Concurrency.** An analysis needs eleven separate responses. Issued serially
+* **Concurrency.** An analysis needs 20 or more separate responses. Issued serially
   they dominate the runtime of the whole pipeline, so they are fanned out
   across a small thread pool.
 * **Shared transport.** Retries, backoff and caching live in
@@ -34,6 +34,14 @@ from ..core.market_data import (
 )
 
 logger = logging.getLogger("stock_analyzer.agents.data_gathering")
+
+# Why a ticker could not be gathered, in `raw_data["unavailable"]`. The first
+# three are facts about the ticker and will be the same on the next attempt;
+# the last is a fact about the moment.
+UNKNOWN_TICKER = "unknown_ticker"
+NO_STATEMENTS = "no_statements"
+NOT_IN_PLAN = "not_in_plan"
+PROVIDER_ERROR = "provider_error"
 
 # Retained as module-level names so existing callers and tests keep working.
 STATEMENT_TTL = TTL_STATEMENTS
@@ -115,6 +123,21 @@ class DataGatheringAgent:
         if data and isinstance(data, list):
             return data[0]
         return None
+
+    @staticmethod
+    def _why_missing(response: Any, when_empty: str) -> str:
+        """
+        Classify a response that did not carry what was asked for.
+
+        The three look alike to a caller that only tests for truth, and call
+        for different things: a refusal and an empty answer will be the same
+        tomorrow, a failed request may not be.
+        """
+        if response is PLAN_RESTRICTED:
+            return NOT_IN_PLAN
+        if response is None:
+            return PROVIDER_ERROR
+        return when_empty
 
     def get_news(self, ticker: str, company_name: Optional[str] = None) -> list[dict]:
         """
@@ -364,19 +387,38 @@ class DataGatheringAgent:
         """
         Run all data gathering tasks for a ticker, concurrently.
 
-        The profile is fetched first because the news query is materially
-        better with the company name in it.
+        Two requests go first, one after the other. The profile, because the
+        news query is materially better with the company name in it; then the
+        income statement, because the analysis cannot proceed without either
+        and a ticker that lacks them (mistyped, a fund, outside the plan) is
+        the common way for an analysis to fail. Finding that out costs two
+        requests; finding it out after the fan-out cost eighteen.
         """
         logger.info("Starting data gathering for %s", ticker)
         started = time.monotonic()
-
-        profile = self.get_company_profile(ticker)
-        company_name = (profile or {}).get("companyName")
-
         params = {"symbol": ticker}
+
+        profile_response = self._fmp_get("profile", params, ttl=PROFILE_TTL)
+        profile = (
+            profile_response[0]
+            if isinstance(profile_response, list) and profile_response
+            and isinstance(profile_response[0], dict)
+            else None
+        )
+        if profile is None:
+            return self._unavailable(
+                ticker, None, self._why_missing(profile_response, UNKNOWN_TICKER)
+            )
+
+        income_statement = self._fmp_get("income-statement", params)
+        if not (isinstance(income_statement, list) and income_statement):
+            return self._unavailable(
+                ticker, profile, self._why_missing(income_statement, NO_STATEMENTS)
+            )
+
+        company_name = profile.get("companyName")
         segment_params = {"symbol": ticker, "period": "annual"}
         tasks: dict[str, Callable[[], Any]] = {
-            "income_statement": lambda: self._fmp_get("income-statement", params),
             "balance_sheet": lambda: self._fmp_get("balance-sheet-statement", params),
             "cash_flow": lambda: self._fmp_get("cash-flow-statement", params),
             "prices": lambda: self.get_stock_price_history(ticker),
@@ -389,15 +431,13 @@ class DataGatheringAgent:
             "dividend_history": lambda: self.get_dividend_history(ticker),
             "ttm": lambda: self.get_ttm_metrics(ticker),
             "earnings": lambda: self.get_earnings(ticker),
-            "peers": lambda: self.get_peers(ticker, (profile or {}).get("marketCap")),
+            "peers": lambda: self.get_peers(ticker, profile.get("marketCap")),
             "sector_valuation": lambda: self.get_sector_valuation(
-                (profile or {}).get("sector"),
-                (profile or {}).get("industry"),
-                (profile or {}).get("exchange"),
+                profile.get("sector"), profile.get("industry"), profile.get("exchange"),
             ),
         }
 
-        results: dict[str, Any] = {}
+        results: dict[str, Any] = {"income_statement": income_statement}
         with ThreadPoolExecutor(max_workers=self.MAX_WORKERS) as pool:
             futures = {key: pool.submit(task) for key, task in tasks.items()}
             for key, future in futures.items():
@@ -407,16 +447,11 @@ class DataGatheringAgent:
                     logger.error("Data gathering task '%s' failed: %s", key, e, exc_info=True)
                     results[key] = None
 
-        prices = results.get("prices") or []
-        news = results.get("news") or []
-        dividends = results.get("dividend_history") or []
-
         # Second wave: peer ratios can only be requested once the peer list is
         # known. Still concurrent, just necessarily after the list arrives.
         listed_peers = results.get("peers") or []
         priced = self.price_peers([p["symbol"] for p in listed_peers])
         peer_ratios = priced["ratios"]
-        peers = [p for p in listed_peers if p["symbol"] in peer_ratios]
         if priced["restricted"] or priced["unavailable"]:
             # Said out loud because nothing downstream fails: an analysis with
             # no peers completes and looks like any other.
@@ -433,39 +468,63 @@ class DataGatheringAgent:
                 ", ".join(priced["unavailable"]) or "none",
             )
 
+        payload = self._payload(ticker, profile, results, listed_peers, priced)
         logger.info(
-            "Data gathering complete for %s in %.1fs: profile=%s, prices=%d, benchmark=%d, "
+            "Data gathering complete for %s in %.1fs: profile=found, prices=%d, benchmark=%d, "
             "news=%d, divs=%d, peers=%d",
             ticker,
             time.monotonic() - started,
-            "found" if profile else "missing",
-            len(prices),
-            len(results.get("benchmark_prices") or []),
-            len(news),
-            len(dividends),
+            len(payload["prices"]),
+            len(payload["benchmark_prices"]),
+            len(payload["news"]),
+            len(payload["dividend_history"]),
             len(peer_ratios),
         )
+        return payload
 
+    def _unavailable(self, ticker: str, profile: Optional[dict], reason: str) -> dict[str, Any]:
+        """The payload for a ticker that was given up on before the fan-out."""
+        logger.warning(
+            "Data gathering for %s stopped before the fan-out: %s (profile %s)",
+            ticker, reason, "found" if profile else "missing",
+        )
+        payload = self._payload(ticker, profile, {}, [], None)
+        payload["unavailable"] = reason
+        return payload
+
+    @staticmethod
+    def _payload(
+        ticker: str,
+        profile: Optional[dict],
+        results: dict[str, Any],
+        listed_peers: list[dict],
+        priced: Optional[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Every dataset under its key, empty where nothing came back."""
+        priced = priced or {"ratios": {}, "restricted": [], "unavailable": []}
+        peer_ratios = priced["ratios"]
         return {
             "ticker": ticker,
+            # None when everything needed was found; otherwise why it was not.
+            "unavailable": None,
             "financials": {
                 "income_statement": results.get("income_statement") or [],
                 "balance_sheet": results.get("balance_sheet") or [],
                 "cash_flow": results.get("cash_flow") or [],
             },
-            "prices": prices,
+            "prices": results.get("prices") or [],
             "benchmark_prices": results.get("benchmark_prices") or [],
             "profile": profile,
-            "news": news,
+            "news": results.get("news") or [],
             "revenue_segments": {
                 "product": results.get("revenue_product") or [],
                 "geographic": results.get("revenue_geographic") or [],
             },
-            "dividend_history": dividends,
+            "dividend_history": results.get("dividend_history") or [],
             "ttm": results.get("ttm") or {},
             "earnings": results.get("earnings") or [],
             "peers": {
-                "companies": peers,
+                "companies": [p for p in listed_peers if p["symbol"] in peer_ratios],
                 "ratios": peer_ratios,
                 "listed": len(listed_peers),
                 "restricted": priced["restricted"],
