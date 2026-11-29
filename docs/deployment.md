@@ -157,6 +157,7 @@ Read from `.env.prod`. The app refuses to start without the ones marked Yes.
 | `RATE_LIMIT_PER_MINUTE` | No | `30` | Requests a minute per signed-in user, or per address when signed out |
 | `ANALYSIS_REUSE_HOURS` | No | `12` | A completed analysis of a ticker is reused, for anyone, for this long |
 | `ANALYSIS_WORKER_CONCURRENCY` | No | `2` | Analyses the worker runs at once. Each makes 20 or more provider requests |
+| `SEC_CONTACT_EMAIL` | For SEC data | empty | The contact the SEC [asks automated clients to give](https://www.sec.gov/os/accessing-edgar-data). Sent to the SEC, and nowhere else, with every request. Empty: no request is made |
 | `PROVIDER_DAILY_QUOTA` | No | `250` | Requests a day the FMP plan allows. Change it with the plan; `0` turns off the warning and the limits |
 | `PROVIDER_PREMIUM_RESERVE` | No | `100` | How many of them are kept for premium accounts |
 | `PROVIDER_ANALYSIS_COST` | No | `27` | What one new analysis may cost, to decide whether it fits |

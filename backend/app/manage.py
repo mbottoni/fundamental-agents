@@ -4,6 +4,7 @@ Things an operator does by hand, on the server.
     python -m app.manage verify <email>     mark an account's address as verified
     python -m app.manage users              list accounts
     python -m app.manage usage              provider requests, last 24 hours
+    python -m app.manage sec <ticker>       a company's statements, from the SEC
 
 In production, with docker compose:
 
@@ -18,13 +19,14 @@ log, means writing working tokens to the log; production does not do that.
 import sys
 
 from . import crud
+from .core import sec
 from .core.config import settings
 from .core.db import SessionLocal
 from .db import base as _models  # noqa: F401 - registers every model
 from .models.user import User
 from .services import provider_usage
 
-USAGE = "usage: python -m app.manage verify <email> | users | usage"
+USAGE = "usage: python -m app.manage verify <email> | users | usage | sec <ticker>"
 
 
 def verify(email: str) -> int:
@@ -84,6 +86,32 @@ def usage() -> int:
     return 0
 
 
+def sec_statements(ticker: str) -> int:
+    try:
+        found = sec.client.statements(ticker)
+    except (sec.SecNotConfigured, sec.SecUnavailable) as e:
+        print(f"Could not ask the SEC: {e}")
+        return 1
+    if found is None:
+        print(f"The SEC has no annual statements for {ticker!r}.")
+        return 1
+
+    print(f"{ticker.upper()}: {found.standard}, millions of {found.currency}. Source: SEC EDGAR")
+    columns = (
+        ("revenue", found.income_statement), ("netIncome", found.income_statement),
+        ("totalDebt", found.balance_sheet), ("freeCashFlow", found.cash_flow),
+    )
+    print("{:<12}".format("year end") + "".join(f"{name:>16}" for name, _ in columns))
+    for i, row in enumerate(found.income_statement):
+        cells = (
+            f"{rows[i][name] / 1e6:>16,.0f}" if name in rows[i] else f"{'not found':>16}"
+            for name, rows in columns
+        )
+        print(f"{row['date']:<12}" + "".join(cells))
+    print(f"Not found for the newest year: {', '.join(found.missing) or 'nothing'}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "verify":
         return verify(argv[1])
@@ -91,6 +119,8 @@ def main(argv: list[str]) -> int:
         return users()
     if argv == ["usage"]:
         return usage()
+    if len(argv) == 2 and argv[0] == "sec":
+        return sec_statements(argv[1])
     print(USAGE)
     return 2
 
