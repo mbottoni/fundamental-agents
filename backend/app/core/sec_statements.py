@@ -11,7 +11,8 @@ What makes that harder than it sounds, and the rule for each:
   figure has a list of tags in order of preference, tried for each year
   separately.
 * **A reported figure can be wrong for its name.** A debt total is dropped when
-  another debt figure for the same day is clearly larger.
+  another debt figure for the same day is clearly larger, and depreciation and
+  amortisation when its own parts add up to more.
 * **A missing figure stays missing.** It is left out of the row, never 0: debt
   that could not be found is not the same as no debt.
 * **An annual report holds quarters too.** A flow (revenue, cash flow) counts
@@ -58,7 +59,12 @@ US_GAAP_FLOWS: dict[str, Tags] = {
         "MinorityInterestAndIncomeLossFromEquityMethodInvestments",
     ),
     "incomeTaxExpense": ("IncomeTaxExpenseBenefit",),
-    "interestExpense": ("InterestExpense", "InterestExpenseNonoperating", "InterestExpenseDebt"),
+    "interestExpense": (
+        "InterestExpense",
+        "InterestExpenseNonoperating",
+        "InterestExpenseDebt",
+        "InterestAndDebtExpense",  # Boeing
+    ),
     # What belongs to shareholders. ProfitLoss includes minority interests.
     "netIncome": ("NetIncomeLoss", "ProfitLoss"),
     "operatingCashFlow": (
@@ -69,7 +75,8 @@ US_GAAP_FLOWS: dict[str, Tags] = {
         "PaymentsToAcquirePropertyPlantAndEquipment",
         "PaymentsToAcquireProductiveAssets",
     ),
-    # `Depreciation` alone leaves out amortisation, so it is not used here.
+    # `Depreciation` alone leaves out amortisation, so it is not used here. Each
+    # of these can cover only part, so the largest is used (`LARGEST_IS_TOTAL`).
     "depreciationAndAmortization": (
         "DepreciationDepletionAndAmortization",
         "DepreciationAmortizationAndAccretionNet",
@@ -102,7 +109,10 @@ US_GAAP_BALANCES: dict[str, Tags] = {
     ),
     "cashAndCashEquivalents": ("CashAndCashEquivalentsAtCarryingValue",),
     "shortTermInvestments": ("MarketableSecuritiesCurrent", "ShortTermInvestments"),
-    "inventory": ("InventoryNet",),
+    "inventory": (
+        "InventoryNet",
+        "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings",  # Boeing
+    ),
     "netReceivables": ("AccountsReceivableNetCurrent", "ReceivablesNetCurrent"),
 }
 # Debt is reported in pieces that overlap. `_total_debt` puts them together.
@@ -137,6 +147,14 @@ US_GAAP_DEBT_CHECKS: Tags = (
     "LongTermLineOfCredit",
     "DebtCurrent",
 )
+
+# Totals where a tag can be used for just one part, so the largest value for a
+# year is the fullest. In 2026 Salesforce used the first of its tags for fixed
+# assets only ($1.2bn); the total in its cash flow statement is $3.6bn.
+LARGEST_IS_TOTAL = ("depreciationAndAmortization",)
+# Parts of depreciation and amortisation, only used to check the total. They
+# are not added up to make one: other kinds of amortisation can be missing.
+US_GAAP_DEPRECIATION_PARTS: Tags = ("Depreciation", "AmortizationOfIntangibleAssets")
 
 # ── IFRS (foreign companies filing 20-F or 40-F) ──────────────
 
@@ -175,6 +193,12 @@ IFRS_BALANCES: dict[str, Tags] = {
     "netReceivables": ("TradeAndOtherCurrentReceivables", "CurrentTradeReceivables"),
 }
 IFRS_DEBT: dict[str, Tags] = {"long_all": ("Borrowings",)}
+# Only used to check `Borrowings`. Sony's leaves out its short-term borrowings,
+# and a bank's can leave out its bonds.
+IFRS_DEBT_CHECKS: Tags = ("BondsIssued", "NetDebt")
+IFRS_DEBT_PARTS: Tags = (
+    "LongtermBorrowings", "CurrentPortionOfLongtermBorrowings", "ShorttermBorrowings",
+)
 
 
 @dataclass(frozen=True)
@@ -186,12 +210,16 @@ class Standard:
     balances: dict[str, Tags]
     debt: dict[str, Tags]
     debt_checks: Tags = ()
+    debt_parts: Tags = ()  # added up, for a check
+    depreciation_parts: Tags = ()
 
 
 STANDARDS = (
     Standard("us-gaap", US_GAAP_FLOWS, US_GAAP_PER_SHARE, US_GAAP_SHARES,
-             US_GAAP_BALANCES, US_GAAP_DEBT, US_GAAP_DEBT_CHECKS),
-    Standard("ifrs-full", IFRS_FLOWS, IFRS_PER_SHARE, IFRS_SHARES, IFRS_BALANCES, IFRS_DEBT),
+             US_GAAP_BALANCES, US_GAAP_DEBT, US_GAAP_DEBT_CHECKS,
+             depreciation_parts=US_GAAP_DEPRECIATION_PARTS),
+    Standard("ifrs-full", IFRS_FLOWS, IFRS_PER_SHARE, IFRS_SHARES,
+             IFRS_BALANCES, IFRS_DEBT, IFRS_DEBT_CHECKS, IFRS_DEBT_PARTS),
 )
 
 INCOME_FIELDS = (
@@ -281,6 +309,15 @@ def _first_by_year(facts: dict, tags: Iterable[str], unit: str, flow: bool) -> V
     return found
 
 
+def _largest_by_year(facts: dict, tags: Iterable[str], unit: str, flow: bool) -> Values:
+    """For each year separately, the largest value any of the tags has."""
+    found: Values = {}
+    for tag in tags:
+        for end, value in _annual_values(facts, tag, unit, flow).items():
+            found[end] = max(value, found.get(end, value))
+    return found
+
+
 def _currency(facts: dict, standard: Standard) -> tuple[Optional[str], str]:
     """The currency with the newest annual revenue, and the year end it reaches."""
     newest: tuple[str, str] = ("", "")  # (end, currency)
@@ -363,10 +400,22 @@ SMALLEST_CHECKED_EPS = 0.05
 SHARES_CHANGED = 1.2
 # How far gross profit may be from revenue less cost, as a share of revenue.
 GROSS_PROFIT_TOLERANCE = 0.02
+# How much more its parts may add up to than depreciation and amortisation.
+DEPRECIATION_TOLERANCE = 0.05
+# A negative one has the wrong sign (all six of LKQ's interest figures) or is
+# net of income. Which is not known, so it is not turned positive.
+NEVER_NEGATIVE = ("costOfRevenue", "interestExpense", "depreciationAndAmortization")
 
 
-def _drop_unreliable(values: dict[str, Number]) -> None:
-    """Remove figures that others from the same year show to be wrong."""
+def _drop_unreliable(values: dict[str, Number], depreciation_parts: Number = 0.0) -> None:
+    """Remove figures with an impossible sign, or that others show to be wrong."""
+    for name in NEVER_NEGATIVE:
+        if values.get(name, 0.0) < 0:
+            del values[name]
+    total = values.get("depreciationAndAmortization")
+    if total is not None and depreciation_parts > total * (1 + DEPRECIATION_TOLERANCE):
+        del values["depreciationAndAmortization"]
+
     eps, shares = values.get("eps"), values.get("weightedAverageShsOut")
     if eps is not None and abs(eps) >= SMALLEST_CHECKED_EPS and shares:
         ratio = abs(values["netIncome"] / (eps * shares))
@@ -452,7 +501,8 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         (standard.balances, currency, False),
     ):
         for name, tags in names.items():
-            series[name] = _first_by_year(facts, tags, unit, flow)
+            by_year = _largest_by_year if name in LARGEST_IS_TOTAL else _first_by_year
+            series[name] = by_year(facts, tags, unit, flow)
     debt = {
         name: _first_by_year(facts, tags, currency, flow=False)
         for name, tags in standard.debt.items()
@@ -460,6 +510,13 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
 
     debt_checks = [
         _annual_values(facts, tag, currency, flow=False) for tag in standard.debt_checks
+    ]
+
+    debt_parts = [
+        _annual_values(facts, tag, currency, flow=False) for tag in standard.debt_parts
+    ]
+    depreciation_parts = [
+        _annual_values(facts, tag, currency, flow=True) for tag in standard.depreciation_parts
     ]
 
     ends = sorted(
@@ -480,11 +537,12 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         values = {name: by_end[end] for name, by_end in series.items() if end in by_end}
         total_debt = _total_debt({name: by_end.get(end) for name, by_end in debt.items()})
         others = [by_end[end] for by_end in debt_checks if end in by_end]
+        others.append(sum(by_end.get(end, 0.0) for by_end in debt_parts))
         # A total that is too low makes a company look worth more than it is,
         # so a doubtful one is treated as not found.
         if total_debt is not None and not _contradicted(total_debt, others):
             values["totalDebt"] = total_debt
-        _drop_unreliable(values)
+        _drop_unreliable(values, sum(by_end.get(end, 0.0) for by_end in depreciation_parts))
         _derive(values)
 
         about = {"date": end, "reportedCurrency": currency, "period": "FY"}
