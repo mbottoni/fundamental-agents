@@ -80,7 +80,7 @@ Anything the worker runs opens its **own** session (`SessionLocal`) — request-
 2. `FinancialMetricsAgent` — ~30 ratios nested under `metrics["groups"][...]`, computed from annual statements then overlaid with TTM figures where FMP supplies them (`metrics["ttm_metrics"]` lists which)
 3. `TechnicalAnalysisAgent` — RSI, MACD, MAs, Bollinger, momentum
 4. `RiskAssessmentAgent` — volatility, Sharpe/Sortino, VaR, drawdown over a trailing 252-session window, plus beta regressed against SPY
-5. `NewsSentimentAgent` — VADER with a finance lexicon, relevance filtering, and recency weighting
+5. `NewsSentimentAgent` — VADER with a finance lexicon, relevance filtering, and recency weighting. **Optional, and off on the live site**: NewsAPI's free plan does not allow production use, so `NEWS_API_KEY` is unset there. With no articles its average is a placeholder 0: check `analyzed_articles_count` before showing it, because "Neutral" would be a reading nobody made. The pages must not promise news analysis while it is off
 6. `ValuationAgent` — two-stage FCFF DCF: discount unlevered FCF at WACC, then bridge to equity via `EV − debt + cash`. Returns a sensitivity grid, not just a point estimate
 7. `PeerComparisonAgent` — multiples against the peer median and the sector/industry P/E snapshots. Both sides come from FMP's `ratios-ttm` so the comparison is like for like; feeds a relative valuation score into the recommendation. The provider's peer list is alphabetical and mostly symbols the plan refuses, so `DataGatheringAgent` orders it (likeliest to be priced, then nearest in size) and walks down it until five are priced (`price_peers`). With fewer than two there is no comparison, and the summary says why
 8. `EarningsAgent` — next report date and the recent surprise record; an imminent report lowers confidence
@@ -184,7 +184,7 @@ Revisions 0001–0004 are idempotent (they skip what already exists) because the
 
 ## Configuration
 
-`app/core/config.py` is a `pydantic-settings` model with **no defaults** for `SECRET_KEY` (≥32 chars), `DATABASE_URL`, the two API keys, and the two Stripe keys — a missing one raises at import time, before FastAPI starts. The root `.env` is what `docker-compose` feeds to the backend container; `backend/.env` is for running outside Docker.
+`app/core/config.py` is a `pydantic-settings` model with **no defaults** for `SECRET_KEY` (≥32 chars), `DATABASE_URL`, the FMP key, and the two Stripe keys — a missing one raises at import time, before FastAPI starts. The root `.env` is what `docker-compose` feeds to the backend container; `backend/.env` is for running outside Docker.
 
 **Production is explicit.** `ENVIRONMENT=production` (set by `docker-compose.prod.yml`) makes `Settings` refuse to start on a value left at its development default — a non-https `FRONTEND_URL`, a placeholder `SECRET_KEY`, SQLite, or a Stripe key that disagrees with `STRIPE_LIVE` — and reports every problem at once. It also turns off the interactive docs, the localhost CORS origins, and the printing of unsent emails to the log (their bodies carry working reset and verification links). Add to `production_settings_must_be_real` when a new setting has a default that would be wrong on a live site. Without email configured, an operator verifies an account with `python -m app.manage verify <email>`.
 

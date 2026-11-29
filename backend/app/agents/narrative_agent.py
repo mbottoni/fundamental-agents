@@ -186,7 +186,13 @@ class NarrativeAgent:
                 "beat_rate": earnings.get("beat_rate"),
             },
             "sentiment": {
-                "score": sentiment.get("average_sentiment_compound"),
+                # With no articles the average is a placeholder 0, which would
+                # read as a neutral press.
+                "score": (
+                    sentiment.get("average_sentiment_compound")
+                    if sentiment.get("analyzed_articles_count")
+                    else None
+                ),
                 "articles": sentiment.get("analyzed_articles_count"),
             },
         }

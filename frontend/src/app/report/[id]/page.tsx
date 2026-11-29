@@ -717,9 +717,11 @@ export default function ReportPage() {
                   </ChartSection>
 
                   {/* Sentiment */}
-                  <ChartSection title="News Sentiment" subtitle="Based on recent news articles" id="viz-sentiment">
-                    <SentimentDonut data={cd.sentiment} score={cd.sentiment_score} />
-                  </ChartSection>
+                  {cd.sentiment.some((slice) => slice.value > 0) && (
+                    <ChartSection title="News Sentiment" subtitle="Based on recent news articles" id="viz-sentiment">
+                      <SentimentDonut data={cd.sentiment} score={cd.sentiment_score} />
+                    </ChartSection>
+                  )}
 
                   {/* Risk */}
                   <ChartSection title="Risk Metrics" id="viz-risk">

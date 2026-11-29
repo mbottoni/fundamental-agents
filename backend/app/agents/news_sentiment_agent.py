@@ -150,8 +150,11 @@ class NewsSentimentAgent:
         return math.pow(0.5, age_days / self.RECENCY_HALF_LIFE_DAYS)
 
     @staticmethod
-    def _empty_result(reason: str, irrelevant: int = 0, stale: int = 0) -> dict[str, Any]:
+    def _empty_result(
+        reason: str, irrelevant: int = 0, stale: int = 0, enabled: bool = True
+    ) -> dict[str, Any]:
         return {
+            "enabled": enabled,
             "average_sentiment_compound": 0.0,
             "positive_articles_count": 0,
             "negative_articles_count": 0,
@@ -171,8 +174,17 @@ class NewsSentimentAgent:
         news_data: list[dict[str, Any]],
         ticker: Optional[str] = None,
         company_name: Optional[str] = None,
+        enabled: bool = True,
     ) -> dict[str, Any]:
-        """Analyze sentiment across a list of news articles."""
+        """
+        Analyze sentiment across a list of news articles.
+
+        `enabled` is False when there is no news source at all. Whenever
+        `analyzed_articles_count` is 0 the average is a placeholder, not a
+        neutral reading, and must not be shown as one.
+        """
+        if not enabled:
+            return self._empty_result("This analysis has no news source.", enabled=False)
         news_data = news_data or []
         logger.info("Analyzing sentiment for %d articles", len(news_data))
 
@@ -225,6 +237,7 @@ class NewsSentimentAgent:
 
         ranked = sorted(scored, key=lambda s: s[0])
         result = {
+            "enabled": True,
             "average_sentiment_compound": round(avg_compound, 4),
             "positive_articles_count": positive,
             "negative_articles_count": negative,

@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ['latin'] });
 export const metadata: Metadata = {
   title: 'StockAnalyzer AI — Institutional-Grade Stock Analysis',
   description:
-    'AI-powered fundamental stock analysis with DCF valuation, technical indicators, risk metrics, and sentiment analysis. Get comprehensive reports in under a minute.',
+    'AI-powered fundamental stock analysis with DCF valuation, technical indicators, and risk metrics. Get comprehensive reports in under a minute.',
   openGraph: {
     title: 'StockAnalyzer AI',
     description: 'Institutional-grade stock analysis powered by multi-agent AI.',
