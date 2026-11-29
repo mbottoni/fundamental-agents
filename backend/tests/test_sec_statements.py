@@ -192,9 +192,13 @@ class TestDebt:
             (dict(long_noncurrent=68), 68),
             (dict(long_all=78), 78),
             (dict(long_all=78, short_borrowings=2), 80),
-            (dict(long_all=78, all_current=12, long_current=10), 80),
-            # DebtCurrent may hold the part already in the total, so not added.
-            (dict(long_all=78, all_current=12), 78),
+            # Adobe, 2024. LongTermDebt might include the part due within a
+            # year (Apple's does) or not (Adobe's does not).
+            (dict(long_all=4129, all_current=1499, long_current=1500), None),
+            (dict(long_all=78, all_current=12), None),
+            (dict(long_all=78, long_current=10), None),
+            # Too small for that to matter.
+            (dict(long_all=78, long_current=1), 78),
             # Commercial paper is part of short-term borrowings.
             (dict(long_noncurrent=68, short_borrowings=5, commercial_paper=2), 73),
             (dict(long_noncurrent=0, all_current=0), 0),
@@ -210,3 +214,39 @@ class TestDebt:
     def test_it_reaches_the_balance_sheet(self):
         tags = {"LongTermDebt": [balance(78)], "CommercialPaper": [balance(2)]}
         assert newest(tags, "balance_sheet")["totalDebt"] == 80
+
+    def test_notes_payable_are_long_term_debt(self):
+        tags = {"LongTermNotesPayable": [balance(72)], "DebtCurrent": [balance(4)]}
+        assert newest(tags, "balance_sheet")["totalDebt"] == 76
+
+    @pytest.mark.parametrize(
+        "elsewhere",
+        ["DebtLongtermAndShorttermCombinedAmount", "DebtInstrumentCarryingAmount",
+         "SeniorNotes", "DebtCurrent"],
+    )
+    @pytest.mark.parametrize("reported", [0, 10])
+    def test_a_total_contradicted_by_a_larger_figure_is_unknown(self, elsewhere, reported):
+        """Oracle's 2022 LongTermDebt was reported as 0, with $75.9bn owed."""
+        tags = {"LongTermDebt": [balance(reported)], elsewhere: [balance(76)]}
+        assert "totalDebt" not in newest(tags, "balance_sheet")
+
+    def test_oracle_2022(self):
+        sheet = newest({
+            "LongTermDebt": [balance(0)],
+            "LongTermNotesPayable": [balance(72_110)],
+            "DebtCurrent": [balance(3_749)],
+            "DebtInstrumentCarryingAmount": [balance(76_166)],
+            "DebtLongtermAndShorttermCombinedAmount": [balance(75_859)],
+        }, "balance_sheet")
+        assert sheet["totalDebt"] == 75_859
+
+    def test_a_zero_that_nothing_contradicts_is_kept(self):
+        tags = {"LongTermDebtNoncurrent": [balance(0)], "DebtInstrumentCarryingAmount": [balance(0)]}
+        assert newest(tags, "balance_sheet")["totalDebt"] == 0
+
+    def test_small_differences_and_other_dates_do_not_count(self):
+        tags = {
+            "LongTermDebt": [balance(100)],
+            "DebtInstrumentCarryingAmount": [balance(104), balance(900, PRIOR)],
+        }
+        assert newest(tags, "balance_sheet")["totalDebt"] == 100
