@@ -10,6 +10,8 @@ What makes that harder than it sounds, and the rule for each:
 * **Companies use different tags for the same figure, and change them.** Each
   figure has a list of tags in order of preference, tried for each year
   separately.
+* **A reported figure can be wrong for its name.** A debt total is dropped when
+  another debt figure for the same day is clearly larger.
 * **A missing figure stays missing.** It is left out of the row, never 0: debt
   that could not be found is not the same as no debt.
 * **An annual report holds quarters too.** A flow (revenue, cash flow) counts
@@ -100,13 +102,36 @@ US_GAAP_BALANCES: dict[str, Tags] = {
 }
 # Debt is reported in pieces that overlap. `_total_debt` puts them together.
 US_GAAP_DEBT: dict[str, Tags] = {
-    "long_noncurrent": ("LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"),
-    "long_all": ("LongTermDebt",),  # its current part included
+    "long_noncurrent": (
+        "LongTermDebtNoncurrent",
+        "LongTermDebtAndCapitalLeaseObligations",
+        "LongTermNotesPayable",  # Oracle
+        "LongTermNotesAndLoans",
+    ),
+    "long_all": ("LongTermDebt",),  # with or without its current part
     "all_current": ("DebtCurrent",),  # every kind of short-term debt
     "long_current": ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
     "short_borrowings": ("ShortTermBorrowings",),  # commercial paper included
     "commercial_paper": ("CommercialPaper",),
 }
+
+# Other figures for debt owed, only used to check a total (`_contradicted`).
+# None is a total to rely on by itself: each can cover just part of the debt.
+US_GAAP_DEBT_CHECKS: Tags = (
+    "DebtLongtermAndShorttermCombinedAmount",
+    "DebtInstrumentCarryingAmount",
+    "LongTermDebtNoncurrent",
+    "LongTermDebt",
+    "LongTermNotesPayable",
+    "LongTermNotesAndLoans",
+    "SeniorNotes",
+    "SeniorLongTermNotes",
+    "ConvertibleNotesPayable",
+    "NotesPayable",
+    "UnsecuredDebt",
+    "LongTermLineOfCredit",
+    "DebtCurrent",
+)
 
 # ── IFRS (foreign companies filing 20-F or 40-F) ──────────────
 
@@ -155,11 +180,12 @@ class Standard:
     shares: dict[str, Tags]
     balances: dict[str, Tags]
     debt: dict[str, Tags]
+    debt_checks: Tags = ()
 
 
 STANDARDS = (
     Standard("us-gaap", US_GAAP_FLOWS, US_GAAP_PER_SHARE, US_GAAP_SHARES,
-             US_GAAP_BALANCES, US_GAAP_DEBT),
+             US_GAAP_BALANCES, US_GAAP_DEBT, US_GAAP_DEBT_CHECKS),
     Standard("ifrs-full", IFRS_FLOWS, IFRS_PER_SHARE, IFRS_SHARES, IFRS_BALANCES, IFRS_DEBT),
 )
 
@@ -255,6 +281,11 @@ def _currency(facts: dict, standard: Standard) -> tuple[Optional[str], str]:
     return (newest[1] or None), newest[0]
 
 
+# How large debt due within a year may be, next to `LongTermDebt`, before not
+# knowing whether it is included makes the total too uncertain to use.
+AMBIGUOUS_SHARE = 0.05
+
+
 def _total_debt(parts: dict[str, Optional[Number]]) -> Optional[Number]:
     """
     Debt from pieces that overlap, counting each once; None if none was found.
@@ -276,11 +307,29 @@ def _total_debt(parts: dict[str, Optional[Number]]) -> Optional[Number]:
     long_all = parts.get("long_all")
     if long_all is None:
         return None
-    if short_other is None and parts.get("all_current") is not None:
-        # DebtCurrent includes the current part that LongTermDebt already has.
-        if parts.get("long_current") is not None:
-            short_other = max(0.0, parts["all_current"] - parts["long_current"])
+    # `LongTermDebt` by itself is ambiguous: Apple's includes the part due
+    # within a year, Adobe's does not. When that part matters, adding it might
+    # count it twice and leaving it out might miss it, so there is no total.
+    due_soon = max(parts.get("long_current") or 0.0, parts.get("all_current") or 0.0)
+    if due_soon > long_all * AMBIGUOUS_SHARE:
+        return None
     return long_all + (short_other or 0.0)
+
+
+# How much larger another debt figure may be. Face value and carrying amount
+# differ by a few percent; a figure this much larger means debt was missed.
+CONTRADICTION = 1.25
+
+
+def _contradicted(total: Number, others: Iterable[Number]) -> bool:
+    """
+    Whether the same filings show clearly more debt than this total.
+
+    A tag can be reported for only part of what its name says. In 2022 Oracle
+    tagged `LongTermDebt` as 0 while owing $75.9 billion: a reported figure,
+    not a missing one, so leaving out what is missing did not help.
+    """
+    return any(other > total * CONTRADICTION for other in others)
 
 
 def _derive(values: dict[str, Number]) -> None:
@@ -334,6 +383,10 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         for name, tags in standard.debt.items()
     }
 
+    debt_checks = [
+        _annual_values(facts, tag, currency, flow=False) for tag in standard.debt_checks
+    ]
+
     ends = sorted(
         set.intersection(*(set(series[name]) for name in REQUIRED)), reverse=True
     )[:years]
@@ -342,7 +395,10 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
     for end in ends:
         values = {name: by_end[end] for name, by_end in series.items() if end in by_end}
         total_debt = _total_debt({name: by_end.get(end) for name, by_end in debt.items()})
-        if total_debt is not None:
+        others = [by_end[end] for by_end in debt_checks if end in by_end]
+        # A total that is too low makes a company look worth more than it is,
+        # so a doubtful one is treated as not found.
+        if total_debt is not None and not _contradicted(total_debt, others):
             values["totalDebt"] = total_debt
         _derive(values)
 
