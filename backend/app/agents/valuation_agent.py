@@ -46,6 +46,15 @@ class ValuationAgent:
     # Flag (but still report) valuations that are almost entirely terminal value.
     TERMINAL_VALUE_WARN_SHARE = 0.85
 
+    DEBT_UNKNOWN = (
+        "Total debt could not be established. Counting it as zero would make the "
+        "company look worth more than it is."
+    )
+    CASH_UNKNOWN = (
+        "Cash could not be established. Counting it as zero would make the "
+        "company look worth less than it is."
+    )
+
     # ── sensitivity grid ──────────────────────────────────────
     WACC_DELTAS = (-0.02, -0.01, 0.0, 0.01, 0.02)
     TERMINAL_GROWTH_VALUES = (0.015, 0.020, 0.025, 0.030, 0.035)
@@ -112,8 +121,10 @@ class ValuationAgent:
                 logger.warning("Missing beta or market cap for WACC calculation")
                 return None, ["Beta or market capitalisation unavailable."]
 
-            total_debt = self._first(balance_sheet, "totalDebt") or 0.0
-            interest_expense = self._first(income_statement, "interestExpense") or 0.0
+            total_debt = self._first(balance_sheet, "totalDebt")
+            if total_debt is None:
+                return None, [self.DEBT_UNKNOWN]
+            interest_expense = self._first(income_statement, "interestExpense")
             effective_tax_rate = self._effective_tax_rate(income_statement)
 
             # Cost of equity (CAPM)
@@ -122,9 +133,19 @@ class ValuationAgent:
             )
 
             # Cost of debt, after tax
-            cost_of_debt = (float(interest_expense) / float(total_debt)) if total_debt else 0.0
-            # A nonsensical implied rate usually means FMP reported interest expense
-            # for a different scope than the debt balance.
+            cost_of_debt = 0.0
+            if total_debt and not interest_expense:
+                # Missing, or a 0 that stands for missing. Free debt would
+                # lower the discount rate and overstate the company's value.
+                warnings.append(
+                    "No interest expense was found for this company's debt; "
+                    "used the risk‑free rate as its cost."
+                )
+                cost_of_debt = self.risk_free_rate
+            elif total_debt:
+                cost_of_debt = float(interest_expense) / float(total_debt)
+            # A nonsensical implied rate usually means the interest expense was
+            # reported for a different scope than the debt balance.
             if cost_of_debt > 0.25 or cost_of_debt < 0:
                 warnings.append("Implied cost of debt out of range; used the risk‑free rate instead.")
                 cost_of_debt = self.risk_free_rate
@@ -161,28 +182,34 @@ class ValuationAgent:
 
     def _fcff_history(
         self, cash_flow: list[dict], income_statement: list[dict], tax_rate: float
-    ) -> list[float]:
+    ) -> tuple[list[float], bool]:
         """
-        Unlevered free cash flow, newest first.
+        Unlevered free cash flow, newest first, and whether interest was added.
 
         FMP's `freeCashFlow` is operating cash flow less capex, and operating
         cash flow is already net of interest paid — so interest is added back,
         after tax, to get a cash flow that belongs to *all* capital providers
         and can legitimately be discounted at WACC.
+
+        It is added back for every year or for none. Adding it only to the
+        years that report it makes cash flow jump where the reporting changed,
+        which would be read as growth. With none, the value is understated.
         """
-        history: list[float] = []
+        years: list[tuple[float, Optional[float]]] = []
         for index, period in enumerate(cash_flow[: self.PROJECTION_YEARS]):
             fcf = (period or {}).get("freeCashFlow")
             if fcf is None:
                 continue
+            row = income_statement[index] if index < len(income_statement) else None
+            interest = (row or {}).get("interestExpense")
             try:
-                interest = 0.0
-                if index < len(income_statement):
-                    interest = float((income_statement[index] or {}).get("interestExpense") or 0.0)
-                history.append(float(fcf) + interest * (1 - tax_rate))
+                years.append((float(fcf), None if interest is None else float(interest)))
             except (TypeError, ValueError):
                 continue
-        return history
+
+        if any(interest is None for _, interest in years):
+            return [fcf for fcf, _ in years], False
+        return [fcf + (interest or 0.0) * (1 - tax_rate) for fcf, interest in years], True
 
     def _estimate_growth(self, fcff_history: list[float]) -> tuple[float, str]:
         """
@@ -322,6 +349,17 @@ class ValuationAgent:
         cash_flow = financials.get("cash_flow") or []
         profile = raw_data.get("profile") or {}
 
+        # The equity bridge needs both. A reported 0 is a figure; a missing one
+        # is not.
+        total_debt = self._first(balance_sheet, "totalDebt")
+        if total_debt is None:
+            return self._unavailable(self.DEBT_UNKNOWN)
+        cash = self._first(
+            balance_sheet, "cashAndShortTermInvestments", "cashAndCashEquivalents"
+        )
+        if cash is None:
+            return self._unavailable(self.CASH_UNKNOWN)
+
         wacc, warnings = self._calculate_wacc(raw_data)
         if wacc is None:
             return self._unavailable(
@@ -329,7 +367,9 @@ class ValuationAgent:
             )
 
         tax_rate = self._effective_tax_rate(income_statement)
-        fcff_history = self._fcff_history(cash_flow, income_statement, tax_rate)
+        fcff_history, interest_added = self._fcff_history(
+            cash_flow, income_statement, tax_rate
+        )
         if not fcff_history:
             return self._unavailable("No free cash flow data available.", wacc=round(wacc, 4))
 
@@ -348,11 +388,12 @@ class ValuationAgent:
         growth, growth_basis = self._estimate_growth(fcff_history)
 
         # ── equity bridge ────────────────────────────────────
-        total_debt = float(self._first(balance_sheet, "totalDebt") or 0.0)
-        cash = float(
-            self._first(balance_sheet, "cashAndShortTermInvestments", "cashAndCashEquivalents")
-            or 0.0
-        )
+        total_debt, cash = float(total_debt), float(cash)
+        if total_debt and not interest_added:
+            warnings.append(
+                "Interest expense is missing for at least one year, so none was added "
+                "back to cash flow. The value is probably understated."
+            )
         net_debt = total_debt - cash
 
         # FMP /stable removed sharesOutstanding from the profile; fall back to

@@ -133,6 +133,38 @@ class TestLeverage:
         assert result["groups"]["leverage"]["de_ratio"] == 0.5
 
 
+class TestMissingFigures:
+    """A figure that was not found is unknown. Only a reported 0 is zero."""
+
+    BALANCE = {
+        "totalDebt": 0, "cashAndCashEquivalents": 0, "inventory": 0,
+        "totalStockholdersEquity": 500_000_000, "totalAssets": 2_000_000_000,
+        "totalCurrentAssets": 600_000_000, "totalCurrentLiabilities": 300_000_000,
+    }
+
+    def groups(self, without: str | None = None) -> dict:
+        balance = {k: v for k, v in self.BALANCE.items() if k != without}
+        return FinancialMetricsAgent().run(raw_data(balance=[balance]))["groups"]
+
+    def test_reported_zeros_are_used(self):
+        groups = self.groups()
+        assert groups["valuation"]["ev_ebitda"] == 5.0
+        assert groups["profitability"]["roic"] is not None
+        assert groups["liquidity"]["quick_ratio"] == 2.0
+
+    @pytest.mark.parametrize("field", ["totalDebt", "cashAndCashEquivalents"])
+    def test_unknown_debt_or_cash_leaves_out_what_needs_it(self, field):
+        groups = self.groups(without=field)
+        assert groups["valuation"]["ev_ebitda"] is None
+        assert groups["profitability"]["roic"] is None
+        assert groups["profitability"]["roe"] is not None
+
+    def test_unknown_inventory_leaves_out_the_quick_ratio(self):
+        groups = self.groups(without="inventory")
+        assert groups["liquidity"]["quick_ratio"] is None
+        assert groups["liquidity"]["current_ratio"] == 2.0
+
+
 class TestGrowth:
     def test_three_year_cagr_is_computed(self):
         # Newest first: 1331, 1210, 1100, 1000 → 10% a year.

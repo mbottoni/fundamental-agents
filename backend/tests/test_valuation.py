@@ -111,6 +111,59 @@ class TestUnleveredCashFlow:
         assert result["latest_fcff"] == pytest.approx(107_900_000, rel=1e-6)
 
 
+class TestMissingFigures:
+    """A figure that was not found is unknown. Only a reported 0 is zero."""
+
+    @staticmethod
+    def without(data: dict, statement: str, field: str, years=None) -> dict:
+        for index, row in enumerate(data["financials"][statement]):
+            if years is None or index in years:
+                row.pop(field)
+        return data
+
+    def test_unknown_debt_gives_no_value(self):
+        data = self.without(build_raw_data(), "balance_sheet", "totalDebt")
+        result = ValuationAgent().run(data)
+        assert result["dcf_intrinsic_value_per_share"] is None
+        assert result["error"] == ValuationAgent.DEBT_UNKNOWN
+
+    def test_unknown_debt_gives_no_discount_rate(self):
+        data = self.without(build_raw_data(), "balance_sheet", "totalDebt")
+        assert ValuationAgent()._calculate_wacc(data)[0] is None
+
+    def test_unknown_cash_gives_no_value(self):
+        data = self.without(build_raw_data(), "balance_sheet", "cashAndShortTermInvestments")
+        result = ValuationAgent().run(data)
+        assert result["dcf_intrinsic_value_per_share"] is None
+        assert result["error"] == ValuationAgent.CASH_UNKNOWN
+
+    def test_reported_zeros_are_still_valued(self):
+        result = ValuationAgent().run(build_raw_data(total_debt=0.0, cash=0.0))
+        assert result["status"] == "ok"
+        assert result["net_debt"] == 0
+        assert not any("interest" in w for w in result["warnings"])
+
+    @pytest.mark.parametrize("reported", [None, 0.0])
+    def test_debt_with_no_interest_figure_is_not_free(self, reported):
+        # Equal debt and equity, so a free half would halve the equity cost.
+        data = build_raw_data(total_debt=1e9, market_cap=1e9, beta=2.0)
+        for row in data["financials"]["income_statement"]:
+            row["interestExpense"] = reported
+        wacc, warnings = ValuationAgent()._calculate_wacc(data)
+        # Equity 4% + 2 x 4% = 12%; debt 4% after 21% tax.
+        assert wacc == pytest.approx(0.5 * 0.12 + 0.5 * 0.04 * 0.79)
+        assert any("No interest expense" in w for w in warnings)
+
+    @pytest.mark.parametrize("missing", [{0, 1}, {3, 4}])
+    def test_interest_reported_in_only_some_years_is_not_growth(self, missing):
+        data = build_raw_data(interest_expense=50_000_000.0, total_debt=1e9)
+        self.without(data, "income_statement", "interestExpense", missing)
+        result = ValuationAgent().run(data)
+        assert any("none was added back" in w for w in result["warnings"])
+        assert result["fcf_growth_rate"] == 0
+        assert result["latest_fcff"] == 100_000_000
+
+
 class TestGuardRails:
     def test_negative_free_cash_flow_is_not_valued(self):
         result = ValuationAgent().run(build_raw_data(fcf=[-50_000_000.0] * 5))

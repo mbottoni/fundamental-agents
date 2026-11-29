@@ -94,6 +94,19 @@ class FinancialMetricsAgent:
         except (IndexError, AttributeError):
             return None
 
+    def _net_debt(self, balance: list[dict]) -> Optional[float]:
+        """
+        Latest debt less cash, or None unless both are known.
+
+        A missing figure is not zero: without its debt a company looks cheaper
+        and more profitable than it is.
+        """
+        total_debt = self._get_latest(balance, "totalDebt")
+        cash = self._get_latest(balance, "cashAndCashEquivalents")
+        if total_debt is None or cash is None:
+            return None
+        return total_debt - cash
+
     # ── valuation ─────────────────────────────────────────────
 
     def _valuation_metrics(
@@ -121,9 +134,8 @@ class FinancialMetricsAgent:
 
         # EV / EBITDA
         market_cap = (profile or {}).get("marketCap")
-        total_debt = self._get_latest(balance, "totalDebt") or 0
-        cash = self._get_latest(balance, "cashAndCashEquivalents") or 0
-        ev = (market_cap or 0) + total_debt - cash if market_cap else None
+        net_debt = self._net_debt(balance)
+        ev = market_cap + net_debt if market_cap and net_debt is not None else None
         ebitda = self._get_latest(income, "ebitda")
         ev_ebitda = self._safe_divide(ev, ebitda)
 
@@ -154,8 +166,7 @@ class FinancialMetricsAgent:
         net_income = self._get_latest(income, "netIncome")
         total_assets = self._get_latest(balance, "totalAssets")
         equity = self._get_latest(balance, "totalStockholdersEquity")
-        total_debt = self._get_latest(balance, "totalDebt") or 0
-        cash = self._get_latest(balance, "cashAndCashEquivalents") or 0
+        net_debt = self._net_debt(balance)
         tax_expense = self._get_latest(income, "incomeTaxExpense") or 0
 
         # ROIC = NOPAT / Invested Capital
@@ -165,7 +176,7 @@ class FinancialMetricsAgent:
             income_before_tax = self._get_latest(income, "incomeBeforeTax")
             eff_tax = self._safe_divide(tax_expense, income_before_tax) if income_before_tax else 0.21
             nopat = operating_income * (1 - (eff_tax or 0.21))
-        invested_capital = (equity or 0) + total_debt - cash if equity else None
+        invested_capital = equity + net_debt if equity and net_debt is not None else None
         roic = self._safe_divide(nopat, invested_capital)
 
         return {
@@ -182,9 +193,11 @@ class FinancialMetricsAgent:
     def _liquidity_metrics(self, balance: list[dict]) -> dict[str, Optional[float]]:
         current_assets = self._get_latest(balance, "totalCurrentAssets")
         current_liabilities = self._get_latest(balance, "totalCurrentLiabilities")
-        inventory = self._get_latest(balance, "inventory") or 0
+        inventory = self._get_latest(balance, "inventory")
 
-        quick_assets = (current_assets or 0) - inventory if current_assets else None
+        quick_assets = (
+            current_assets - inventory if current_assets and inventory is not None else None
+        )
 
         return {
             "current_ratio": self._safe_divide(current_assets, current_liabilities),
