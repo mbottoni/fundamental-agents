@@ -197,3 +197,31 @@ def test_statements_say_which_form_last_reported_the_newest_year(forms, expected
         {"facts": {"us-gaap": {"Revenues": facts(100), "NetIncomeLoss": facts(10)}}}
     )
     assert built.form == expected
+
+
+def _with_profits(now: float, before: float) -> Statements:
+    """Revenue up a third, with these profits."""
+    s = statements()
+    for row, value, revenue in zip(s.income_statement, (now, before), (1200 * M, 900 * M)):
+        row.update(netIncome=value, eps=value / (10 * M), revenue=revenue)
+    return s
+
+
+def test_losses_every_year_do_not_score_as_the_best_growth():
+    """With no growth rate from a loss, only revenue would have been left to score."""
+    part = rate_business(_with_profits(-110 * M, -100 * M), TODAY)
+    assert part.parts["growth"] == pytest.approx(0.45 - 0.55)
+    assert "a net loss two years running" in part.drivers
+
+
+def test_one_year_with_a_loss_has_no_growth_score():
+    s = _with_profits(-110 * M, -100 * M)
+    for rows in (s.income_statement, s.balance_sheet, s.cash_flow):
+        del rows[1:]
+    assert rate_business(s, TODAY).parts["growth"] is None
+
+
+def test_a_profit_after_a_loss_is_scored_on_revenue_alone():
+    part = rate_business(_with_profits(20 * M, -100 * M), TODAY)
+    assert part.parts["growth"] == 1.0
+    assert not any("net income growth" in driver for driver in part.drivers)
