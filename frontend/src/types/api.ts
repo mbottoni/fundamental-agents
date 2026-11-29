@@ -170,7 +170,10 @@ export interface paths {
         put?: never;
         /**
          * Forgot Password
-         * @description Send a password reset link. Always returns 200 to prevent email enumeration.
+         * @description Send a password reset link.
+         *
+         *     The answer never depends on whether the account exists: 200, or 503 when
+         *     the site cannot send email.
          */
         post: operations["forgot_password_api_v1_auth_forgot_password_post"];
         delete?: never;
