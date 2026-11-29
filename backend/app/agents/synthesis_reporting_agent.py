@@ -216,6 +216,10 @@ class SynthesisReportingAgent:
             lines.append(
                 f"- **Latest Unlevered FCF (FCFF):** {self._fc(valuation['latest_fcff'])}"
             )
+        if valuation.get("base_fcff"):
+            lines.append(
+                f"- **Starting FCFF (a typical year):** {self._fc(valuation['base_fcff'])}"
+            )
         if valuation.get("terminal_value_share") is not None:
             lines.append(
                 f"- **Terminal Value Share:** {self._fp(valuation['terminal_value_share'])} "

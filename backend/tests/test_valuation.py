@@ -13,6 +13,7 @@ from app.agents.valuation_agent import ValuationAgent
 def build_raw_data(
     *,
     fcf: list[float] | None = None,
+    revenue: list[float] | None = None,
     interest_expense: float = 0.0,
     total_debt: float = 0.0,
     cash: float = 0.0,
@@ -24,18 +25,20 @@ def build_raw_data(
 ) -> dict:
     """Build a minimal raw_data payload shaped like the data gathering agent's."""
     fcf = fcf if fcf is not None else [100_000_000.0] * 5
+    revenue = revenue if revenue is not None else [1_000_000_000.0] * 5
     return {
         "ticker": "TEST",
         "profile": {"beta": beta, "marketCap": market_cap},
         "financials": {
             "income_statement": [
                 {
+                    "revenue": year_revenue,
                     "interestExpense": interest_expense,
                     "incomeBeforeTax": pre_tax_income,
                     "incomeTaxExpense": tax_expense,
                     "weightedAverageShsOutDil": shares,
                 }
-                for _ in range(5)
+                for year_revenue in revenue
             ],
             "balance_sheet": [
                 {
@@ -185,11 +188,33 @@ class TestGuardRails:
 
     def test_growth_rate_is_clamped(self):
         agent = ValuationAgent()
-        explosive = agent.run(build_raw_data(fcf=[1_000_000_000.0, 10_000_000.0, 1_000_000.0]))
-        assert explosive["fcf_growth_rate"] <= agent.MAX_GROWTH
+        explosive = agent.run(build_raw_data(revenue=[9e9, 3e9, 1e9]))
+        assert explosive["fcf_growth_rate"] == agent.MAX_GROWTH
 
-        collapsing = agent.run(build_raw_data(fcf=[1_000_000.0, 100_000_000.0, 500_000_000.0]))
-        assert collapsing["fcf_growth_rate"] >= agent.MIN_GROWTH
+        collapsing = agent.run(build_raw_data(revenue=[1e9, 3e9, 9e9]))
+        assert collapsing["fcf_growth_rate"] == agent.MIN_GROWTH
+
+    def test_negative_cash_flow_in_the_newest_year_is_not_valued(self):
+        """Even when a typical year is positive."""
+        result = ValuationAgent().run(build_raw_data(fcf=[-1e6, 1e8, 1e8, 1e8, 1e8]))
+        assert result["dcf_intrinsic_value_per_share"] is None
+        assert "negative" in result["error"]
+
+    def test_a_typical_year_with_negative_cash_flow_is_not_valued(self):
+        result = ValuationAgent().run(build_raw_data(fcf=[1e8, -1e8, -1e8, -1e8, 1e8]))
+        assert result["dcf_intrinsic_value_per_share"] is None
+        assert "typical year" in result["error"]
+
+    @pytest.mark.parametrize("fcf, revenue", [
+        ([1e8, 1e8], [1e9] * 5),
+        ([1e8] * 5, [1e9, 1e9]),
+        ([1e8, 1e8, None, 1e8, 1e8], [1e9] * 5),  # a gap is not one year
+        ([1e8] * 5, [1e9, 1e9, 0.0, 1e9, 1e9]),
+    ])
+    def test_three_years_in_a_row_are_needed(self, fcf, revenue):
+        result = ValuationAgent().run(build_raw_data(fcf=fcf, revenue=revenue))
+        assert result["dcf_intrinsic_value_per_share"] is None
+        assert "3 years in a row" in result["error"]
 
     def test_missing_shares_outstanding_is_unavailable(self):
         raw = build_raw_data()
@@ -207,24 +232,10 @@ class TestGuardRails:
 
 
 class TestGrowthEstimation:
-    def test_cagr_is_preferred_over_arithmetic_mean(self):
-        """
-        A recovery year followed by flat growth: the arithmetic mean of YoY rates
-        would be badly skewed, the CAGR should not be.
-        """
-        agent = ValuationAgent()
-        # Oldest → newest: 10, 100, 105, 110, 115 (newest first below)
-        history = [115.0, 110.0, 105.0, 100.0, 10.0]
-        growth, basis = agent._estimate_growth(history)
-        assert "CAGR" in basis
-        # CAGR over 4 periods from 10 → 115 is ~84%, clamped to the cap.
-        assert growth == agent.MAX_GROWTH
-
-    def test_falls_back_to_default_without_history(self):
-        agent = ValuationAgent()
-        growth, basis = agent._estimate_growth([100.0])
-        assert growth == agent.DEFAULT_FCF_GROWTH
-        assert "default" in basis
+    def test_growth_is_the_growth_in_revenue(self):
+        result = ValuationAgent().run(build_raw_data(revenue=[1331e6, 1210e6, 1100e6, 1000e6]))
+        assert result["fcf_growth_rate"] == pytest.approx(0.10)
+        assert result["fcf_growth_basis"] == "revenue growth over 3 years"
 
     def test_growth_fades_toward_terminal_rate(self):
         agent = ValuationAgent()
@@ -234,6 +245,47 @@ class TestGrowthEstimation:
         last_year_growth = projected[-1] / projected[-2] - 1
         assert first_year_growth == pytest.approx(0.20, rel=1e-6)
         assert last_year_growth == pytest.approx(0.025, rel=1e-6)
+
+
+class TestOneUnusualYear:
+    """#82: one year of cash flow used to set both the start and the growth."""
+
+    @staticmethod
+    def value(fcf):
+        return ValuationAgent().run(build_raw_data(fcf=fcf))["dcf_intrinsic_value_per_share"]
+
+    @pytest.mark.parametrize("year", range(5))
+    @pytest.mark.parametrize("unusual", [1e7, 1e9])
+    def test_it_cannot_change_the_value(self, year, unusual):
+        fcf = [100_000_000.0] * 5
+        usual = self.value(fcf)
+        fcf[year] = unusual
+        assert self.value(fcf) == usual
+
+    def test_it_starts_from_newest_revenue_and_the_middle_margin(self):
+        result = ValuationAgent().run(build_raw_data(
+            fcf=[50e6, 200e6, 100e6], revenue=[2000e6, 1000e6, 1000e6]
+        ))
+        assert result["base_fcff"] == pytest.approx(200e6)  # 10%, between 2.5% and 20%
+        assert result["latest_fcff"] == pytest.approx(50e6)
+
+    @pytest.mark.parametrize("net_income, warned", [
+        (100e6, False), (51e6, False), (199e6, False),
+        (49e6, True), (201e6, True), (-5e6, True), (None, False),
+    ])
+    def test_a_value_far_from_earnings_has_a_warning(self, net_income, warned):
+        data = build_raw_data()
+        data["financials"]["income_statement"][0]["netIncome"] = net_income
+        result = ValuationAgent().run(data)
+        assert result["status"] == "ok"
+        found = any("earnings" in w or "made a loss" in w for w in result["warnings"])
+        assert found is warned
+
+    def test_interest_is_added_to_earnings_as_it_is_to_cash_flow(self):
+        # 100 + 79 of cash flow against 60 + 79 of earnings.
+        data = build_raw_data(interest_expense=100e6)
+        data["financials"]["income_statement"][0]["netIncome"] = 60e6
+        assert not any("earnings" in w for w in ValuationAgent().run(data)["warnings"])
 
 
 class TestSensitivity:
