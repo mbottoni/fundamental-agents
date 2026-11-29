@@ -113,7 +113,6 @@ terror-reco's side comes first: its stack must be deployed with the `edge` netwo
    SECRET_KEY=<python3 -c "import secrets; print(secrets.token_urlsafe(64))">
    POSTGRES_PASSWORD=<openssl rand -hex 24>
    FINANCIAL_MODELING_PREP_API_KEY=...
-   NEWS_API_KEY=...
    STRIPE_SECRET_KEY=sk_test_...
    STRIPE_WEBHOOK_SECRET=whsec_...
    PREMIUM_EMAILS=
@@ -135,13 +134,13 @@ When the domain changes, update `SITE_ADDRESS`, `FRONTEND_URL`, `DEPLOY_URL` and
 
 ## Settings
 
-Read from `.env.prod`. The app refuses to start without the first five.
+Read from `.env.prod`. The app refuses to start without the ones marked Yes.
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `SECRET_KEY` | Yes | -- | Signs access, refresh, reset and verification tokens. At least 32 characters |
 | `FINANCIAL_MODELING_PREP_API_KEY` | Yes | -- | Market data. The current plan allows 250 requests a day; a fresh analysis costs 20 to 27 |
-| `NEWS_API_KEY` | Yes | -- | Headlines for the sentiment stage |
+| `NEWS_API_KEY` | No | empty | Headlines for the sentiment stage. **Leave it empty unless the NewsAPI plan allows production use; the free plan does not.** Empty: analyses leave news out, and its weight in the score goes to the other factors |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Yes | -- | Stripe. The webhook endpoint is `https://<domain>/api/v1/stripe/webhook` |
 | `POSTGRES_PASSWORD` | Yes | -- | Used by the `db` service and to build `DATABASE_URL` for the API and worker |
 | `SITE_ADDRESS` | Yes | -- | The hostname Caddy serves. No scheme |

@@ -24,7 +24,10 @@ class Settings(BaseSettings):
 
     # --- External APIs ---
     FINANCIAL_MODELING_PREP_API_KEY: str
-    NEWS_API_KEY: str
+    # Optional: without it, news is left out of every analysis and the score
+    # gives its weight to the other factors. Leave it unset on a live site
+    # unless the NewsAPI plan allows production use; the free one does not.
+    NEWS_API_KEY: str = ""
 
     # --- Stripe ---
     STRIPE_SECRET_KEY: str

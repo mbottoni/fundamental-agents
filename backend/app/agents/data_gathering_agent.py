@@ -149,7 +149,11 @@ class DataGatheringAgent:
 
         Querying the bare ticker returns mostly unrelated articles for short
         symbols (F, A, IT), so the company name is included when known.
+        Without a key there is no news source, and no request is made.
         """
+        if not self.news_api_key:
+            return []
+
         if company_name:
             query = f'"{company_name}" OR "{ticker}"'
         else:
@@ -521,6 +525,9 @@ class DataGatheringAgent:
             "benchmark_prices": results.get("benchmark_prices") or [],
             "profile": profile,
             "news": results.get("news") or [],
+            # "No source" and "no articles found" are different things to tell
+            # a reader, and look the same in the list above.
+            "news_enabled": bool(settings.NEWS_API_KEY),
             "revenue_segments": {
                 "product": results.get("revenue_product") or [],
                 "geographic": results.get("revenue_geographic") or [],

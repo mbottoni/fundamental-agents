@@ -311,6 +311,7 @@ class Orchestrator:
                 raw_data.get("news", []),
                 ticker=self.ticker,
                 company_name=(raw_data.get("profile") or {}).get("companyName"),
+                enabled=raw_data.get("news_enabled", True),
             )
             valuation = self.valuation_agent.run(raw_data)
             peers = self.peer_agent.run(raw_data, metrics)
