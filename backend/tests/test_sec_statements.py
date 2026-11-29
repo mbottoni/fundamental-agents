@@ -1,0 +1,212 @@
+"""
+Building statements from SEC facts.
+
+The facts have the SEC's real structure; the numbers are made up. Each trap
+here was seen in a real company's filings, or follows from how they are
+reported.
+"""
+
+import pytest
+
+from app.core.sec_statements import _total_debt, build_statements
+
+END, PRIOR = "2025-12-31", "2024-12-31"
+
+
+def flow(value, end=END, start=None, filed="2026-02-01", form="10-K") -> dict:
+    start = start or f"{end[:4]}-01-01"
+    return {"start": start, "end": end, "val": value, "filed": filed, "form": form}
+
+
+def balance(value, end=END, filed="2026-02-01", form="10-K") -> dict:
+    return {"end": end, "val": value, "filed": filed, "form": form}
+
+
+def company(tags: dict, unit="USD", standard="us-gaap") -> dict:
+    """Facts by tag. A (unit, facts) pair overrides the unit for that tag."""
+    built = {}
+    for tag, facts in tags.items():
+        u, rows = facts if isinstance(facts, tuple) else (unit, facts)
+        built[tag] = {"units": {u: rows}}
+    return {"facts": {standard: built}}
+
+
+BASE = {"Revenues": [flow(100)], "NetIncomeLoss": [flow(10)]}
+
+
+def newest(tags: dict, statement="income_statement") -> dict:
+    return getattr(build_statements(company({**BASE, **tags})), statement)[0]
+
+
+def test_rows_use_the_fields_the_agents_read():
+    found = build_statements(company({
+        **BASE,
+        "CostOfRevenue": [flow(60)],
+        "OperatingIncomeLoss": [flow(20)],
+        "DepreciationDepletionAndAmortization": [flow(5)],
+        "EarningsPerShareBasic": ("USD/shares", [flow(1.5)]),
+        "WeightedAverageNumberOfSharesOutstandingBasic": ("shares", [flow(7)]),
+        "StockholdersEquity": [balance(50)],
+        "CashAndCashEquivalentsAtCarryingValue": [balance(8)],
+        "MarketableSecuritiesCurrent": [balance(4)],
+        "NetCashProvidedByUsedInOperatingActivities": [flow(30)],
+        "PaymentsToAcquirePropertyPlantAndEquipment": [flow(12)],
+        "PaymentsOfDividends": [flow(3)],
+    }))
+    income, sheet, cash = (
+        found.income_statement[0], found.balance_sheet[0], found.cash_flow[0]
+    )
+    assert (found.standard, found.currency) == ("us-gaap", "USD")
+    assert (income["date"], income["reportedCurrency"]) == (END, "USD")
+    assert (income["grossProfit"], income["ebitda"], income["eps"]) == (40, 25, 1.5)
+    assert income["weightedAverageShsOut"] == 7
+    assert sheet["totalStockholdersEquity"] == sheet["totalEquity"] == 50
+    assert sheet["cashAndShortTermInvestments"] == 12
+    assert (cash["capitalExpenditure"], cash["commonDividendsPaid"]) == (-12, -3)
+    assert cash["freeCashFlow"] == 18
+
+
+class TestMissingIsNotZero:
+    def test_a_missing_figure_is_left_out_and_listed(self):
+        found = build_statements(company(BASE))
+        for rows in (found.income_statement, found.balance_sheet, found.cash_flow):
+            assert 0 not in rows[0].values() and None not in rows[0].values()
+        assert "totalDebt" not in found.balance_sheet[0]
+        assert {"totalDebt", "freeCashFlow", "operatingIncome"} <= set(found.missing)
+
+    def test_a_reported_zero_is_kept(self):
+        assert newest({"InterestExpense": [flow(0)]})["interestExpense"] == 0
+
+    @pytest.mark.parametrize(
+        ("tags", "statement", "field"),
+        [
+            ({"NetCashProvidedByUsedInOperatingActivities": [flow(30)]}, "cash_flow", "freeCashFlow"),
+            ({"OperatingIncomeLoss": [flow(20)]}, "income_statement", "ebitda"),
+            ({"OperatingIncomeLoss": [flow(20)], "Depreciation": [flow(5)]}, "income_statement", "ebitda"),
+        ],
+    )
+    def test_nothing_is_worked_out_from_half_its_parts(self, tags, statement, field):
+        assert field not in newest(tags, statement)
+
+
+class TestChoosingTheValue:
+    def test_a_year_takes_its_own_tag_when_a_company_switches(self):
+        found = build_statements(company({
+            "SalesRevenueNet": [flow(80, PRIOR)],
+            "RevenueFromContractWithCustomerExcludingAssessedTax": [flow(100)],
+            "NetIncomeLoss": [flow(10), flow(8, PRIOR)],
+        }))
+        assert [r["revenue"] for r in found.income_statement] == [100, 80]
+
+    def test_total_revenue_is_preferred_to_the_part_from_contracts(self):
+        tags = {"RevenueFromContractWithCustomerExcludingAssessedTax": [flow(90)]}
+        assert newest(tags)["revenue"] == 100
+
+    def test_eps_can_be_under_continuing_operations(self):
+        tags = {"IncomeLossFromContinuingOperationsPerBasicShare": ("USD/shares", [flow(2)])}
+        assert newest(tags)["eps"] == 2
+
+    @pytest.mark.parametrize("start", ["2025-10-01", "2025-07-01", "2024-01-01"])
+    def test_only_periods_of_about_a_year_count(self, start):
+        """An annual report also holds the fourth quarter, under the same tag."""
+        tags = {"OperatingIncomeLoss": [flow(5, start=start, filed="2026-03-01"), flow(20)]}
+        assert newest(tags)["operatingIncome"] == 20
+
+    @pytest.mark.parametrize(
+        ("start", "end"), [("2024-12-29", "2025-12-27"), ("2024-12-29", "2026-01-03")]
+    )
+    def test_years_of_52_and_53_weeks_count(self, start, end):
+        found = build_statements(company({
+            "Revenues": [flow(100, end, start)], "NetIncomeLoss": [flow(10, end, start)],
+        }))
+        assert found.income_statement[0]["date"] == end
+
+    def test_quarterly_reports_are_ignored(self):
+        found = build_statements(company({
+            "Revenues": [flow(100, form="10-Q")], "NetIncomeLoss": [flow(10, form="10-Q")],
+        }))
+        assert found.income_statement == []
+
+    def test_the_latest_filing_wins_in_any_order(self):
+        """EPS reported before a split is restated after it."""
+        old, new = flow(20, filed="2026-02-01"), flow(5, filed="2027-02-01", form="10-K/A")
+        for facts in ([old, new], [new, old]):
+            assert newest({"EarningsPerShareBasic": ("USD/shares", facts)})["eps"] == 5
+
+    def test_a_balance_from_another_day_is_not_used(self):
+        tags = {"Assets": [balance(999, "2025-09-30")]}
+        assert "totalAssets" not in newest(tags, "balance_sheet")
+
+    def test_newest_first_and_no_more_than_asked_for(self):
+        years = [f"{y}-12-31" for y in range(2015, 2026)]
+        facts = company({
+            "Revenues": [flow(1, y) for y in years], "NetIncomeLoss": [flow(1, y) for y in years],
+        })
+        found = build_statements(facts, years=3)
+        assert [r["date"] for r in found.income_statement] == years[:-4:-1]
+        assert len(found.balance_sheet) == len(found.cash_flow) == 3
+
+    @pytest.mark.parametrize("facts", [{}, {"facts": {}}, {"facts": {"us-gaap": {}}}])
+    def test_a_company_without_annual_figures_is_empty(self, facts):
+        found = build_statements(facts)
+        assert found.income_statement == [] and found.missing == []
+
+
+class TestStandardAndCurrency:
+    def test_the_standard_with_the_newest_year_is_used_in_its_currency(self):
+        """Sony: US GAAP until 2021, IFRS since, and in yen."""
+        old = company({"Revenues": [flow(1, "2020-12-31")], "NetIncomeLoss": [flow(1, "2020-12-31")]})
+        new = company(
+            {"Revenue": [flow(900, form="20-F")], "ProfitLoss": [flow(90, form="20-F")],
+             "DilutedEarningsLossPerShare": ("JPY/shares", [flow(7, form="20-F")])},
+            unit="JPY", standard="ifrs-full",
+        )
+        found = build_statements({"facts": {**old["facts"], **new["facts"]}})
+        assert (found.standard, found.currency) == ("ifrs-full", "JPY")
+        row = found.income_statement[0]
+        assert (row["revenue"], row["epsDiluted"], row["reportedCurrency"]) == (900, 7, "JPY")
+
+    @pytest.mark.parametrize("order", [("EUR", "USD"), ("USD", "EUR")])
+    def test_a_dollar_translation_of_one_year_is_not_mixed_in(self, order):
+        """Some foreign companies also give their latest year in dollars."""
+        def both(euros, euros_prior, dollars):
+            units = {"EUR": [flow(euros), flow(euros_prior, PRIOR)], "USD": [flow(dollars)]}
+            return {"units": {unit: units[unit] for unit in order}}
+
+        found = build_statements({"facts": {"ifrs-full": {
+            "Revenue": both(100, 90, 117), "ProfitLoss": both(10, 9, 12),
+        }}})
+        assert found.currency == "EUR"
+        assert [r["revenue"] for r in found.income_statement] == [100, 90]
+
+
+class TestDebt:
+    """Each piece is counted once. The parts overlap in different ways."""
+
+    @pytest.mark.parametrize(
+        ("parts", "total"),
+        [
+            # Apple: the long-term total and its two parts, plus commercial paper.
+            (dict(long_noncurrent=68, long_current=10, long_all=78, commercial_paper=2), 80),
+            (dict(long_noncurrent=68, all_current=12, long_current=10, commercial_paper=2), 80),
+            (dict(long_noncurrent=68), 68),
+            (dict(long_all=78), 78),
+            (dict(long_all=78, short_borrowings=2), 80),
+            (dict(long_all=78, all_current=12, long_current=10), 80),
+            # DebtCurrent may hold the part already in the total, so not added.
+            (dict(long_all=78, all_current=12), 78),
+            # Commercial paper is part of short-term borrowings.
+            (dict(long_noncurrent=68, short_borrowings=5, commercial_paper=2), 73),
+            (dict(long_noncurrent=0, all_current=0), 0),
+            # The long-term part is unknown, which is not the same as none.
+            (dict(commercial_paper=2), None),
+            (dict(all_current=12), None),
+            ({}, None),
+        ],
+    )
+    def test_total(self, parts, total):
+        assert _total_debt(parts) == total
+
+    def test_it_reaches_the_balance_sheet(self):
+        tags = {"LongTermDebt": [balance(78)], "CommercialPaper": [balance(2)]}
+        assert newest(tags, "balance_sheet")["totalDebt"] == 80

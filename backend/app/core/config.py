@@ -109,6 +109,12 @@ class Settings(BaseSettings):
     WORKER_HEARTBEAT_SECONDS: int = 15
     WORKER_HEARTBEAT_STALE_SECONDS: int = 90
 
+    # --- SEC filings ---
+    # The contact the SEC asks automated clients to give. It is sent to the
+    # SEC with every request, so use an address meant for that. Without it, no
+    # request is made. Never put a real one in the repository.
+    SEC_CONTACT_EMAIL: str = ""
+
     # --- Provider quota ---
     # What the market-data plan allows in a day. 0 turns off the warning and
     # the limits below. Change it with the plan.
