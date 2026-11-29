@@ -219,6 +219,8 @@ class Statements:
     cash_flow: list[dict[str, Any]] = field(default_factory=list)
     currency: Optional[str] = None
     standard: Optional[str] = None
+    # The kind of annual report the newest year came from: 10-K, 20-F or 40-F.
+    form: Optional[str] = None
 
     @property
     def missing(self) -> list[str]:
@@ -257,6 +259,17 @@ def _annual_values(facts: dict, tag: str, unit: str, flow: bool) -> Values:
         if end not in best or filed > best[end][0]:
             best[end] = (filed, float(value))
     return {end: value for end, (_, value) in best.items()}
+
+
+def _form(facts: dict, tags: Tags, unit: str, end: str) -> Optional[str]:
+    """The annual report form last used to report a year, by any of the tags."""
+    filings = [
+        (fact.get("filed") or "", fact["form"])
+        for tag in tags
+        for fact in ((facts.get(tag) or {}).get("units") or {}).get(unit) or []
+        if fact.get("end") == end and fact.get("form") in ANNUAL_FORMS
+    ]
+    return max(filings)[1] if filings else None
 
 
 def _first_by_year(facts: dict, tags: Iterable[str], unit: str, flow: bool) -> Values:
@@ -458,7 +471,11 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         return Statements()
     ends = _consecutive(ends)[:years]
 
-    result = Statements(currency=currency, standard=standard.name)
+    result = Statements(
+        currency=currency,
+        standard=standard.name,
+        form=_form(facts, standard.flows["netIncome"], currency, ends[0]),
+    )
     for end in ends:
         values = {name: by_end[end] for name, by_end in series.items() if end in by_end}
         total_debt = _total_debt({name: by_end.get(end) for name, by_end in debt.items()})
