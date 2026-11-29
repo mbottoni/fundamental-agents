@@ -295,6 +295,9 @@ class RecommendationEngine:
 
     def _score_sentiment(self, factor: Factor, sentiment: dict) -> None:
         analyzed = sentiment.get("analyzed_articles_count") or 0
+        if sentiment.get("enabled") is False:
+            factor.drivers.append("no news source — not scored")
+            return
         if analyzed < self.MIN_ARTICLES_FOR_SENTIMENT:
             factor.drivers.append(f"only {analyzed} article(s) — excluded as too thin")
             return

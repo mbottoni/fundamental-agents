@@ -34,7 +34,6 @@ FRONTEND_URL=https://smoke.example.com
 SECRET_KEY=$(openssl rand -hex 40)
 POSTGRES_PASSWORD=$(openssl rand -hex 16)
 FINANCIAL_MODELING_PREP_API_KEY=smoke-test-placeholder
-NEWS_API_KEY=smoke-test-placeholder
 STRIPE_SECRET_KEY=sk_test_placeholder
 STRIPE_WEBHOOK_SECRET=whsec_placeholder
 PREMIUM_EMAILS=

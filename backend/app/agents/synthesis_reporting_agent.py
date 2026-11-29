@@ -569,8 +569,14 @@ class SynthesisReportingAgent:
     def _section_sentiment(self, sentiment: dict) -> str:
         lines = ["## Market Sentiment", ""]
 
-        avg = sentiment.get("average_sentiment_compound") or 0
         analyzed = sentiment.get("analyzed_articles_count", 0)
+        if not analyzed:
+            # Not "Neutral": nothing was read.
+            note = sentiment.get("note") or "No recent articles about this company were found."
+            lines.append(f"*{note} News is not part of the score.*")
+            return "\n".join(lines)
+
+        avg = sentiment.get("average_sentiment_compound") or 0
         positive = sentiment.get("positive_articles_count", 0)
         negative = sentiment.get("negative_articles_count", 0)
         neutral = sentiment.get("neutral_articles_count", 0)

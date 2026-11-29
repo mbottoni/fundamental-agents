@@ -74,7 +74,7 @@ export default function Home() {
           <p className="text-lg md:text-xl text-gray-500 max-w-2xl mx-auto mb-10 leading-relaxed">
             Our mission is to help you make better investment decisions.
             Comprehensive AI-powered analysis with DCF valuation, technical indicators,
-            risk metrics, and sentiment — all in one report.
+            and risk metrics — all in one report.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link href="/register" className="btn-primary">
@@ -161,9 +161,9 @@ export default function Home() {
               description="Sharpe ratio, Sortino, VaR, max drawdown, beta, and volatility metrics with clear risk ratings."
             />
             <FeatureCard
-              icon={<SentimentIcon />}
-              title="News Sentiment"
-              description="Real-time sentiment analysis of 20+ news articles using NLP to gauge market perception."
+              icon={<EarningsIcon />}
+              title="Earnings Record"
+              description="The next report date, and how recent results compared with estimates."
             />
           </div>
         </div>
@@ -184,7 +184,7 @@ export default function Home() {
                 valuation, financial health, growth metrics, and a clear investment thesis.
               </p>
               <div className="space-y-4 mb-8">
-                <FeatureListItem title="Multi-layered Analysis" description="Comprehensive reports covering valuation, growth, profitability, risk, and sentiment." />
+                <FeatureListItem title="Multi-layered Analysis" description="Comprehensive reports covering valuation, growth, profitability, and risk." />
                 <FeatureListItem title="Intelligent Valuations" description="DCF intrinsic value calculations alongside relative valuation multiples." />
                 <FeatureListItem title="100+ Financial Metrics" description="Deep-dive into every aspect of a company's financial performance." />
               </div>
@@ -237,7 +237,7 @@ export default function Home() {
                 <FeatureListItem title="Data Gathering Agent" description="Pulls real-time financials, historical prices, and company profiles from institutional sources." />
                 <FeatureListItem title="Financial Metrics Agent" description="Calculates 30+ ratios across valuation, profitability, liquidity, leverage, and growth." />
                 <FeatureListItem title="Technical Analysis Agent" description="RSI, MACD, Bollinger Bands, moving averages, support/resistance, and momentum signals." />
-                <FeatureListItem title="Risk & Sentiment Agents" description="VaR, Sharpe ratio, beta calculations combined with NLP news sentiment analysis." />
+                <FeatureListItem title="Risk Assessment Agent" description="Value at risk, Sharpe ratio, maximum drawdown, and beta against the market." />
               </div>
               <Link href="/register" className="btn-primary inline-block">
                 Start Analyzing
@@ -273,8 +273,8 @@ export default function Home() {
               metric="30+ metrics"
             />
             <ReportFeatureCard
-              title="Risk & Sentiment"
-              description="Risk rating, Sharpe/Sortino ratios, VaR, max drawdown, and news sentiment donut chart."
+              title="Risk"
+              description="Risk rating, Sharpe/Sortino ratios, VaR, and max drawdown."
               metric="8 risk metrics"
             />
           </div>
@@ -587,7 +587,6 @@ function AIPreview() {
         { name: 'Financial Metrics', status: 'complete', color: 'emerald' },
         { name: 'Technical Analysis', status: 'complete', color: 'emerald' },
         { name: 'Risk Assessment', status: 'complete', color: 'emerald' },
-        { name: 'News Sentiment', status: 'complete', color: 'emerald' },
         { name: 'Synthesis Report', status: 'generating', color: 'blue' },
       ].map((agent) => (
         <div key={agent.name} className="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
@@ -646,7 +645,7 @@ function ShieldIcon() {
   );
 }
 
-function SentimentIcon() {
+function EarningsIcon() {
   return (
     <svg className="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />

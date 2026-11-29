@@ -25,7 +25,6 @@ const FEATURE_SECTIONS = [
       { name: 'Profitability & Efficiency Analysis', free: true, premium: true },
       { name: 'Technical Indicators (RSI, MACD, Bollinger)', free: true, premium: true },
       { name: 'Risk Assessment (Sharpe, VaR, Beta)', free: true, premium: true },
-      { name: 'News Sentiment Analysis', free: true, premium: true },
       { name: 'Interactive Charts & Visualizations', free: true, premium: true },
       { name: 'Investment Recommendation & Thesis', free: true, premium: true },
     ],
