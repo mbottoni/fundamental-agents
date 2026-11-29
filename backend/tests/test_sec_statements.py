@@ -152,6 +152,101 @@ class TestChoosingTheValue:
         assert found.income_statement == [] and found.missing == []
 
 
+class TestRowsAreConsecutiveYears:
+    """Growth is worked out by position, so a row must be a year before the last."""
+
+    @staticmethod
+    def years(*ends, revenue_ends=None):
+        starts = {end: f"{int(end[:4]) - 1}{end[4:]}" for end in ends}
+        return build_statements(company({
+            "Revenues": [flow(100, e, starts[e]) for e in (revenue_ends or ends)],
+            "NetIncomeLoss": [flow(10, e, starts[e]) for e in ends],
+        }))
+
+    def test_old_years_do_not_pass_for_the_newest(self):
+        """Morgan Stanley's revenue under the tags then read stopped at 2014."""
+        found = self.years("2025-12-31", "2014-12-31", revenue_ends=["2014-12-31"])
+        assert found.income_statement == []
+
+    def test_they_stop_at_a_missing_year(self):
+        found = self.years("2025-12-31", "2024-12-31", "2022-12-31", "2021-12-31")
+        assert [r["date"] for r in found.income_statement] == ["2025-12-31", "2024-12-31"]
+        assert len(found.balance_sheet) == len(found.cash_flow) == 2
+
+    def test_they_stop_where_the_year_end_changed(self):
+        """KDP has a year to September 2017 and one to December 2017."""
+        found = self.years("2018-12-31", "2017-12-31", "2017-09-30")
+        assert [r["date"] for r in found.income_statement] == ["2018-12-31", "2017-12-31"]
+
+
+class TestPerShareFigures:
+    PER_SHARE = {"eps", "epsDiluted", "weightedAverageShsOut", "weightedAverageShsOutDil"}
+
+    @staticmethod
+    def rows(*years):
+        """Income rows for (shares, EPS) pairs, newest first. None leaves shares out."""
+        ends = [f"{2025 - i}-12-31" for i in range(len(years))]
+        shares = [flow(n, e) for (n, _), e in zip(years, ends) if n]
+        eps = [flow(x, e) for (_, x), e in zip(years, ends)]
+        return build_statements(company({
+            "Revenues": [flow(1000, e) for e in ends],
+            "NetIncomeLoss": [flow(100, e) for e in ends],
+            "EarningsPerShareBasic": ("USD/shares", eps),
+            "EarningsPerShareDiluted": ("USD/shares", eps),
+            "WeightedAverageNumberOfSharesOutstandingBasic": ("shares", shares),
+            "WeightedAverageNumberOfDilutedSharesOutstanding": ("shares", shares),
+        })).income_statement
+
+    def kept(self, *years):
+        return [bool(self.PER_SHARE & set(row)) for row in self.rows(*years)]
+
+    def test_years_before_a_split_lose_theirs(self):
+        """ServiceNow split 5 for 1, and only its three newest years were restated."""
+        rows = self.rows((100, 1.0), (101, 1.0), (102, 1.0), (20, 5.0), (20, 5.0))
+        assert [self.PER_SHARE <= set(row) for row in rows] == [True, True, True, False, False]
+        assert not any(self.PER_SHARE & set(row) for row in rows[3:])
+        assert all(row["netIncome"] == 100 for row in rows)
+
+    def test_a_five_for_four_split_and_a_reverse_split_count(self):
+        assert self.kept((125, 0.8), (100, 1.0)) == [True, False]
+        assert self.kept((10, 10.0), (100, 1.0)) == [True, False]
+
+    def test_ordinary_changes_do_not_count_even_when_they_add_up(self):
+        assert self.kept((140, 0.7), (120, 0.8), (105, 0.95), (100, 1.0)) == [True] * 4
+
+    def test_an_older_year_without_a_share_count_cannot_be_compared(self):
+        assert self.kept((100, 1.0), (None, 1.0), (100, 1.0)) == [True, False, True]
+        # A split in the year without one still shows in the year before it.
+        assert self.kept((100, 1.0), (None, 1.0), (20, 5.0)) == [True, False, False]
+
+    @pytest.mark.parametrize("shares, eps", [(0.1, 1.0), (100, 100.0), (100_000, 1.0)])
+    def test_figures_in_the_wrong_unit_are_dropped(self, shares, eps):
+        assert self.kept((shares, eps)) == [False]
+
+    def test_preferred_dividends_do_not_look_like_a_wrong_unit(self):
+        assert self.kept((100, 0.5)) == [True]
+
+
+class TestGrossProfit:
+    def test_it_is_dropped_with_cost_when_they_do_not_add_up(self):
+        row = newest({"CostOfRevenue": [flow(60)], "GrossProfit": [flow(43)]})
+        assert "grossProfit" not in row and "costOfRevenue" not in row
+
+    def test_a_small_difference_is_kept(self):
+        row = newest({"CostOfRevenue": [flow(60)], "GrossProfit": [flow(41)]})
+        assert (row["grossProfit"], row["costOfRevenue"]) == (41, 60)
+
+
+def test_a_lenders_contract_revenue_is_not_its_total():
+    """American Express: $41bn from contracts out of $72bn in 2025."""
+    row = build_statements(company({
+        "NetIncomeLoss": [flow(10)],
+        "RevenueFromContractWithCustomerExcludingAssessedTax": [flow(41)],
+        "RevenuesNetOfInterestExpense": [flow(72)],
+    })).income_statement[0]
+    assert row["revenue"] == 72
+
+
 class TestStandardAndCurrency:
     def test_the_standard_with_the_newest_year_is_used_in_its_currency(self):
         """Sony: US GAAP until 2021, IFRS since, and in yen."""

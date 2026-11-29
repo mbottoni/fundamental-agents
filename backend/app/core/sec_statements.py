@@ -17,7 +17,10 @@ What makes that harder than it sounds, and the rule for each:
 * **An annual report holds quarters too.** A flow (revenue, cash flow) counts
   only if it covers about a year; a balance only on the last day of that year.
 * **Figures are restated**, by corrections and stock splits. The most recently
-  filed value for a period is the one used.
+  filed value for a period is the one used. Years too old to have been restated
+  for a split lose their per-share figures.
+* **Rows have to be consecutive years**, because growth is worked out by
+  position. They stop at a missing year or a change of year end.
 * **A company can change accounting standard, and not report in dollars.** The
   standard with the newest annual figures is used, and every row says its
   currency. Amounts must not be combined with a price in another one.
@@ -39,6 +42,8 @@ Tags = tuple[str, ...]
 US_GAAP_FLOWS: dict[str, Tags] = {
     "revenue": (
         "Revenues",
+        # Banks and lenders. Their contract revenue is only part of the total.
+        "RevenuesNetOfInterestExpense",
         "RevenueFromContractWithCustomerExcludingAssessedTax",
         "RevenueFromContractWithCustomerIncludingAssessedTax",
         "SalesRevenueNet",
@@ -332,6 +337,63 @@ def _contradicted(total: Number, others: Iterable[Number]) -> bool:
     return any(other > total * CONTRADICTION for other in others)
 
 
+PER_SHARE_FIELDS = ("eps", "epsDiluted", "weightedAverageShsOut", "weightedAverageShsOutDil")
+# Net income and EPS times shares differ with preferred dividends and more than
+# one class of share, but not by this much: one is in the wrong unit. FIZZ gave
+# its shares in thousands, NatWest an EPS in pence.
+WRONG_UNIT = 10
+# Too small an EPS is mostly rounding, so it cannot be checked this way.
+SMALLEST_CHECKED_EPS = 0.05
+# A larger change in shares in one year means a split, a merger or a listing.
+# Only the years in the latest reports are restated for a split, so the older
+# ones cannot be compared with them. The smallest usual split is 5 for 4.
+SHARES_CHANGED = 1.2
+# How far gross profit may be from revenue less cost, as a share of revenue.
+GROSS_PROFIT_TOLERANCE = 0.02
+
+
+def _drop_unreliable(values: dict[str, Number]) -> None:
+    """Remove figures that others from the same year show to be wrong."""
+    eps, shares = values.get("eps"), values.get("weightedAverageShsOut")
+    if eps is not None and abs(eps) >= SMALLEST_CHECKED_EPS and shares:
+        ratio = abs(values["netIncome"] / (eps * shares))
+        if not 1 / WRONG_UNIT < ratio < WRONG_UNIT:
+            for name in PER_SHARE_FIELDS:
+                values.pop(name, None)
+
+    if "grossProfit" in values and "costOfRevenue" in values:
+        difference = values["revenue"] - values["costOfRevenue"] - values["grossProfit"]
+        if abs(difference) > abs(values["revenue"]) * GROSS_PROFIT_TOLERANCE:
+            # One is wrong, or was restated without the other. Which is not known.
+            del values["grossProfit"], values["costOfRevenue"]
+
+
+def _drop_old_share_basis(income_statement: list[dict[str, Any]]) -> None:
+    """Remove per-share figures that cannot be compared with the newest year's."""
+    if not income_statement:
+        return
+    newer = income_statement[0].get("weightedAverageShsOut")
+    comparable = newer is not None
+    for row in income_statement[1:]:
+        shares = row.get("weightedAverageShsOut")
+        if comparable and shares:
+            comparable = 1 / SHARES_CHANGED <= newer / shares <= SHARES_CHANGED
+            newer = shares
+        if not comparable or not shares:
+            for name in PER_SHARE_FIELDS:
+                row.pop(name, None)
+
+
+def _consecutive(ends: list[str]) -> list[str]:
+    """The newest year ends, up to the first that is not a year before the last."""
+    kept = ends[:1]
+    for end in ends[1:]:
+        if (date.fromisoformat(kept[-1]) - date.fromisoformat(end)).days not in YEAR_DAYS:
+            break
+        kept.append(end)
+    return kept
+
+
 def _derive(values: dict[str, Number]) -> None:
     """Add the figures worked out from others, only when every part is known."""
 
@@ -389,7 +451,12 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
 
     ends = sorted(
         set.intersection(*(set(series[name]) for name in REQUIRED)), reverse=True
-    )[:years]
+    )
+    # If one of them goes on for longer, the newest years were not found, and
+    # older ones must not pass for the newest. Morgan Stanley's stopped at 2014.
+    if not ends or any(max(series[name]) > ends[0] for name in REQUIRED):
+        return Statements()
+    ends = _consecutive(ends)[:years]
 
     result = Statements(currency=currency, standard=standard.name)
     for end in ends:
@@ -400,6 +467,7 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         # so a doubtful one is treated as not found.
         if total_debt is not None and not _contradicted(total_debt, others):
             values["totalDebt"] = total_debt
+        _drop_unreliable(values)
         _derive(values)
 
         about = {"date": end, "reportedCurrency": currency, "period": "FY"}
@@ -409,4 +477,5 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
             (result.cash_flow, CASH_FLOW_FIELDS),
         ):
             rows.append({**about, **{n: values[n] for n in names if n in values}})
+    _drop_old_share_basis(result.income_statement)
     return result
