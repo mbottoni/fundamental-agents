@@ -72,11 +72,16 @@ class FinancialMetricsAgent:
             return None
 
     def _growth_rate(self, current: Any, previous: Any) -> Optional[float]:
-        """YoY growth rate. Returns decimal (0.10 = 10 %)."""
+        """
+        YoY growth rate. Returns decimal (0.10 = 10 %).
+
+        There is no rate from a loss: dividing by its size turned Boeing's
+        $11.8bn loss and then $2.2bn profit into growth of 118.9%.
+        """
         try:
-            if current is None or previous is None or previous == 0:
+            if current is None or previous is None or float(previous) <= 0:
                 return None
-            return (float(current) - float(previous)) / abs(float(previous))
+            return (float(current) - float(previous)) / float(previous)
         except (TypeError, ValueError):
             return None
 
@@ -260,8 +265,15 @@ class FinancialMetricsAgent:
         except (TypeError, ValueError, ZeroDivisionError):
             return None
 
-    def _growth_metrics(self, income: list[dict]) -> dict[str, Optional[float]]:
+    def _growth_metrics(self, income: list[dict]) -> dict[str, Any]:
+        now = self._get_latest(income, "netIncome")
+        before = self._get_prev(income, "netIncome")
         return {
+            # This has no growth rate, but it is not unknown. It takes two
+            # years: one loss by itself says nothing about growth.
+            "repeated_loss": (
+                None if now is None or before is None else now < 0 and before <= 0
+            ),
             "revenue_growth": self._growth_rate(
                 self._get_latest(income, "revenue"),
                 self._get_prev(income, "revenue"),

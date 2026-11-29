@@ -237,6 +237,25 @@ class TestGrossProfit:
         assert (row["grossProfit"], row["costOfRevenue"]) == (41, 60)
 
 
+@pytest.mark.parametrize("total, contracts, expected", [
+    (0, 4729, 4729),  # Flowserve, 2025
+    (0, 0, 0),
+    (0, None, 0),  # a company with nothing to sell yet
+    (4619, 6510, 4619),  # Antero, 2021: hedging losses are in the total
+])
+def test_zero_revenue_is_used_only_when_nothing_contradicts_it(total, contracts, expected):
+    tags = {"Revenues": [flow(total)], "NetIncomeLoss": [flow(10)]}
+    if contracts is not None:
+        tags["RevenueFromContractWithCustomerExcludingAssessedTax"] = [flow(contracts)]
+    assert build_statements(company(tags)).income_statement[0]["revenue"] == expected
+
+
+def test_zero_net_income_is_kept_beside_another_profit():
+    """Before they were listed, none of some companies' profit was shareholders'."""
+    row = newest({"NetIncomeLoss": [flow(0)], "ProfitLoss": [flow(124)]})
+    assert row["netIncome"] == 0
+
+
 class TestDepreciation:
     """Comparing with the filings themselves found these; other checks had not."""
 

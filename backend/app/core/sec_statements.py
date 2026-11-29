@@ -309,6 +309,23 @@ def _first_by_year(facts: dict, tags: Iterable[str], unit: str, flow: bool) -> V
     return found
 
 
+def _revenue_by_year(facts: dict, tags: Iterable[str], unit: str, flow: bool) -> Values:
+    """
+    As `_first_by_year`, but a 0 is used only when no tag has another value.
+
+    Flowserve tags `Revenues` as 0 every year, beside $4.7bn of contract
+    revenue in 2025. This is for revenue only: net income attributable to
+    shareholders really can be 0 beside another profit. The largest is not
+    used, because hedging losses can make the total smaller than contracts.
+    """
+    found: Values = {}
+    for tag in tags:
+        for end, value in _annual_values(facts, tag, unit, flow).items():
+            if not found.get(end):
+                found[end] = value
+    return found
+
+
 def _largest_by_year(facts: dict, tags: Iterable[str], unit: str, flow: bool) -> Values:
     """For each year separately, the largest value any of the tags has."""
     found: Values = {}
@@ -501,7 +518,11 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         (standard.balances, currency, False),
     ):
         for name, tags in names.items():
-            by_year = _largest_by_year if name in LARGEST_IS_TOTAL else _first_by_year
+            by_year = _first_by_year
+            if name == "revenue":
+                by_year = _revenue_by_year
+            elif name in LARGEST_IS_TOTAL:
+                by_year = _largest_by_year
             series[name] = by_year(facts, tags, unit, flow)
     debt = {
         name: _first_by_year(facts, tags, currency, flow=False)
