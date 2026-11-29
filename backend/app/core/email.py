@@ -19,6 +19,15 @@ def _smtp_configured() -> bool:
     return bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
 
 
+def can_deliver() -> bool:
+    """
+    Whether a message goes anywhere a person can read it: an inbox, or the
+    console in development. In production without SMTP it goes nowhere, so
+    nothing may say that it was sent.
+    """
+    return _smtp_configured() or not settings.is_production
+
+
 def _send_email(to: str, subject: str, html_body: str) -> None:
     """Send an email via SMTP or log it in dev mode."""
     if not _smtp_configured():
@@ -28,7 +37,7 @@ def _send_email(to: str, subject: str, html_body: str) -> None:
             # put working account-takeover links in the log.
             logger.warning(
                 "Email not sent (SMTP is not configured): subject='%s'. "
-                "To verify an account by hand: python -m app.manage verify <email>",
+                "By hand: python -m app.manage verify <email>, or reset-link <email>",
                 subject,
             )
             return
@@ -49,14 +58,19 @@ def _send_email(to: str, subject: str, html_body: str) -> None:
             server.starttls()
             server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
             server.sendmail(settings.EMAILS_FROM_ADDRESS, to, msg.as_string())
-        logger.info("Email sent to %s: %s", to, subject)
+        logger.info("Email sent: %s", subject)
     except Exception as e:
-        logger.error("Failed to send email to %s: %s", to, e)
+        # Not the address, or the error's text, which can hold it.
+        logger.error("Failed to send email '%s': %s", subject, type(e).__name__)
+
+
+def password_reset_url(token: str) -> str:
+    return f"{settings.FRONTEND_URL}/reset-password?token={token}"
 
 
 def send_password_reset_email(email: str, token: str) -> None:
     """Send a password reset link."""
-    reset_url = f"{settings.FRONTEND_URL}/reset-password?token={token}"
+    reset_url = password_reset_url(token)
     html = f"""
     <h2>Password Reset</h2>
     <p>You requested a password reset for your StockAnalyzer AI account.</p>

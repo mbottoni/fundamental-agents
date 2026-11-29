@@ -178,12 +178,15 @@ With `ENVIRONMENT=production` the API and the worker stop at start-up, naming ev
 - `DATABASE_URL` points at SQLite;
 - `STRIPE_SECRET_KEY` is a live key without `STRIPE_LIVE=true`, or the reverse.
 
-Production also serves no `/docs`, `/redoc` or `/openapi.json`, allows no localhost CORS origin, and never writes an unsent email to the log: those emails carry working reset and verification links. Without email configured, verify an account by hand:
+Production also serves no `/docs`, `/redoc` or `/openapi.json`, allows no localhost CORS origin, and never writes an unsent email to the log: those emails carry working reset and verification links. Without email configured, asking for a password reset answers that nothing was sent. Do these by hand:
 
 ```bash
 $C exec api python -m app.manage verify you@example.com
+$C exec api python -m app.manage reset-link you@example.com
 $C exec api python -m app.manage users
 ```
+
+`reset-link` prints a link that sets a new password and works for an hour, more than once (#41). Whoever has it can take over the account, so run it in a private terminal and give the link only to the account's owner. Setting a new password does not sign out existing sessions (#41).
 
 ## Operating it
 

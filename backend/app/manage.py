@@ -2,6 +2,7 @@
 Things an operator does by hand, on the server.
 
     python -m app.manage verify <email>     mark an account's address as verified
+    python -m app.manage reset-link <email> print a link that sets a new password
     python -m app.manage users              list accounts
     python -m app.manage usage              provider requests, last 24 hours
     python -m app.manage sec <ticker>       a company's statements, from the SEC
@@ -14,19 +15,28 @@ In production, with docker compose:
 `verify` exists because verification is by emailed link, and a deployment may
 not have email configured yet. The alternative, reading the link out of the
 log, means writing working tokens to the log; production does not do that.
+
+`reset-link` exists for the same reason. Whoever has the link can take over
+the account for an hour, so run it in a private terminal and give it only to
+the account's owner. It prints to that terminal, never to the log.
 """
 
 import sys
 
 from . import crud
-from .core import sec
+from .core import email as email_service
+from .core import sec, security
 from .core.config import settings
 from .core.db import SessionLocal
 from .db import base as _models  # noqa: F401 - registers every model
 from .models.user import User
 from .services import provider_usage
 
-USAGE = "usage: python -m app.manage verify <email> | users | usage | sec <ticker>"
+USAGE = (
+    "usage: python -m app.manage verify <email> | reset-link <email> | users | usage | "
+    "sec <ticker>"
+)
+RESET_LINK_MINUTES = 60
 
 
 def verify(email: str) -> int:
@@ -45,6 +55,23 @@ def verify(email: str) -> int:
         return 0
     finally:
         db.close()
+
+
+def reset_link(email: str) -> int:
+    db = SessionLocal()
+    try:
+        user = crud.get_user_by_email(db, email=email)
+        if user is None:
+            print(f"No account with the address {email!r}.")
+            return 1
+        token = security.generate_timed_token(
+            user.email, "password_reset", expires_minutes=RESET_LINK_MINUTES
+        )
+    finally:
+        db.close()
+    print(f"Works for {RESET_LINK_MINUTES} minutes. Give it only to the account's owner:")
+    print(email_service.password_reset_url(token))
+    return 0
 
 
 def users() -> int:
@@ -115,6 +142,8 @@ def sec_statements(ticker: str) -> int:
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "verify":
         return verify(argv[1])
+    if len(argv) == 2 and argv[0] == "reset-link":
+        return reset_link(argv[1])
     if argv == ["users"]:
         return users()
     if argv == ["usage"]:

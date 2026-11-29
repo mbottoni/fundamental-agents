@@ -16,6 +16,23 @@ logger = logging.getLogger("stock_analyzer.api.auth")
 router = APIRouter()
 
 
+def _require_email_delivery() -> None:
+    """
+    Refuse a request whose only result is an email this site cannot send.
+
+    Call it before looking anything up: the answer must be the same whether or
+    not the account exists.
+    """
+    if not email_service.can_deliver():
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "This site can't send email yet, so nothing was sent. "
+                "Please contact the person who runs it."
+            ),
+        )
+
+
 # ── Registration ──────────────────────────────────────────────
 
 def _invited(email: str) -> bool:
@@ -135,6 +152,7 @@ def resend_verification(current_user: models.User = Depends(get_current_user)):
     if current_user.is_verified:
         return {"message": "Email is already verified."}
 
+    _require_email_delivery()
     token = security.generate_timed_token(current_user.email, "email_verify", expires_minutes=1440)
     email_service.send_email_verification(current_user.email, token)
     return {"message": "Verification email sent."}
@@ -144,12 +162,18 @@ def resend_verification(current_user: models.User = Depends(get_current_user)):
 
 @router.post("/forgot-password")
 def forgot_password(body: schemas.PasswordResetRequest, db: Session = Depends(get_db)):
-    """Send a password reset link. Always returns 200 to prevent email enumeration."""
+    """
+    Send a password reset link.
+
+    The answer never depends on whether the account exists: 200, or 503 when
+    the site cannot send email.
+    """
+    _require_email_delivery()
     user = crud.get_user_by_email(db, email=body.email)
     if user:
         token = security.generate_timed_token(user.email, "password_reset", expires_minutes=60)
         email_service.send_password_reset_email(user.email, token)
-        logger.info("Password reset requested for %s", body.email)
+        logger.info("Password reset requested for user %d", user.id)
     # Always return success to prevent email enumeration
     return {"message": "If an account exists with this email, a reset link has been sent."}
 
