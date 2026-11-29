@@ -42,7 +42,7 @@ BACKOFF_BASE_SECONDS = 0.5
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 # Part of the cache key: raise it when build_statements changes what it
 # returns, so results of the old code are not used.
-FORMAT = 3
+FORMAT = 4
 
 
 class SecNotConfigured(Exception):
