@@ -393,7 +393,10 @@ class ValuationAgent:
             cash_flow, income_statement, tax_rate
         )
         if not fcff_history:
-            return self._unavailable("No free cash flow and revenue for the newest year.", wacc=round(wacc, 4))
+            return self._unavailable(
+                "Free cash flow or revenue is missing for the newest year.",
+                wacc=round(wacc, 4),
+            )
 
         if fcff_history[0] <= 0:
             # Projecting a negative cash flow forward produces a negative
