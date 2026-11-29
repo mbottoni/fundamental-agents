@@ -191,6 +191,25 @@ class TestGrowth:
         )
         assert result["groups"]["growth"]["revenue_growth"] == pytest.approx(0.10)
 
+    @pytest.mark.parametrize("before, now, rate, repeated_loss", [
+        (100.0, 120.0, 0.20, False),
+        (100.0, -50.0, -1.50, False),  # into a loss: still a fall
+        (-11_800.0, 2_200.0, None, False),  # Boeing, 2024 to 2025
+        (-20.0, -10.0, None, True),
+        (0.0, 10.0, None, False),
+    ])
+    def test_there_is_no_growth_rate_from_a_loss(self, before, now, rate, repeated_loss):
+        income = [{"netIncome": now, "eps": now}, {"netIncome": before, "eps": before}]
+        growth = FinancialMetricsAgent()._growth_metrics(income)
+        expected = None if rate is None else pytest.approx(rate)
+        assert growth["net_income_growth"] == expected
+        assert growth["eps_growth"] == expected
+        assert growth["repeated_loss"] is repeated_loss
+
+    @pytest.mark.parametrize("income", [[], [{}], [{"netIncome": -5.0}]])
+    def test_one_year_cannot_be_a_repeated_loss(self, income):
+        assert FinancialMetricsAgent()._growth_metrics(income)["repeated_loss"] is None
+
 
 class TestDividends:
     def test_yield_uses_trailing_twelve_months_of_payments(self):

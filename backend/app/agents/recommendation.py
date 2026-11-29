@@ -234,18 +234,23 @@ class RecommendationEngine:
         revenue_growth = growth.get("revenue_growth")
         net_income_growth = growth.get("net_income_growth")
         eps_growth = growth.get("eps_growth")
+        # Without this, a company losing money every year would be scored on
+        # its revenue alone, and a growing loss could get the best score.
+        repeated_loss = growth.get("repeated_loss") is True
 
         components = [
             (self._scale(revenue_growth, -0.05, 0.18), 0.45),
             # Bottom-line growth is noisier than revenue, so it carries less.
-            (self._scale(net_income_growth, -0.10, 0.25), 0.30),
-            (self._scale(eps_growth, -0.10, 0.25), 0.25),
+            (-1.0 if repeated_loss else self._scale(net_income_growth, -0.10, 0.25), 0.30),
+            (-1.0 if repeated_loss else self._scale(eps_growth, -0.10, 0.25), 0.25),
         ]
 
         if revenue_growth is not None:
             factor.drivers.append(f"revenue growth of {revenue_growth:+.1%}")
         if net_income_growth is not None:
             factor.drivers.append(f"net income growth of {net_income_growth:+.1%}")
+        elif repeated_loss:
+            factor.drivers.append("a net loss two years running")
 
         factor.score = self._blend(components)
 
