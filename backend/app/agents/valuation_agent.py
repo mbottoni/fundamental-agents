@@ -12,11 +12,16 @@ The equity bridge is not optional: discounting at WACC yields an *enterprise*
 value, so net debt has to be removed before dividing by the share count.
 Skipping it overstates every leveraged company by roughly net‑debt‑per‑share.
 
+The projection starts from a *typical* year, not the newest one: newest revenue
+times the median share of revenue left as FCFF. Growth is the growth in revenue.
+With both taken from cash flow alone, one unusual year could decide the value.
+
 Because the output is dominated by two assumptions (WACC and terminal growth),
 every run also produces a sensitivity grid instead of a single point estimate.
 """
 
 import logging
+from statistics import median
 from typing import Any, Optional
 
 logger = logging.getLogger("stock_analyzer.agents.valuation")
@@ -30,8 +35,11 @@ class ValuationAgent:
     DEFAULT_MARKET_RETURN = 0.08
     DEFAULT_PERPETUAL_GROWTH_RATE = 0.025
     DEFAULT_TAX_RATE = 0.21
-    DEFAULT_FCF_GROWTH = 0.05
     PROJECTION_YEARS = 5
+    # With two years, the middle one is halfway between them, so one unusual
+    # year still counts for half.
+    MIN_HISTORY_YEARS = 3
+    MAX_HISTORY_YEARS = 5
 
     # ── guard rails ───────────────────────────────────────────
     # A discount rate that sits close to the perpetual growth rate makes the
@@ -45,6 +53,9 @@ class ValuationAgent:
     MAX_EFFECTIVE_TAX_RATE = 0.50
     # Flag (but still report) valuations that are almost entirely terminal value.
     TERMINAL_VALUE_WARN_SHARE = 0.85
+    # Likewise when the starting cash flow is this many times earnings, or
+    # earnings are this many times the cash flow.
+    FAR_FROM_EARNINGS = 2.0
 
     DEBT_UNKNOWN = (
         "Total debt could not be established. Counting it as zero would make the "
@@ -182,9 +193,10 @@ class ValuationAgent:
 
     def _fcff_history(
         self, cash_flow: list[dict], income_statement: list[dict], tax_rate: float
-    ) -> tuple[list[float], bool]:
+    ) -> tuple[list[float], list[float], bool]:
         """
-        Unlevered free cash flow, newest first, and whether interest was added.
+        Unlevered free cash flow and revenue, newest first, and whether interest
+        was added.
 
         FMP's `freeCashFlow` is operating cash flow less capex, and operating
         cash flow is already net of interest paid — so interest is added back,
@@ -192,56 +204,66 @@ class ValuationAgent:
         and can legitimately be discounted at WACC.
 
         It is added back for every year or for none. Adding it only to the
-        years that report it makes cash flow jump where the reporting changed,
-        which would be read as growth. With none, the value is understated.
+        years that report it would make those years look better than the rest.
+        With none, the value is understated.
+
+        The years stop at the first without both figures: growth is worked out
+        by position, so a gap would count as one year.
         """
-        years: list[tuple[float, Optional[float]]] = []
-        for index, period in enumerate(cash_flow[: self.PROJECTION_YEARS]):
-            fcf = (period or {}).get("freeCashFlow")
-            if fcf is None:
-                continue
-            row = income_statement[index] if index < len(income_statement) else None
-            interest = (row or {}).get("interestExpense")
+        years: list[tuple[float, float, Optional[float]]] = []
+        for cash_row, income_row in list(zip(cash_flow, income_statement))[
+            : self.MAX_HISTORY_YEARS
+        ]:
+            fcf = (cash_row or {}).get("freeCashFlow")
+            revenue = (income_row or {}).get("revenue")
+            interest = (income_row or {}).get("interestExpense")
             try:
-                years.append((float(fcf), None if interest is None else float(interest)))
+                if fcf is None or revenue is None or float(revenue) <= 0:
+                    break
+                years.append(
+                    (float(fcf), float(revenue), None if interest is None else float(interest))
+                )
             except (TypeError, ValueError):
-                continue
+                break
 
-        if any(interest is None for _, interest in years):
-            return [fcf for fcf, _ in years], False
-        return [fcf + (interest or 0.0) * (1 - tax_rate) for fcf, interest in years], True
-
-    def _estimate_growth(self, fcff_history: list[float]) -> tuple[float, str]:
-        """
-        Estimate a forward growth rate from historical unlevered cash flow.
-
-        Prefers a CAGR across the full window (stable, insensitive to a single
-        outlier year); falls back to the median year‑over‑year rate when the
-        endpoints make a CAGR meaningless, then to a fixed default.
-        """
-        usable = [v for v in fcff_history if v is not None]
-
-        if len(usable) >= 3 and usable[0] > 0 and usable[-1] > 0:
-            years = len(usable) - 1
-            cagr = (usable[0] / usable[-1]) ** (1 / years) - 1
-            return self._clamp_growth(cagr), "CAGR of historical unlevered FCF"
-
-        yoy = [
-            (usable[i] - usable[i + 1]) / abs(usable[i + 1])
-            for i in range(len(usable) - 1)
-            if usable[i + 1] != 0
+        added = all(interest is not None for _, _, interest in years)
+        fcff = [
+            fcf + (interest or 0.0) * (1 - tax_rate) if added else fcf
+            for fcf, _, interest in years
         ]
-        if yoy:
-            ordered = sorted(yoy)
-            mid = len(ordered) // 2
-            median = (
-                ordered[mid]
-                if len(ordered) % 2
-                else (ordered[mid - 1] + ordered[mid]) / 2
-            )
-            return self._clamp_growth(median), "median year‑over‑year growth"
+        return fcff, [revenue for _, revenue, _ in years], added
 
-        return self.DEFAULT_FCF_GROWTH, "default assumption (insufficient history)"
+    def _typical_fcff(self, fcff: list[float], revenue: list[float]) -> float:
+        """Newest revenue times the median share of revenue left as FCFF."""
+        return revenue[0] * median(f / r for f, r in zip(fcff, revenue))
+
+    def _estimate_growth(self, revenue: list[float]) -> tuple[float, str]:
+        """Compound annual growth in revenue, which is steadier than cash flow."""
+        years = len(revenue) - 1
+        growth = (revenue[0] / revenue[-1]) ** (1 / years) - 1
+        return self._clamp_growth(growth), f"revenue growth over {years} years"
+
+    def _earnings_warning(
+        self, base_fcff: float, income_statement: list[dict], tax_rate: float, interest_added: bool
+    ) -> Optional[str]:
+        """A warning when the starting cash flow and earnings are far apart."""
+        earnings = self._first(income_statement, "netIncome")
+        if earnings is None:
+            return None
+        earnings = float(earnings)
+        # Like for like: the cash flow has interest added back too.
+        if interest_added:
+            interest = float(self._first(income_statement, "interestExpense") or 0.0)
+            earnings += interest * (1 - tax_rate)
+        if earnings <= 0:
+            return "The company made a loss, but this value assumes it will generate cash."
+        ratio = base_fcff / earnings
+        if 1 / self.FAR_FROM_EARNINGS <= ratio <= self.FAR_FROM_EARNINGS:
+            return None
+        return (
+            f"The cash flow this value starts from is {ratio:.1f} times the newest "
+            "year's earnings, so the value is less reliable."
+        )
 
     def _clamp_growth(self, growth: float) -> float:
         return max(self.MIN_GROWTH, min(growth, self.MAX_GROWTH))
@@ -367,14 +389,13 @@ class ValuationAgent:
             )
 
         tax_rate = self._effective_tax_rate(income_statement)
-        fcff_history, interest_added = self._fcff_history(
+        fcff_history, revenue, interest_added = self._fcff_history(
             cash_flow, income_statement, tax_rate
         )
         if not fcff_history:
-            return self._unavailable("No free cash flow data available.", wacc=round(wacc, 4))
+            return self._unavailable("No free cash flow and revenue for the newest year.", wacc=round(wacc, 4))
 
-        base_fcff = fcff_history[0]
-        if base_fcff <= 0:
+        if fcff_history[0] <= 0:
             # Projecting a negative cash flow forward produces a negative
             # intrinsic value and a spurious "strong sell". A DCF simply does
             # not apply to a business that is currently burning cash.
@@ -385,7 +406,28 @@ class ValuationAgent:
                 latest_fcf=self._first(cash_flow, "freeCashFlow"),
             )
 
-        growth, growth_basis = self._estimate_growth(fcff_history)
+        if len(fcff_history) < self.MIN_HISTORY_YEARS:
+            return self._unavailable(
+                f"At least {self.MIN_HISTORY_YEARS} years in a row of revenue and free cash "
+                "flow are needed, so that one unusual year cannot decide the value.",
+                wacc=round(wacc, 4),
+            )
+
+        base_fcff = self._typical_fcff(fcff_history, revenue)
+        if base_fcff <= 0:
+            return self._unavailable(
+                "Unlevered free cash flow was negative in a typical year, so a DCF is not "
+                "meaningful, even though it was positive in the newest one.",
+                wacc=round(wacc, 4),
+                latest_fcf=self._first(cash_flow, "freeCashFlow"),
+            )
+
+        growth, growth_basis = self._estimate_growth(revenue)
+        far_from_earnings = self._earnings_warning(
+            base_fcff, income_statement, tax_rate, interest_added
+        )
+        if far_from_earnings:
+            warnings.append(far_from_earnings)
 
         # ── equity bridge ────────────────────────────────────
         total_debt, cash = float(total_debt), float(cash)
@@ -441,7 +483,8 @@ class ValuationAgent:
             "fcf_growth_rate": round(growth, 4),
             "fcf_growth_basis": growth_basis,
             "latest_fcf": self._first(cash_flow, "freeCashFlow"),
-            "latest_fcff": round(base_fcff, 2),
+            "latest_fcff": round(fcff_history[0], 2),
+            "base_fcff": round(base_fcff, 2),
             "projected_fcff": [round(v, 2) for v in projected],
             "enterprise_value": round(enterprise_value, 2),
             "equity_value": round(equity_value, 2),
