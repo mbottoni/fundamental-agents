@@ -10,3 +10,4 @@ from ..models.alert import Alert
 from ..models.worker_heartbeat import WorkerHeartbeat
 from ..models.provider_usage import ProviderUsage
 from ..models.entered_price import EnteredPrice
+from ..models.holding import Holding
