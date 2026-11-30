@@ -59,6 +59,7 @@ def fake(monkeypatch) -> FakeSec:
     monkeypatch.setattr(sec.httpx, "get", stub)
     monkeypatch.setattr(sec, "MIN_INTERVAL_SECONDS", 0)
     monkeypatch.setattr(sec, "BACKOFF_BASE_SECONDS", 0)
+    monkeypatch.setattr(sec, "_PACE", sec._Pace())  # a refusal pauses the whole process
     monkeypatch.setattr(settings, "SEC_CONTACT_EMAIL", CONTACT)
     return stub
 
@@ -106,6 +107,25 @@ class TestManners:
         with pytest.raises(SecUnavailable):
             client.statements("AAPL")
         assert fake.asked("companyfacts") == 1
+
+    @pytest.mark.parametrize("status", [403, 429])
+    def test_after_a_refusal_nothing_is_sent_for_a_while(self, fake, client, monkeypatch, status):
+        now = [1000.0]
+        monkeypatch.setattr(sec.time, "monotonic", lambda: now[0])
+        fake.facts = [(status, "slow down"), (200, company(BASE))]
+        with pytest.raises(SecUnavailable):
+            client.statements("AAPL")
+        sent = len(fake.calls)
+
+        # Another user, another company, and another client in this process.
+        now[0] += sec.PAUSE_SECONDS - 1
+        for ticker, other in (("AAPL", client), ("BRK.B", SecClient(cache=TTLCache()))):
+            with pytest.raises(SecUnavailable):
+                other.statements(ticker)
+        assert len(fake.calls) == sent
+
+        now[0] += 2
+        assert client.statements("AAPL") is not None
 
     @pytest.mark.parametrize("problem", [(503, "busy"), httpx.ReadTimeout("slow")])
     def test_a_passing_failure_is_retried(self, fake, client, problem):
@@ -160,7 +180,7 @@ class TestAnswers:
         assert fake.asked("companyfacts") == 1
 
     def test_a_failure_is_not_none_and_not_remembered(self, fake, client):
-        fake.facts = [(403, "blocked"), (200, company(BASE))]
+        fake.facts = [(400, "bad"), (200, company(BASE))]
         with pytest.raises(SecUnavailable):
             client.statements("AAPL")
         assert client.statements("AAPL") is not None

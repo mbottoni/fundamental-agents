@@ -8,6 +8,8 @@ Sentry monitoring, database initialization, and all API routers.
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
@@ -22,6 +24,7 @@ from .api.v1 import (
     endpoints_dashboard,
     endpoints_history,
     endpoints_market,
+    endpoints_ratings,
     endpoints_reports,
     endpoints_screener,
     endpoints_stripe,
@@ -50,6 +53,9 @@ if settings.SENTRY_DSN:
             integrations=[FastApiIntegration(), SqlalchemyIntegration()],
             traces_sample_rate=0.1,
             send_default_pii=False,
+            # Either could hold a price a user entered, which is private to them.
+            max_request_body_size="never",
+            include_local_variables=False,
         )
         logger.info("Sentry initialized.")
     except Exception as e:
@@ -219,6 +225,18 @@ app = FastAPI(
 )
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError) -> JSONResponse:
+    """
+    FastAPI's own answer, without repeating what was sent.
+
+    It could be a password or a private price. And NaN, which Python's JSON
+    reader accepts, cannot be written back: that made an invalid request a 500.
+    """
+    errors = [{k: v for k, v in error.items() if k != "input"} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
+
+
 @app.exception_handler(BudgetExhausted)
 async def budget_exhausted(request: Request, exc: BudgetExhausted) -> JSONResponse:
     return JSONResponse(status_code=503, content={"detail": str(exc)})
@@ -262,6 +280,7 @@ app.include_router(endpoints_screener.router, prefix="/api/v1/screener", tags=["
 app.include_router(endpoints_chart.router, prefix="/api/v1/chart", tags=["Chart"], dependencies=spends_quota)
 app.include_router(endpoints_market.router, prefix="/api/v1/market", tags=["Market"], dependencies=spends_quota)
 app.include_router(endpoints_history.router, prefix="/api/v1/history", tags=["History"], dependencies=spends_quota)
+app.include_router(endpoints_ratings.router, prefix="/api/v1/ratings", tags=["Ratings"])
 app.include_router(endpoints_alerts.router, prefix="/api/v1/alerts", tags=["Alerts"], dependencies=spends_quota)
 
 

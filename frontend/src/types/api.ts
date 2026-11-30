@@ -656,6 +656,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ratings/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rating
+         * @description The company's rating, with your own latest price and call if you saved one.
+         */
+        get: operations["get_rating_api_v1_ratings__ticker__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ratings/{ticker}/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Price
+         * @description Save a share price in US dollars. Only you can see it, or the call it gives.
+         */
+        put: operations["save_price_api_v1_ratings__ticker__price_put"];
+        post?: never;
+        /**
+         * Delete Prices
+         * @description Delete every price you saved for this company, and the calls they gave.
+         */
+        delete: operations["delete_prices_api_v1_ratings__ticker__price_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/{report_id}": {
         parameters: {
             query?: never;
@@ -942,6 +986,30 @@ export interface components {
             bb_upper: number | null;
         };
         /**
+         * BusinessRating
+         * @description How good the business is. With no label, `reason` says why.
+         */
+        BusinessRating: {
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Label */
+            label?: ("strong" | "average" | "weak") | null;
+            /**
+             * Parts
+             * @default {}
+             */
+            parts: {
+                [key: string]: number | null;
+            };
+            /** Reason */
+            reason?: string | null;
+            /** Score */
+            score?: number | null;
+        };
+        /**
          * ChartData
          * @description Everything the report page's charts read. See module docstring.
          */
@@ -1001,6 +1069,32 @@ export interface components {
             /** Valuation Multiples */
             valuation_multiples: components["schemas"]["BarDataPoint"][];
             volume_profile: components["schemas"]["VolumeProfile"];
+        };
+        /**
+         * CompanyRating
+         * @description A company's rating, and the signed-in user's own price and call.
+         */
+        CompanyRating: {
+            /** Accepts Price */
+            accepts_price: boolean;
+            business: components["schemas"]["BusinessRating"];
+            /** Call */
+            call?: ("strong buy" | "buy" | "hold" | "sell" | "strong sell") | null;
+            /** Currency */
+            currency?: string | null;
+            entered?: components["schemas"]["EnteredPrice"] | null;
+            /** Form */
+            form?: string | null;
+            price_rating: components["schemas"]["PriceRating"];
+            /**
+             * Source
+             * @default SEC EDGAR
+             */
+            source: string;
+            /** Ticker */
+            ticker: string;
+            /** Year End */
+            year_end?: string | null;
         };
         /** DcfSummary */
         DcfSummary: {
@@ -1067,6 +1161,36 @@ export interface components {
         EmailVerifyRequest: {
             /** Token */
             token: string;
+        };
+        /**
+         * EnteredPrice
+         * @description The user's latest price, with the call as it was when they saved it.
+         */
+        EnteredPrice: {
+            /** Call */
+            call?: ("strong buy" | "buy" | "hold" | "sell" | "strong sell") | null;
+            /** Price */
+            price: number;
+            /**
+             * Priced On
+             * Format: date
+             */
+            priced_on: string;
+            /**
+             * Year End
+             * Format: date
+             */
+            year_end: string;
+        };
+        /** EnteredPriceIn */
+        EnteredPriceIn: {
+            /** Price */
+            price: number;
+            /**
+             * Priced On
+             * Format: date
+             */
+            priced_on: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1182,6 +1306,30 @@ export interface components {
             low: number | null;
             /** Volume */
             volume: number | null;
+        };
+        /**
+         * PriceRating
+         * @description How the user's price compares with what the company earns.
+         */
+        PriceRating: {
+            /**
+             * Drivers
+             * @default []
+             */
+            drivers: string[];
+            /** Label */
+            label?: ("cheap" | "fair" | "expensive") | null;
+            /**
+             * Parts
+             * @default {}
+             */
+            parts: {
+                [key: string]: number | null;
+            };
+            /** Reason */
+            reason?: string | null;
+            /** Score */
+            score?: number | null;
         };
         /**
          * RecommendationFactor
@@ -2304,6 +2452,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_rating_api_v1_ratings__ticker__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyRating"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_price_api_v1_ratings__ticker__price_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnteredPriceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyRating"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_prices_api_v1_ratings__ticker__price_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

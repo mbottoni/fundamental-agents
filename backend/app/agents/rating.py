@@ -1,7 +1,8 @@
 """
 Business and price ratings
 ==========================
-The score that replaces `RecommendationEngine` (#67). **Nothing uses it yet.**
+The score that replaces `RecommendationEngine` (#67). Only `/api/v1/ratings`
+uses it so far.
 
 Two ratings and a fixed table, not one blended number. A good business is not
 the same as a good price: blended together, the business part outweighed the
