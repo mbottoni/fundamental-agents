@@ -75,10 +75,14 @@ class ValuationAgent:
         risk_free_rate: float = DEFAULT_RISK_FREE_RATE,
         market_return: float = DEFAULT_MARKET_RETURN,
         perpetual_growth_rate: float = DEFAULT_PERPETUAL_GROWTH_RATE,
+        discount_rate: Optional[float] = None,
     ) -> None:
         self.risk_free_rate = risk_free_rate
         self.market_return = market_return
         self.perpetual_growth_rate = perpetual_growth_rate
+        # Used as it is when given. Otherwise it is worked out from the beta and
+        # market value, which come from market prices.
+        self.discount_rate = discount_rate
 
     # ── helpers ───────────────────────────────────────────────
 
@@ -117,6 +121,9 @@ class ValuationAgent:
         and forced to sit at least MIN_SPREAD_OVER_GROWTH above the perpetual
         growth rate so the Gordon terminal value stays finite and sane.
         """
+        if self.discount_rate is not None:
+            return self.discount_rate, []
+
         warnings: list[str] = []
         try:
             profile = raw_data.get("profile") or {}
@@ -404,7 +411,7 @@ class ValuationAgent:
             # not apply to a business that is currently burning cash.
             return self._unavailable(
                 "Latest unlevered free cash flow is negative — a DCF is not meaningful "
-                "for a cash‑burning business. Rely on the multiples and growth sections instead.",
+                "for a cash‑burning business.",
                 wacc=round(wacc, 4),
                 latest_fcf=self._first(cash_flow, "freeCashFlow"),
             )

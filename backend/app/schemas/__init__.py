@@ -7,6 +7,7 @@ from .rating import (
     CompanyRating,
     EnteredPrice,
     EnteredPriceIn,
+    EstimatedValue,
     PriceRating,
 )
 from .report import Report
