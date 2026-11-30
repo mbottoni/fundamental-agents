@@ -10,6 +10,8 @@ engine = create_engine(
     pool_size=10,
     max_overflow=20,
     pool_recycle=300,
+    # Database errors would otherwise log the values, such as a private price.
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

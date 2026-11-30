@@ -9,7 +9,8 @@ to stay under 10 requests a second. So:
 * the contact goes only in the User-Agent of requests to the two SEC hosts, and
   redirects are not followed, so it cannot reach another one;
 * requests are spaced out, and a refusal (403 or 429) is never retried: it
-  usually means slow down, and more requests can lead to a block.
+  usually means slow down, and more requests can lead to a block. Nothing more
+  is sent for a while either, because the next user's request would be one.
 """
 
 import logging
@@ -38,6 +39,8 @@ TTL_TICKERS = 24 * 60 * 60
 # are separate processes. Four a second each stays under it.
 MIN_INTERVAL_SECONDS = 0.25
 MAX_ATTEMPTS = 3
+# After a refusal, how long this process sends nothing.
+PAUSE_SECONDS = 15 * 60
 BACKOFF_BASE_SECONDS = 0.5
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 # Part of the cache key: raise it when build_statements changes what it
@@ -59,6 +62,14 @@ class _Pace:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._next = 0.0
+        self._paused_until = 0.0
+
+    def pause(self) -> None:
+        self._paused_until = time.monotonic() + PAUSE_SECONDS
+
+    @property
+    def paused(self) -> bool:
+        return time.monotonic() < self._paused_until
 
     def wait(self) -> None:
         with self._lock:
@@ -88,6 +99,9 @@ class SecClient:
             if attempt:
                 time.sleep(BACKOFF_BASE_SECONDS * 2 ** (attempt - 1))
             _PACE.wait()
+            # After the wait: another thread may have been refused meanwhile.
+            if _PACE.paused:
+                raise SecUnavailable(f"{endpoint}: paused after a refusal")
             USAGE.add("sec", endpoint, "requests")
             try:
                 response = httpx.get(
@@ -110,6 +124,7 @@ class SecClient:
             problem = f"HTTP {status}"
             if status in (403, 429):
                 USAGE.add("sec", endpoint, "throttled")
+                _PACE.pause()
                 break
             USAGE.add("sec", endpoint, "errors")
             if status < 500:
