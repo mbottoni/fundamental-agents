@@ -14,7 +14,7 @@ make shell-backend     # bash into the backend container
 make restart-backend   # after dependency/env changes (code is bind-mounted + uvicorn --reload)
 ```
 
-Tests (backend only — there is no frontend test suite):
+Backend tests:
 
 ```bash
 make test-backend                          # pytest inside the container
@@ -39,8 +39,11 @@ Every push to `main` builds and deploys, so without the lock a release of any pa
 Frontend checks (what CI runs — `.github/workflows/ci.yml`):
 
 ```bash
-cd frontend && npm run lint && npm run build
+cd frontend && npm run lint && npm test && npm run build && npx tsc --noEmit
+cd frontend && npx vitest run src/lib/api.test.ts   # one file
 ```
+
+Frontend tests (Vitest and Testing Library) sit beside the code as `*.test.ts(x)`. They cover the token refresh, sign-in checks and error messages; pages are not tested yet (#15). **`next build` ignores type errors in test files**, but CI's `types-check` job does not: run `npx tsc --noEmit` before pushing. If it complains about files in `.next/types`, they are left over from another branch; build again first. The Vitest config is `.mjs` because the project's module settings cannot read its types. A `useRouter` mock must return the same object each time, or effects that depend on it restart for ever.
 
 Database:
 
