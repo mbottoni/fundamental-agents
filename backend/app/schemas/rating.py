@@ -75,3 +75,32 @@ class CompanyRating(BaseModel):
     price_position: Optional[Literal["below", "within", "above"]] = None
     # Worked out now from `entered`; `entered.call` is what it was when saved.
     call: Optional[Call] = None
+
+
+class Assumptions(BaseModel):
+    """Fractions, so 0.09 is 9%."""
+
+    discount_rate: float
+    growth: float
+    terminal_growth: float
+    margin: float
+
+
+class ChosenAssumptions(BaseModel):
+    # No limits here: one out of range is answered with the reason, not a 422.
+    discount_rate: Optional[float] = None
+    growth: Optional[float] = None
+    terminal_growth: Optional[float] = None
+    margin: Optional[float] = None
+
+
+class Scenario(BaseModel):
+    """The DCF with a user's own assumptions. With no value, `reason` says why."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    value: Optional[float] = None
+    reason: Optional[str] = None
+    warnings: list[str] = []
+    # The usual ones. None when no assumptions could give this company a value.
+    defaults: Optional[Assumptions] = None

@@ -76,6 +76,8 @@ class ValuationAgent:
         market_return: float = DEFAULT_MARKET_RETURN,
         perpetual_growth_rate: float = DEFAULT_PERPETUAL_GROWTH_RATE,
         discount_rate: Optional[float] = None,
+        growth: Optional[float] = None,
+        margin: Optional[float] = None,
     ) -> None:
         self.risk_free_rate = risk_free_rate
         self.market_return = market_return
@@ -83,6 +85,10 @@ class ValuationAgent:
         # Used as it is when given. Otherwise it is worked out from the beta and
         # market value, which come from market prices.
         self.discount_rate = discount_rate
+        # A user's own assumptions, in place of those worked out from history.
+        # The checks on the history still apply.
+        self.growth = growth
+        self.margin = margin
 
     # ── helpers ───────────────────────────────────────────────
 
@@ -292,6 +298,15 @@ class ValuationAgent:
 
     # ── valuation ─────────────────────────────────────────────
 
+    @classmethod
+    def too_close(cls, discount_rate: float, terminal_growth: float) -> bool:
+        """
+        Whether the two rates are too close for the terminal value to make sense.
+
+        Rounded: 0.0602 - 0.0302 comes out just under 0.03.
+        """
+        return round(discount_rate - terminal_growth, 9) < cls.MIN_SPREAD_OVER_GROWTH
+
     def _value_per_share(
         self,
         base_fcff: float,
@@ -307,7 +322,7 @@ class ValuationAgent:
         Returns (value per share, terminal value share of enterprise value);
         both None when the assumptions are incoherent.
         """
-        if wacc - terminal_growth < self.MIN_SPREAD_OVER_GROWTH or shares <= 0:
+        if self.too_close(wacc, terminal_growth) or shares <= 0:
             return None, None
 
         projected = self._project(base_fcff, growth, terminal_growth)
@@ -432,7 +447,18 @@ class ValuationAgent:
                 latest_fcf=self._first(cash_flow, "freeCashFlow"),
             )
 
+        # After the check above, which is about the company, not the assumption.
+        if self.margin is not None:
+            base_fcff = revenue[0] * self.margin
         growth, growth_basis = self._estimate_growth(revenue)
+        if self.growth is not None:
+            growth, growth_basis = self.growth, "chosen by the user"
+        assumptions = {
+            "discount_rate": wacc,
+            "growth": growth,
+            "terminal_growth": self.perpetual_growth_rate,
+            "margin": base_fcff / revenue[0],
+        }
         far_from_earnings = self._earnings_warning(
             base_fcff, income_statement, tax_rate, interest_added
         )
@@ -466,6 +492,8 @@ class ValuationAgent:
                 "Enterprise value does not cover net debt — the implied equity value is negative.",
                 wacc=round(wacc, 4),
                 net_debt=net_debt,
+                # Others may still give a value.
+                assumptions=assumptions,
             )
 
         if terminal_share is not None and terminal_share > self.TERMINAL_VALUE_WARN_SHARE:
@@ -504,5 +532,6 @@ class ValuationAgent:
             "shares_outstanding": shares,
             "terminal_value_share": round(terminal_share, 4) if terminal_share else None,
             "sensitivity": sensitivity,
+            "assumptions": assumptions,
             "warnings": warnings,
         }

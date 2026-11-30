@@ -11,11 +11,11 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
-from app.agents import rating
+from app.agents import rating, scenario
 from app.api.deps import get_current_user
 from app.core import sec
 from app.core.db import get_db
@@ -101,6 +101,22 @@ def get_rating(
     statements = _statements(ticker)
     entered = crud.get_latest_entered_price(db, user_id=current_user.id, ticker=ticker)
     return _response(ticker, statements, entered, _today())
+
+
+@router.get("/{ticker}/scenario", response_model=schemas.Scenario)
+def get_scenario(
+    ticker: Ticker,
+    chosen: Annotated[schemas.ChosenAssumptions, Query()],
+    current_user: models.User = Depends(get_current_user),
+):
+    """
+    The DCF with your own assumptions. Any left out is the usual one.
+
+    Nothing is saved. Assumptions that cannot be used are not an error: the
+    answer has no value, and `reason` says why.
+    """
+    found = scenario.run(_statements(ticker), _today(), chosen.model_dump(exclude_none=True))
+    return schemas.Scenario.model_validate(found)
 
 
 @router.put("/{ticker}/price", response_model=schemas.CompanyRating)

@@ -701,6 +701,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ratings/{ticker}/scenario": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Scenario
+         * @description The DCF with your own assumptions. Any left out is the usual one.
+         *
+         *     Nothing is saved. Assumptions that cannot be used are not an error: the
+         *     answer has no value, and `reason` says why.
+         */
+        get: operations["get_scenario_api_v1_ratings__ticker__scenario_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reports/{report_id}": {
         parameters: {
             query?: never;
@@ -943,6 +966,20 @@ export interface components {
         AnalysisJobCreate: {
             /** Ticker */
             ticker: string;
+        };
+        /**
+         * Assumptions
+         * @description Fractions, so 0.09 is 9%.
+         */
+        Assumptions: {
+            /** Discount Rate */
+            discount_rate: number;
+            /** Growth */
+            growth: number;
+            /** Margin */
+            margin: number;
+            /** Terminal Growth */
+            terminal_growth: number;
         };
         /** BarDataPoint */
         BarDataPoint: {
@@ -1447,6 +1484,22 @@ export interface components {
             window_end: string | null;
             /** Window Start */
             window_start: string | null;
+        };
+        /**
+         * Scenario
+         * @description The DCF with a user's own assumptions. With no value, `reason` says why.
+         */
+        Scenario: {
+            defaults?: components["schemas"]["Assumptions"] | null;
+            /** Reason */
+            reason?: string | null;
+            /** Value */
+            value?: number | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** SectorSnapshot */
         SectorSnapshot: {
@@ -2564,6 +2617,42 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_scenario_api_v1_ratings__ticker__scenario_get: {
+        parameters: {
+            query?: {
+                discount_rate?: number | null;
+                growth?: number | null;
+                terminal_growth?: number | null;
+                margin?: number | null;
+            };
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Scenario"];
+                };
             };
             /** @description Validation Error */
             422: {

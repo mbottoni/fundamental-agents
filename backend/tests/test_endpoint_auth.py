@@ -30,6 +30,7 @@ PROVIDER_BACKED_ROUTES = [
     ("get", "/api/v1/screener/exchanges"),
     ("get", "/api/v1/compare/?ticker1=AAPL&ticker2=MSFT"),
     ("get", "/api/v1/ratings/AAPL"),
+    ("get", "/api/v1/ratings/AAPL/scenario"),
     ("put", "/api/v1/ratings/AAPL/price"),
     ("delete", "/api/v1/ratings/AAPL/price"),
     ("get", "/api/v1/watchlist/"),
