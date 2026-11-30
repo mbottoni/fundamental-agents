@@ -50,6 +50,9 @@ export type AnalysisJob = Omit<Schemas['AnalysisJob'], 'status'> & {
 // --- Reports ---
 export type Report = Schemas['Report'];
 
+// --- Company ratings ---
+export type CompanyRating = Schemas['CompanyRating'];
+
 // --- Watchlist ---
 export type WatchlistItem = Schemas['WatchlistItem'];
 

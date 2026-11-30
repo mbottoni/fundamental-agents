@@ -15,6 +15,7 @@ import api from '@/lib/api';
 
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
+  { href: '/rating', label: 'Ratings' },
   { href: '/market', label: 'Market' },
   { href: '/screener', label: 'Screener' },
   { href: '/compare', label: 'Compare' },
