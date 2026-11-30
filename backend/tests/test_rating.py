@@ -119,9 +119,45 @@ class TestPrice:
         found = rate_price(statements(), 100, TODAY)
         # Ten times earnings, a 10% free cash flow yield, and EV of $1bn / $200m.
         assert found.drivers == [
-            "P/E of 10.0", "free cash flow yield of 10.0%", "EV/EBITDA of 5.0",
+            "P/E of 10.0", "free cash flow yield of 10.0% (newest year only)",
+            "EV/EBITDA of 5.0",
         ]
         assert (found.score, found.label) == (1.0, "cheap")
+
+    @staticmethod
+    def with_years(*years):
+        """Statements with these (free cash flow, revenue) pairs, newest first."""
+        found = statements()
+        found.cash_flow[:] = [
+            {} if fcf is None else {"freeCashFlow": fcf * M} for fcf, _ in years
+        ]
+        found.income_statement[1:] = [{} for _ in years[1:]]
+        for row, (_, revenue) in zip(found.income_statement, years):
+            row["revenue"] = revenue * M
+        return found
+
+    @pytest.mark.parametrize("years, expected", [
+        # The middle margin (10%) of three, times the newest revenue.
+        ([(-20, 1000), (50, 500), (80, 400)], (100 * M, True)),
+        # A fall counts once it has lasted two years, whatever came before.
+        ([(-20, 1000), (-10, 1000), (200, 1000), (200, 1000), (200, 1000)], (-10 * M, True)),
+        # Older years are not used.
+        ([(50, 1000), (60, 1000), (70, 1000), (900, 1000), (900, 1000)], (60 * M, True)),
+        # Too few years in a row: the newest one alone.
+        ([(-20, 1000), (50, 500)], (-20 * M, False)),
+        ([(-20, 1000), (None, 500), (80, 400), (80, 400)], (-20 * M, False)),
+        ([(-20, 1000), (50, 0), (80, 400)], (-20 * M, False)),
+        # Never an older year in place of a missing newest one.
+        ([(None, 1000), (50, 500), (80, 400), (80, 400)], (None, False)),
+    ])
+    def test_the_cash_flow_of_a_typical_year(self, years, expected):
+        value, typical = rating._typical_fcf(self.with_years(*years))
+        assert (value, typical) == (pytest.approx(expected[0]), expected[1])
+
+    def test_the_yield_uses_a_typical_year(self):
+        found = rate_price(self.with_years((-20, 1000), (50, 500), (80, 400)), 100, TODAY)
+        assert "free cash flow yield of 10.0% (typical of 3 years)" in found.drivers
+        assert found.parts["fcf_yield"] == 1.0
 
     def test_a_higher_price_never_looks_cheaper(self):
         scores = [rate_price(statements(), p, TODAY).score for p in range(50, 1000, 50)]

@@ -11,13 +11,17 @@ price, and almost nothing was ever a sell.
 * **Price** (cheap, fair, expensive) needs the price a user typed in. It and
   the call are private to that user and must not be stored in a shared report.
 
-Without both there is no call, and the reason is given. The DCF does not count
-until #82 is fixed. The cut-offs were chosen on the same 21 companies they were
+The free cash flow yield uses a typical year, so one year of heavy investment
+cannot decide it, but a fall that lasts two years does.
+
+Without both there is no call, and the reason is given. The DCF does not count:
+it is steadier since #82, but nothing shows that it is right. The cut-offs were chosen on the same 21 companies they were
 tried on: the calls respond to price, but nothing shows that they are right.
 """
 
 from dataclasses import dataclass, field
 from datetime import date
+from statistics import median
 from typing import Any, Optional
 
 from ..core.sec_statements import Statements
@@ -37,6 +41,10 @@ CHEAP, EXPENSIVE = 0.25, -0.25
 
 # Of the three parts of each rating, and the three measures of health.
 MIN_PARTS = 2
+
+# With three years, the middle one changes once a fall has lasted two. Five
+# years hid lasting falls, and a plain average marked down growing companies.
+TYPICAL_YEARS = 3
 
 # A year, plus the months a company has to file the next report.
 MAX_AGE_DAYS = 550
@@ -89,6 +97,24 @@ def _measure(statements: Statements, price: Optional[float] = None) -> dict[str,
         "prices": [{"close": price}] if price else [],
         "profile": market,
     })["groups"]
+
+
+def _typical_fcf(statements: Statements) -> tuple[Optional[float], bool]:
+    """
+    Newest revenue times the median free cash flow margin of the latest years.
+    With too few years it is the newest year's figure, and the flag is False.
+    """
+    newest = statements.cash_flow[0].get("freeCashFlow")
+    margins = []
+    years = zip(statements.cash_flow[:TYPICAL_YEARS], statements.income_statement)
+    for cash_row, income_row in years:
+        fcf, revenue = cash_row.get("freeCashFlow"), income_row.get("revenue")
+        if fcf is None or revenue is None or revenue <= 0:
+            break
+        margins.append(fcf / revenue)
+    if len(margins) < TYPICAL_YEARS:
+        return newest, False
+    return statements.income_statement[0]["revenue"] * median(margins), True
 
 
 def _unusable(statements: Optional[Statements], today: date) -> Optional[str]:
@@ -162,7 +188,10 @@ def rate_price(
     groups = _measure(statements, price)
     pe = groups["valuation"]["pe_ratio"]
     ev_ebitda = groups["valuation"]["ev_ebitda"]
-    fcf_yield = groups["cash_flow"]["fcf_yield"]
+
+    shares = statements.income_statement[0].get("weightedAverageShsOutDil")
+    fcf, typical = _typical_fcf(statements)
+    fcf_yield = fcf / (price * shares) if fcf is not None and shares else None
 
     # A negative P/E is a loss, not a low price. A negative EV/EBITDA can be
     # a loss or a lot of cash, so it says nothing.
@@ -177,7 +206,8 @@ def rate_price(
     if pe is not None:
         drivers.append(f"P/E of {pe:.1f}" if pe >= 0 else "negative earnings")
     if fcf_yield is not None:
-        drivers.append(f"free cash flow yield of {fcf_yield:.1%}")
+        basis = f"typical of {TYPICAL_YEARS} years" if typical else "newest year only"
+        drivers.append(f"free cash flow yield of {fcf_yield:.1%} ({basis})")
     if parts["ev_ebitda"] is not None:
         drivers.append(f"EV/EBITDA of {ev_ebitda:.1f}")
 
