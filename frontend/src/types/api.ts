@@ -1083,8 +1083,11 @@ export interface components {
             /** Currency */
             currency?: string | null;
             entered?: components["schemas"]["EnteredPrice"] | null;
+            estimated_value: components["schemas"]["EstimatedValue"];
             /** Form */
             form?: string | null;
+            /** Price Position */
+            price_position?: ("below" | "within" | "above") | null;
             price_rating: components["schemas"]["PriceRating"];
             /**
              * Source
@@ -1191,6 +1194,27 @@ export interface components {
              * Format: date
              */
             priced_on: string;
+        };
+        /**
+         * EstimatedValue
+         * @description A DCF value per ordinary share, in the currency of the statements, at
+         *     discount rates of 10% (low), 9% and 8% (high). It does not count towards
+         *     the call. With no values, `reason` says why.
+         */
+        EstimatedValue: {
+            /** Central */
+            central?: number | null;
+            /** High */
+            high?: number | null;
+            /** Low */
+            low?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Warnings
+             * @default []
+             */
+            warnings: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {

@@ -76,6 +76,55 @@ function RatingCard({
   );
 }
 
+const POSITIONS = {
+  below: 'Your price is below this range.',
+  within: 'Your price is within this range.',
+  above: 'Your price is above this range.',
+};
+
+function EstimatedValueCard({ data }: { data: CompanyRating }) {
+  const { low, central, high, reason } = data.estimated_value;
+  const warnings = data.estimated_value.warnings ?? [];
+  const amount = (value: number) =>
+    `${data.currency ?? ''} ${value.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`.trim();
+
+  return (
+    <section className="glass-card p-6 space-y-3">
+      <h2 className="text-lg font-semibold">Estimated value</h2>
+      {low != null && central != null && high != null ? (
+        <>
+          <p className="text-2xl font-bold">
+            {amount(low)} to {amount(high)}
+          </p>
+          <p className="text-sm text-gray-400">
+            Per ordinary share, from a discounted cash flow (DCF) at discount rates of 10% to 8%. At
+            9% it is {amount(central)}.
+          </p>
+          {data.price_position && (
+            <p className="text-sm text-gray-300">{POSITIONS[data.price_position]}</p>
+          )}
+          {warnings.length > 0 && (
+            <ul className="list-disc pl-5 text-sm text-amber-200/90 space-y-1">
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <p className="text-gray-300">{reason}</p>
+      )}
+      <p className="text-sm text-gray-500">
+        This does not count towards the call. It depends heavily on its assumptions, and nothing
+        shows that it is accurate.
+      </p>
+    </section>
+  );
+}
+
 function RatingContent({ ticker }: { ticker: string }) {
   const [data, setData] = useState<CompanyRating | null>(null);
   const [loading, setLoading] = useState(true);
@@ -187,6 +236,7 @@ function RatingContent({ ticker }: { ticker: string }) {
                 <RatingCard title="Price" rating={data.price_rating} />
               </div>
               <p className="text-sm text-gray-500">Scores go from -1 (worst) to 1 (best).</p>
+              <EstimatedValueCard data={data} />
             </>
           )}
 

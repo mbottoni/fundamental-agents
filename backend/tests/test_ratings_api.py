@@ -13,17 +13,28 @@ from app import crud, models
 from app.agents import rating
 from app.api.v1 import endpoints_ratings
 from app.core import sec
-from tests.test_rating import statements
+from tests.test_rating import M, statements
 from tests.test_shared_reuse import _completed_analysis, _register
 
 TODAY = date(2026, 6, 1)
-PRIVATE = ("entered", "call", "price_rating")
+PRIVATE = ("entered", "call", "price_rating", "price_position")
+
+
+def valued(**changes):
+    """Statements with enough years for an estimated value."""
+    found = statements(**changes)
+    for rows, row in (
+        (found.income_statement, {"revenue": 900 * M, "interestExpense": 10 * M}),
+        (found.cash_flow, {"freeCashFlow": 90 * M}),
+    ):
+        rows[1:] = [dict(row), dict(row)]
+    return found
 
 
 @pytest.fixture(autouse=True)
 def filings(monkeypatch):
     """What the SEC has: statements, None, or an exception to raise."""
-    found = {"AAPL": statements(), "BRK-B": statements()}
+    found = {"AAPL": valued(), "BRK-B": statements()}
 
     def get(ticker):
         answer = found.get(ticker)
@@ -59,7 +70,7 @@ class TestRating:
         body = get(client, auth_headers)
         assert body["source"] == "SEC EDGAR"
         assert (body["year_end"], body["currency"], body["form"]) == ("2025-12-31", "USD", "10-K")
-        expected = rating.rate_business(statements(), TODAY)
+        expected = rating.rate_business(valued(), TODAY)
         assert body["business"]["label"] == expected.label is not None
         assert body["business"]["score"] == expected.score
         assert body["business"]["parts"] == expected.parts
@@ -106,6 +117,87 @@ class TestRating:
         response = client.get(f"/api/v1/ratings/{ticker}", headers=auth_headers)
         assert response.status_code == 422
         assert response.json()["detail"] == "That is not a valid ticker symbol."
+
+
+class TestEstimatedValue:
+    def test_it_is_a_range_that_does_not_change_the_call(
+        self, client, auth_headers, monkeypatch
+    ):
+        body = save(client, auth_headers).json()
+        value = body["estimated_value"]
+        assert 0 < value["low"] < value["central"] < value["high"]
+        monkeypatch.setattr(
+            rating, "estimate_value", lambda *args: rating.EstimatedValue(1, 2, 3)
+        )
+        changed = get(client, auth_headers)
+        assert changed["estimated_value"]["high"] == 3
+        for name in ("call", "business", "price_rating"):
+            assert changed[name] == body[name]
+
+    def test_the_ends_are_10_and_8_percent(self):
+        raw = {"profile": {}, "financials": {
+            name: getattr(valued(), name)
+            for name in ("income_statement", "balance_sheet", "cash_flow")
+        }}
+        low, central, high = (
+            rating.ValuationAgent(discount_rate=rate).run(raw) for rate in (0.10, 0.09, 0.08)
+        )
+        assert [r["wacc"] for r in (low, central, high)] == [0.10, 0.09, 0.08]
+        found = rating.estimate_value(valued(), TODAY)
+        assert (found.low, found.central, found.high) == tuple(
+            r["dcf_intrinsic_value_per_share"] for r in (low, central, high)
+        )
+
+    def test_one_end_missing_means_no_range(self):
+        """At 10% the debt is more than the business is worth, but not at 8%."""
+        for debt in range(1000, 3000, 10):
+            values = [
+                rating.ValuationAgent(discount_rate=rate).run({"profile": {}, "financials": {
+                    name: getattr(valued(totalDebt=debt * M), name)
+                    for name in ("income_statement", "balance_sheet", "cash_flow")
+                }})["dcf_intrinsic_value_per_share"]
+                for rate in rating.DISCOUNT_RATES
+            ]
+            if values[0] is not None and values[2] is None:
+                break
+        else:
+            pytest.fail("no such debt was found")
+        found = rating.estimate_value(valued(totalDebt=debt * M), TODAY)
+        assert (found.low, found.central, found.high) == (None, None, None)
+        assert found.reason
+
+    @pytest.mark.parametrize("where", ["below", "within", "above"])
+    def test_the_price_is_placed_next_to_the_range(self, client, auth_headers, where):
+        value = get(client, auth_headers)["estimated_value"]
+        price = {
+            "below": value["low"] - 0.01, "within": value["low"], "above": value["high"] + 0.01,
+        }[where]
+        assert save(client, auth_headers, price=price).json()["price_position"] == where
+
+    def test_there_is_no_comparison_without_a_current_price(
+        self, client, auth_headers, monkeypatch
+    ):
+        assert get(client, auth_headers)["price_position"] is None
+        assert save(client, auth_headers).json()["price_position"] is not None
+        later = TODAY + timedelta(days=endpoints_ratings.MAX_PRICE_AGE_DAYS + 1)
+        monkeypatch.setattr(endpoints_ratings, "_today", lambda: later)
+        assert get(client, auth_headers)["price_position"] is None
+
+    @pytest.mark.parametrize("changes", [{"currency": "JPY"}, {"form": "20-F"}])
+    def test_a_price_saved_earlier_is_not_compared_when_it_cannot_be(
+        self, client, auth_headers, filings, changes
+    ):
+        save(client, auth_headers)
+        filings["AAPL"] = valued(**changes)
+        body = get(client, auth_headers)
+        assert body["estimated_value"]["central"] is not None
+        assert (body["price_position"], body["call"]) == (None, None)
+
+    def test_no_value_says_why(self, client, auth_headers, filings):
+        filings["AAPL"] = statements()  # one year of cash flow
+        value = get(client, auth_headers)["estimated_value"]
+        assert value["central"] is None and "3 years" in value["reason"]
+        assert rating.estimate_value(None, TODAY).reason == rating.NO_STATEMENTS
 
 
 class TestEnteringAPrice:

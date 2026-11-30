@@ -28,6 +28,7 @@ from typing import Any, Optional
 from ..core.sec_statements import Statements
 from .financial_metrics_agent import FinancialMetricsAgent
 from .recommendation import Factor, RecommendationEngine
+from .valuation_agent import ValuationAgent
 
 BUSINESS_WEIGHTS = {"quality": 0.40, "growth": 0.30, "financial_health": 0.30}
 BUSINESS_LABELS = {
@@ -39,6 +40,9 @@ STRONG, WEAK = 0.60, 0.20
 
 PRICE_WEIGHTS = {"pe_ratio": 0.40, "fcf_yield": 0.35, "ev_ebitda": 0.25}
 CHEAP, EXPENSIVE = 0.25, -0.25
+
+# The estimated value is shown for each, and never counts towards the call.
+DISCOUNT_RATES = (0.08, 0.09, 0.10)
 
 # Of the three parts of each rating, and the three measures of health.
 MIN_PARTS = 2
@@ -80,6 +84,21 @@ class Rating:
     reason: Optional[str] = None
     parts: dict[str, Optional[float]] = field(default_factory=dict)
     drivers: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EstimatedValue:
+    """
+    A DCF value per share at 10%, 9% and 8%, or the reason there is none.
+
+    In the currency of the statements, and per ordinary share.
+    """
+
+    low: Optional[float] = None
+    central: Optional[float] = None
+    high: Optional[float] = None
+    reason: Optional[str] = None
+    warnings: list[str] = field(default_factory=list)
 
 
 _engine = RecommendationEngine()
@@ -217,6 +236,26 @@ def rate_price(
         return Rating(reason=TOO_LITTLE, parts=parts, drivers=drivers)
     label = "cheap" if score >= CHEAP else "expensive" if score <= EXPENSIVE else "fair"
     return Rating(label, score, None, parts, drivers)
+
+
+def estimate_value(statements: Optional[Statements], today: date) -> EstimatedValue:
+    """The DCF at fixed discount rates. It needs no price, so it can be shared."""
+    reason = _unusable(statements, today)
+    if reason:
+        return EstimatedValue(reason=reason)
+    raw_data = {"profile": {}, "financials": {
+        "income_statement": statements.income_statement,
+        "balance_sheet": statements.balance_sheet,
+        "cash_flow": statements.cash_flow,
+    }}
+    results = [ValuationAgent(discount_rate=rate).run(raw_data) for rate in DISCOUNT_RATES]
+    # A range with an end missing would look surer than it is.
+    for result in results:
+        if result["dcf_intrinsic_value_per_share"] is None:
+            return EstimatedValue(reason=result["error"])
+    high, central, low = (result["dcf_intrinsic_value_per_share"] for result in results)
+    warnings = list(dict.fromkeys(w for result in results for w in result["warnings"]))
+    return EstimatedValue(low, central, high, None, warnings)
 
 
 def call(business: Rating, price: Rating) -> Optional[str]:

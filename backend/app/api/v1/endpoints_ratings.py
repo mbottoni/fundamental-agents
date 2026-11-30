@@ -62,21 +62,31 @@ def _response(
     business = rating.rate_business(statements, today)
     without_price = rating.rate_price(statements, None, today)
     accepts_price = without_price.reason == rating.NO_PRICE
+    value = rating.estimate_value(statements, today)
+    position = None
     if entered is None or not accepts_price:
         price = without_price
     elif (today - entered.priced_on).days > MAX_PRICE_AGE_DAYS:
         price = rating.Rating(reason=PRICE_TOO_OLD.format(day=entered.priced_on))
     else:
         price = rating.rate_price(statements, entered.price, today)
+        if value.reason is None:
+            position = (
+                "below" if entered.price < value.low
+                else "above" if entered.price > value.high
+                else "within"
+            )
     return schemas.CompanyRating(
         ticker=ticker,
         year_end=statements.income_statement[0]["date"] if statements else None,
         currency=statements.currency if statements else None,
         form=statements.form if statements else None,
         business=schemas.BusinessRating.model_validate(business),
+        estimated_value=schemas.EstimatedValue.model_validate(value),
         accepts_price=accepts_price,
         price_rating=schemas.PriceRating.model_validate(price),
         entered=schemas.EnteredPrice.model_validate(entered) if entered else None,
+        price_position=position,
         call=rating.call(business, price),
     )
 
