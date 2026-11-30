@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError
 from sqlalchemy.orm import Session
@@ -161,18 +161,23 @@ def resend_verification(current_user: models.User = Depends(get_current_user)):
 # ── Password Reset ────────────────────────────────────────────
 
 @router.post("/forgot-password")
-def forgot_password(body: schemas.PasswordResetRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    body: schemas.PasswordResetRequest,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
     """
     Send a password reset link.
 
     The answer never depends on whether the account exists: 200, or 503 when
-    the site cannot send email.
+    the site cannot send email. Nor does how long it takes: the email is sent
+    after the answer.
     """
     _require_email_delivery()
     user = crud.get_user_by_email(db, email=body.email)
     if user:
         token = security.generate_timed_token(user.email, "password_reset", expires_minutes=60)
-        email_service.send_password_reset_email(user.email, token)
+        background.add_task(email_service.send_password_reset_email, user.email, token)
         logger.info("Password reset requested for user %d", user.id)
     # Always return success to prevent email enumeration
     return {"message": "If an account exists with this email, a reset link has been sent."}

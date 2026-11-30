@@ -178,7 +178,17 @@ With `ENVIRONMENT=production` the API and the worker stop at start-up, naming ev
 - `DATABASE_URL` points at SQLite;
 - `STRIPE_SECRET_KEY` is a live key without `STRIPE_LIVE=true`, or the reverse.
 
-Production also serves no `/docs`, `/redoc` or `/openapi.json`, allows no localhost CORS origin, and never writes an unsent email to the log: those emails carry working reset and verification links. Without email configured, asking for a password reset answers that nothing was sent. Do these by hand:
+Production also serves no `/docs`, `/redoc` or `/openapi.json`, allows no localhost CORS origin, and never writes an unsent email to the log: those emails carry working reset and verification links. Without email configured, asking for a password reset answers that nothing was sent.
+
+**To turn email on with Gmail**, which needs no domain, create a Gmail account for the site, turn on 2-Step Verification, and create an app password at <https://myaccount.google.com/apppasswords>. An app password gives access to the whole mailbox, so do not use your own. Then, on your own computer and in a private terminal:
+
+```bash
+bash ops/setup-email.sh root@<server>
+```
+
+It asks for both, without showing the password. A test email has to be accepted before anything is saved, and the old settings go back if the API is not healthy afterwards. Do not run it during a deploy. Gmail limits how much it sends and does not tell the site about bounces, so use a provider with your own domain if there are many users.
+
+Until then, do these by hand:
 
 ```bash
 $C exec api python -m app.manage verify you@example.com

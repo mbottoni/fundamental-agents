@@ -3,6 +3,7 @@ Things an operator does by hand, on the server.
 
     python -m app.manage verify <email>     mark an account's address as verified
     python -m app.manage reset-link <email> print a link that sets a new password
+    python -m app.manage try-gmail          send a test email (see ops/setup-email.sh)
     python -m app.manage users              list accounts
     python -m app.manage usage              provider requests, last 24 hours
     python -m app.manage sec <ticker>       a company's statements, from the SEC
@@ -21,6 +22,7 @@ the account for an hour, so run it in a private terminal and give it only to
 the account's owner. It prints to that terminal, never to the log.
 """
 
+import smtplib
 import sys
 
 from . import crud
@@ -33,8 +35,8 @@ from .models.user import User
 from .services import provider_usage
 
 USAGE = (
-    "usage: python -m app.manage verify <email> | reset-link <email> | users | usage | "
-    "sec <ticker>"
+    "usage: python -m app.manage verify <email> | reset-link <email> | try-gmail | users | "
+    "usage | sec <ticker>"
 )
 RESET_LINK_MINUTES = 60
 
@@ -71,6 +73,33 @@ def reset_link(email: str) -> int:
         db.close()
     print(f"Works for {RESET_LINK_MINUTES} minutes. Give it only to the account's owner:")
     print(email_service.password_reset_url(token))
+    return 0
+
+
+def try_gmail() -> int:
+    """
+    Send a test email from a Gmail address to itself, before it is saved.
+
+    Reads the address and then the app password from standard input, so the
+    password is in no command line. Changes settings in this process only.
+    """
+    address, password = (sys.stdin.readline().strip() for _ in range(2))
+    settings.SMTP_HOST, settings.SMTP_PORT = "smtp.gmail.com", 587
+    settings.SMTP_USER = settings.EMAILS_FROM_ADDRESS = address
+    settings.SMTP_PASSWORD = password
+    try:
+        email_service.deliver(
+            address,
+            "StockAnalyzer email test",
+            "<p>The test worked: this address can send StockAnalyzer's emails.</p>",
+        )
+    except smtplib.SMTPAuthenticationError:
+        print("Gmail refused the address or the app password.")
+        return 1
+    except Exception as e:  # noqa: BLE001 - its text can hold the address
+        print(f"The test email could not be sent ({type(e).__name__}).")
+        return 1
+    print("Gmail accepted the test email.")
     return 0
 
 
@@ -144,6 +173,8 @@ def main(argv: list[str]) -> int:
         return verify(argv[1])
     if len(argv) == 2 and argv[0] == "reset-link":
         return reset_link(argv[1])
+    if argv == ["try-gmail"]:
+        return try_gmail()
     if argv == ["users"]:
         return users()
     if argv == ["usage"]:

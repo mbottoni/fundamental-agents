@@ -173,7 +173,8 @@ export interface paths {
          * @description Send a password reset link.
          *
          *     The answer never depends on whether the account exists: 200, or 503 when
-         *     the site cannot send email.
+         *     the site cannot send email. Nor does how long it takes: the email is sent
+         *     after the answer.
          */
         post: operations["forgot_password_api_v1_auth_forgot_password_post"];
         delete?: never;
