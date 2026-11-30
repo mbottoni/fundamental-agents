@@ -1,0 +1,13 @@
+/** Figures in a report. A missing one is N/A, never 0. */
+
+export const fmtCurrency = (v: number | null | undefined) =>
+  v != null ? `$${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'N/A';
+
+export const fmtPct = (v: number | null | undefined) => (v != null ? `${v.toFixed(2)}%` : 'N/A');
+
+export const fmtNum = (v: number | null | undefined) => (v != null ? v.toFixed(2) : 'N/A');
+
+export const shortDate = (d: string) => {
+  const parts = d.split('-');
+  return `${parts[1]}/${parts[2]}`;
+};
