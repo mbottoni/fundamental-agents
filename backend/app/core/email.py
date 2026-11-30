@@ -7,12 +7,18 @@ Otherwise, logs the message to the console (dev mode).
 
 import logging
 import smtplib
+import ssl
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 
 from .config import settings
 
 logger = logging.getLogger("stock_analyzer.email")
+
+# For each step, so that an email service that stops answering cannot hold a
+# request for ever.
+TIMEOUT_SECONDS = 15
 
 
 def _smtp_configured() -> bool:
@@ -26,6 +32,24 @@ def can_deliver() -> bool:
     nothing may say that it was sent.
     """
     return _smtp_configured() or not settings.is_production
+
+
+def deliver(to: str, subject: str, html_body: str) -> None:
+    """Send one email with the current settings. Raises if it is not accepted."""
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = formataddr((settings.EMAILS_FROM_NAME, settings.EMAILS_FROM_ADDRESS))
+    msg["To"] = to
+    msg.attach(MIMEText(html_body, "html"))
+
+    with smtplib.SMTP(
+        settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS
+    ) as server:
+        # The default does not check the certificate, and the next line sends
+        # the password.
+        server.starttls(context=ssl.create_default_context())
+        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+        server.sendmail(settings.EMAILS_FROM_ADDRESS, to, msg.as_string())
 
 
 def _send_email(to: str, subject: str, html_body: str) -> None:
@@ -47,17 +71,8 @@ def _send_email(to: str, subject: str, html_body: str) -> None:
         )
         return
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = subject
-    msg["From"] = f"{settings.EMAILS_FROM_NAME} <{settings.EMAILS_FROM_ADDRESS}>"
-    msg["To"] = to
-    msg.attach(MIMEText(html_body, "html"))
-
     try:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            server.starttls()
-            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.sendmail(settings.EMAILS_FROM_ADDRESS, to, msg.as_string())
+        deliver(to, subject, html_body)
         logger.info("Email sent: %s", subject)
     except Exception as e:
         # Not the address, or the error's text, which can hold it.
