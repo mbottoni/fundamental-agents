@@ -147,6 +147,8 @@ function RatingContent({ ticker }: { ticker: string }) {
   };
 
   const entered = data?.entered;
+  // Nothing can be rated, so both ratings give the same reason.
+  const unrated = !!data?.business.reason && data.business.reason === data.price_rating.reason;
 
   return (
     <PanelState loading={loading} error={error} onRetry={load}>
@@ -154,9 +156,14 @@ function RatingContent({ ticker }: { ticker: string }) {
         <div className="space-y-6">
           <p className="text-sm text-gray-400">
             Source: {data.source}
-            {data.year_end && `, ${data.form ?? 'annual report'} for the year ended ${data.year_end}`}
-            {data.currency && `, in ${data.currency}`}. These are annual figures, so they can be many
-            months old.
+            {data.year_end && (
+              <>
+                , {data.form ?? 'annual report'} for the year ended {data.year_end}
+                {data.currency && `, in ${data.currency}`}. These are annual figures, so they can be
+                many months old
+              </>
+            )}
+            .
           </p>
 
           {data.call && entered && (
@@ -171,11 +178,17 @@ function RatingContent({ ticker }: { ticker: string }) {
             </section>
           )}
 
-          <div className="grid md:grid-cols-2 gap-6">
-            <RatingCard title="Business" rating={data.business} />
-            <RatingCard title="Price" rating={data.price_rating} />
-          </div>
-          <p className="text-sm text-gray-500">Scores go from -1 (worst) to 1 (best).</p>
+          {unrated ? (
+            <RatingCard title="No rating" rating={data.business} />
+          ) : (
+            <>
+              <div className="grid md:grid-cols-2 gap-6">
+                <RatingCard title="Business" rating={data.business} />
+                <RatingCard title="Price" rating={data.price_rating} />
+              </div>
+              <p className="text-sm text-gray-500">Scores go from -1 (worst) to 1 (best).</p>
+            </>
+          )}
 
           {(data.accepts_price || entered) && (
             <section className="glass-card p-6 space-y-4">

@@ -7,10 +7,11 @@ signed-in user. The price travels in the request body, never in the URL,
 because URLs are logged.
 """
 
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
@@ -27,12 +28,15 @@ router = APIRouter()
 MAX_PRICE_AGE_DAYS = 30
 PRICE_TOO_OLD = "Your price is from {day}. Enter a newer one to get a current call."
 
-Ticker = Annotated[str, Path(pattern=r"^[A-Za-z0-9.\-]{1,10}$")]
 
-
-def _key(ticker: str) -> str:
+def _ticker(ticker: str) -> str:
     """One spelling for each ticker: BRK.B and BRK-B are the same shares."""
+    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,10}", ticker):
+        raise HTTPException(status_code=422, detail="That is not a valid ticker symbol.")
     return ticker.upper().replace(".", "-")
+
+
+Ticker = Annotated[str, Depends(_ticker)]
 
 
 def _today() -> date:
@@ -84,7 +88,6 @@ def get_rating(
     current_user: models.User = Depends(get_current_user),
 ):
     """The company's rating, with your own latest price and call if you saved one."""
-    ticker = _key(ticker)
     statements = _statements(ticker)
     entered = crud.get_latest_entered_price(db, user_id=current_user.id, ticker=ticker)
     return _response(ticker, statements, entered, _today())
@@ -98,7 +101,7 @@ def save_price(
     current_user: models.User = Depends(get_current_user),
 ):
     """Save a share price in US dollars. Only you can see it, or the call it gives."""
-    ticker, today = _key(ticker), _today()
+    today = _today()
     # It can already be tomorrow where the user is.
     if not today - timedelta(days=MAX_PRICE_AGE_DAYS) <= body.priced_on <= today + timedelta(days=1):
         raise HTTPException(
@@ -136,4 +139,4 @@ def delete_prices(
     current_user: models.User = Depends(get_current_user),
 ):
     """Delete every price you saved for this company, and the calls they gave."""
-    crud.delete_entered_prices(db, user_id=current_user.id, ticker=_key(ticker))
+    crud.delete_entered_prices(db, user_id=current_user.id, ticker=ticker)

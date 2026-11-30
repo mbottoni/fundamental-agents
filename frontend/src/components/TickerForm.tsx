@@ -30,7 +30,7 @@ export default function TickerForm() {
       />
       <button
         type="submit"
-        className="bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 rounded-xl transition"
+        className="bg-blue-600 hover:bg-blue-500 text-white font-medium px-5 rounded-xl whitespace-nowrap transition"
       >
         Look up
       </button>
