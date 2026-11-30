@@ -2,13 +2,13 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-import { useAuth } from '@/hooks/useAuth';
+import { useParams } from 'next/navigation';
 import api from '@/lib/api';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Report, ChartData, PricePoint, BarDataPoint } from '@/types';
 import AppNav from '@/components/AppNav';
+import RequireAuth from '@/components/RequireAuth';
 import RecommendationScorecard from '@/components/charts/RecommendationScorecard';
 import PeerComparison from '@/components/charts/PeerComparison';
 import {
@@ -446,9 +446,7 @@ function TrendSignals({ signals }: { signals: string[] }) {
    MAIN REPORT PAGE
    ═══════════════════════════════════════════════════════════════ */
 
-export default function ReportPage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth();
-  const router = useRouter();
+function ReportPageContent() {
   const [report, setReport] = useState<Report | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -457,13 +455,7 @@ export default function ReportPage() {
   const reportId = params.id as string;
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) {
-      router.push('/login');
-    }
-  }, [authLoading, isAuthenticated, router]);
-
-  useEffect(() => {
-    if (!reportId || !isAuthenticated) return;
+    if (!reportId) return;
     (async () => {
       try {
         const res = await api.get<Report>(`/reports/${reportId}`);
@@ -474,7 +466,7 @@ export default function ReportPage() {
         setLoading(false);
       }
     })();
-  }, [reportId, isAuthenticated]);
+  }, [reportId]);
 
   // Extract sections from markdown for the sidebar nav
   const sections = React.useMemo(() => {
@@ -517,7 +509,7 @@ export default function ReportPage() {
     window.print();
   }, []);
 
-  if (authLoading || loading) {
+  if (loading) {
     return (
       <div className="bg-gray-950 text-white min-h-screen flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -880,5 +872,13 @@ function DividendChart({ data }: { data: { date: string; dividend: number }[] })
         <Bar dataKey="dividend" fill={COLORS.emerald} radius={[4, 4, 0, 0]} barSize={16} />
       </BarChart>
     </ResponsiveContainer>
+  );
+}
+
+export default function ReportPage() {
+  return (
+    <RequireAuth>
+      <ReportPageContent />
+    </RequireAuth>
   );
 }

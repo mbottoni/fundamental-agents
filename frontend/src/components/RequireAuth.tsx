@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import { ErrorBlock } from '@/components/PageState';
 
 /**
  * Gate a page behind a login.
@@ -12,22 +13,33 @@ import { useAuth } from '@/hooks/useAuth';
  * the backend started requiring a token.
  */
 export default function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, isUnavailable, retry } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
+    if (!isLoading && !isAuthenticated && !isUnavailable) {
       // Preserve where the user was going so login can return them to it.
       const next = pathname ? `?next=${encodeURIComponent(pathname)}` : '';
       router.replace(`/login${next}`);
     }
-  }, [isAuthenticated, isLoading, pathname, router]);
+  }, [isAuthenticated, isLoading, isUnavailable, pathname, router]);
 
   if (isLoading) {
     return (
       <div className="bg-gray-950 text-white min-h-screen flex items-center justify-center">
         <div className="animate-pulse text-gray-400">Loading…</div>
+      </div>
+    );
+  }
+
+  if (isUnavailable) {
+    return (
+      <div className="bg-gray-950 text-white min-h-screen flex items-center justify-center p-6">
+        <ErrorBlock
+          message="The site could not be reached. You have not been signed out."
+          onRetry={retry}
+        />
       </div>
     );
   }

@@ -7,6 +7,17 @@ interface ValidationError {
 }
 
 /**
+ * Whether the server refused the sign-in itself.
+ *
+ * Anything else (a deploy's 502, a 429, no connection) says nothing about it,
+ * and must not sign the user out.
+ */
+export function isSignInRefused(err: unknown): boolean {
+  const status = (err as AxiosError)?.response?.status;
+  return status === 401 || status === 403;
+}
+
+/**
  * Extract a human-readable error message from an Axios error.
  *
  * Handles both:
