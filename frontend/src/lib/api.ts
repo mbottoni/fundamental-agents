@@ -1,4 +1,5 @@
 import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
+import { isSignInRefused } from './errors';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
@@ -45,7 +46,8 @@ api.interceptors.request.use(
 
 /**
  * Response interceptor: handle 401 by attempting a token refresh.
- * If the refresh token is also expired, redirect to login.
+ * If the refresh token is refused too, redirect to login. If refreshing fails
+ * for another reason, keep the tokens so that a later request can try again.
  */
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
@@ -105,7 +107,7 @@ api.interceptors.response.use(
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError, null);
-        _forceLogout();
+        if (isSignInRefused(refreshError)) _forceLogout();
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

@@ -29,6 +29,9 @@ export interface AuthContextType {
   logout: () => void;
   isAuthenticated: boolean;
   isLoading: boolean;
+  /** The site could not check who is signed in. Not the same as signed out. */
+  isUnavailable: boolean;
+  retry: () => void;
 }
 
 // --- Analysis Jobs ---

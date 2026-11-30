@@ -191,6 +191,7 @@ Revisions 0001–0004 are idempotent (they skip what already exists) because the
 
 - Never call `axios` directly — import the configured singleton from `@/lib/api`. It attaches the bearer token from `localStorage` and, on 401, refreshes the token once while queueing concurrent failures; a failed refresh forces logout and redirect to `/login`.
 - Surface API errors with `getErrorMessage` from `@/lib/errors` (it flattens both FastAPI `detail` strings and Pydantic validation arrays).
+- **Only a 401 or 403 signs a user out** (`isSignInRefused`), both when checking who is signed in and when refreshing the token. Any failure used to, so a deploy's brief 502 deleted the login of anyone loading a page. Other failures are retried, then `isUnavailable` makes `RequireAuth` show a message with "Try again". Use `RequireAuth` on signed-in pages rather than checking `isAuthenticated`: it is also false when the check failed.
 - Auth state lives in the `useAuth` context (`src/hooks/useAuth.tsx`); pages are client components that redirect to `/login` when `!isLoading && !isAuthenticated`.
 - Two visual modes share one stylesheet: app pages (dashboard, report, chart) are dark and use the `.glass-card` / `.input-field` / `.text-gradient` component classes in `src/styles/globals.css`; marketing pages (landing, pricing) are light and use `.btn-primary` / `.btn-secondary` with the `brand-*` palette.
 
