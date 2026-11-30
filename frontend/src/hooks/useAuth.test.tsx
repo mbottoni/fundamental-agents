@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import RequireAuth from '@/components/RequireAuth';
 import api from '@/lib/api';
 import { AuthProvider, useAuth } from './useAuth';
@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => router, usePathname: () => 
 const USER = { data: { id: 1, email: 'test@example.com', subscription_status: 'free' } };
 const fail = (status?: number) => (status ? { response: { status } } : new Error('Network Error'));
 
-let me: ReturnType<typeof vi.spyOn>;
+let me: Mock;
 
 /** Outside the protected page, which is not shown during a check. */
 function SignIn() {
@@ -40,7 +40,7 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('token', 'first');
   localStorage.setItem('refresh_token', 'refresh');
-  me = vi.spyOn(api, 'get');
+  me = vi.spyOn(api, 'get') as unknown as Mock;
 });
 
 afterEach(() => {
