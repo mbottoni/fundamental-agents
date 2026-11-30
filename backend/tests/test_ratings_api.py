@@ -105,6 +105,7 @@ class TestRating:
     def test_what_cannot_be_a_ticker_is_refused(self, client, auth_headers, ticker):
         response = client.get(f"/api/v1/ratings/{ticker}", headers=auth_headers)
         assert response.status_code == 422
+        assert response.json()["detail"] == "That is not a valid ticker symbol."
 
 
 class TestEnteringAPrice:
