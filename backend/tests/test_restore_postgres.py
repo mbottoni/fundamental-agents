@@ -9,6 +9,7 @@ Skipped unless TEST_POSTGRES_URL points at a database this may create others
 beside.
 """
 
+import json
 import os
 import re
 import uuid
@@ -19,11 +20,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import settings
 from app.db import migrate
 from app.models.stripe_checkout import StripeCheckout
 from app.models.stripe_subscription import StripeSubscription
 from app.models.user import User
-from app.services import subscriptions
+from app.services import deletion, deletion_record, subscriptions
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 
@@ -179,3 +181,76 @@ def test_every_account_gets_its_own_key_even_from_older_code(site):
     assert all(re.fullmatch(r"[0-9a-f]{32}", key) for key in keys)
     # Random ones, so that none can be guessed or come again.
     assert {uuid.UUID(key).version for key in keys} == {4}
+
+
+def delete(site, user_id: int) -> None:
+    with site.new() as db:
+        deletion.delete_account(db, user_id, "x", 0)
+
+
+def check(site) -> tuple[str, bool]:
+    with site.new() as db:
+        lines, fine = deletion_record.report(db)
+    return "\n".join(lines), fine
+
+
+def test_a_deleted_account_that_came_back_is_listed_and_never_one_with_its_number(
+    site, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(settings, "DELETION_RECORD_DIR", str(tmp_path))
+    deletion_record.prepare()
+    in_backup_id, in_backup = site.add("from-before@example.com")
+    _, kept = site.add("kept@example.com")
+    site.back_up()
+    lost_id, lost = site.add("made-then-deleted@example.com")
+    delete(site, in_backup_id)
+    delete(site, lost_id)
+    text, fine = check(site)
+    assert fine, text
+
+    site.restore()
+    new_id, new = site.add("new@example.com")
+    assert new_id == lost_id, "the number was not used again, so this proves nothing"
+    text, fine = check(site)
+    assert not fine
+    assert "WARNING" not in text
+    assert re.findall(r"[0-9a-f]{32}", text) == [in_backup]
+    assert "DELETED ACCOUNTS THAT ARE BACK" in text
+    assert not {kept, lost, new} & set(re.findall(r"[0-9a-f]{32}", text))
+
+
+def test_it_warns_after_a_backup_from_before_there_were_keys(site, tmp_path, monkeypatch):
+    """They all get new keys, so the one that came back cannot be found."""
+    from alembic import command
+
+    monkeypatch.setattr(settings, "DELETION_RECORD_DIR", str(tmp_path))
+    deletion_record.prepare()
+    url = site.engine.url.render_as_string(hide_password=False)
+    command.downgrade(migrate.alembic_config(url), "0015")
+    with site.engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO users (email, hashed_password, subscription_status) "
+            "VALUES ('from-before@example.com', 'x', 'free')"
+        ))  # fmt: skip
+    site.back_up()
+    assert migrate.upgrade_to_head(site.engine) == "current"
+    with site.new() as db:
+        user = db.query(User).one()
+        user_id, old_key = user.id, user.account_key
+    delete(site, user_id)
+    report, fine = check(site)
+    assert fine, report
+
+    site.restore()
+    assert migrate.upgrade_to_head(site.engine) == "current"
+    with site.new() as db:
+        assert db.query(User).one().account_key != old_key
+    report, fine = check(site)
+    assert not fine
+    assert "WARNING: 1 account(s) in the record may have had other keys" in report
+    assert "could be back and NOT be listed" in report
+    states = [
+        json.loads(line)["state"]
+        for line in (tmp_path / deletion_record.FILE).read_text().splitlines()
+    ]
+    assert states == ["opened", "started", "done"]

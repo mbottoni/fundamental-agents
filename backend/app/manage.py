@@ -7,6 +7,7 @@ Things an operator does by hand, on the server.
     python -m app.manage users              list accounts
     python -m app.manage usage              provider requests, last 24 hours
     python -m app.manage sec <ticker>       a company's statements, from the SEC
+    python -m app.manage deleted-accounts   deleted accounts that a restore brought back
 
 In production, with docker compose:
 
@@ -32,11 +33,11 @@ from .core.config import settings
 from .core.db import SessionLocal
 from .db import base as _models  # noqa: F401 - registers every model
 from .models.user import User
-from .services import provider_usage
+from .services import deletion_record, provider_usage
 
 USAGE = (
     "usage: python -m app.manage verify <email> | reset-link <email> | try-gmail | users | "
-    "usage | sec <ticker>"
+    "usage | sec <ticker> | deleted-accounts"
 )
 RESET_LINK_MINUTES = 60
 
@@ -171,6 +172,17 @@ def sec_statements(ticker: str) -> int:
     return 0
 
 
+def deleted_accounts() -> int:
+    """Changes nothing. 0 only if nothing needs looking into."""
+    db = SessionLocal()
+    try:
+        lines, fine = deletion_record.report(db)
+    finally:
+        db.close()
+    print("\n".join(lines))
+    return 0 if fine else 1
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 2 and argv[0] == "verify":
         return verify(argv[1])
@@ -180,6 +192,8 @@ def main(argv: list[str]) -> int:
         return try_gmail()
     if argv == ["users"]:
         return users()
+    if argv == ["deleted-accounts"]:
+        return deleted_accounts()
     if argv == ["usage"]:
         return usage()
     if len(argv) == 2 and argv[0] == "sec":

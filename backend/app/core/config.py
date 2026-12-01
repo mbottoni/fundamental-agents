@@ -78,6 +78,11 @@ class Settings(BaseSettings):
     # what you want if alerts are driven by an external scheduler instead.
     ALERT_SWEEP_MINUTES: int = 60
 
+    # Where the record of deleted accounts is kept. In production it has to be
+    # storage that restoring the database does not touch, and without it no
+    # account can be deleted. See services/deletion_record.py.
+    DELETION_RECORD_DIR: str = ""
+
     # --- Email (optional - logs tokens to console when unset) ---
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587

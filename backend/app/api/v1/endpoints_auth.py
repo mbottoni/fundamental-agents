@@ -15,7 +15,7 @@ from app.core import security, email as email_service
 from app.core.config import settings
 from app.core.db import get_db
 from app.api.deps import get_current_user
-from app.services import deletion, export, subscriptions
+from app.services import deletion, deletion_record, export, subscriptions
 
 logger = logging.getLogger("stock_analyzer.api.auth")
 
@@ -368,6 +368,17 @@ def delete_account(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials.",
             headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+    except deletion_record.RecordUnavailable as e:
+        db.rollback()
+        logger.error("Account of user %d not deleted: no record (%s)", user_id, e)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=(
+                "This site could not write its record of deleted accounts, so your account was "
+                "not deleted. Any subscription that was already cancelled stays cancelled. "
+                "Please contact the person who runs this site."
+            ),
         ) from None
     except (stripe.StripeError, subscriptions.NotConfirmed) as e:
         db.rollback()

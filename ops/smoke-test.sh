@@ -225,6 +225,75 @@ else
   pass "the frontend bundle has no localhost address"
 fi
 
+# A rehearsal of the worst day: an account is deleted, the API is replaced, and
+# then an older backup is restored with the guide's own commands. The record of
+# deleted accounts has its own storage, which only the real image and compose
+# file can test: the app must be able to write to it, it must outlive the
+# container, and a restore must not touch it.
+healthy() {
+  for _ in $(seq 1 60); do
+    if curl -fsS -m 15 "$BASE/healthz" 2>/dev/null | grep -q '"status":"ok"'; then return 0; fi
+    sleep 2
+  done
+  return 1
+}
+deleted_accounts() { compose exec -T api python -m app.manage deleted-accounts 2>/dev/null; }
+sql() { compose exec -T db psql -U app -d app -qAtc "$1"; }
+
+if report="$(deleted_accounts)" && echo "$report" | grep -q "Accounts in the record: 0"; then
+  pass "the record of deleted accounts is open and empty"
+else fail "the record of deleted accounts is not ready: $report"; fi
+
+key="$(sql "select account_key from users where email = '$email'")"
+compose exec -T backup sh /backup.sh once >/dev/null 2>&1
+dump="$(compose exec -T backup sh -c 'ls -1t /backups/app-*.dump | head -1' | tr -d '\r')"
+dump="$(basename "$dump" .dump)"
+highest="$(sql "insert into users (email, hashed_password, subscription_status) values ('lost@example.com', 'x', 'free') returning id")"
+
+token="$(curl -s -m 15 -X POST "$BASE/api/v1/auth/login" -d "username=$email&password=SmokeTest123" \
+  | sed -E 's/.*"access_token":"([^"]+)".*/\1/')"
+code="$(status_of -X POST "$BASE/api/v1/auth/delete-account" -H "Authorization: Bearer $token" \
+  -H 'Content-Type: application/json' -d '{"password":"SmokeTest123"}')"
+[ "$code" = "204" ] && pass "an account can be deleted, so the record can be written" \
+  || fail "deleting an account returned $code, expected 204"
+
+compose up -d --pull never --force-recreate --no-deps api >/dev/null 2>&1
+healthy || fail "the site did not come back after the API was replaced"
+if report="$(deleted_accounts)" && echo "$report" | grep -q "Accounts in the record: 1, confirmed: 1"; then
+  pass "the record outlives the container, and nothing has come back"
+else fail "after the API was replaced, the record says: $report"; fi
+
+# Taken from the guide, so that what is tested is what someone would run.
+awk '/^\*\*To restore for real/ {on=1} on && /^```bash/ {code=1; next} code && /^```/ {exit} code' \
+  "$ROOT/docs/deployment.md" | sed "s#<file>#$dump#" > "$WORK/restore.sh"
+grep -q "pg_restore.*$dump.dump" "$WORK/restore.sh" && grep -q setval "$WORK/restore.sh" \
+  || fail "the restore commands were not found in docs/deployment.md"
+# Not inside an `if`: there, bash ignores `set -e`, and a failed step would only
+# show if it was the last one.
+set +e
+(C=compose; set -e; . "$WORK/restore.sh") >"$WORK/restore.log" 2>&1
+restored=$?
+set -e
+if [ "$restored" = "0" ] && healthy; then pass "the guide's restore commands work"
+else
+  fail "the guide's restore commands failed: $(tail -5 "$WORK/restore.log")"
+  compose start api worker >/dev/null 2>&1 || true
+  healthy || true
+fi
+
+[ "$(sql "select count(*) from users where email = '$email'")" = "1" ] \
+  && [ "$(sql "select count(*) from users where email = 'lost@example.com'")" = "0" ] \
+  && pass "the database is the one from the backup" || fail "the backup was not what was restored"
+if report="$(deleted_accounts)"; then
+  fail "the command says nothing came back, but an account did: $report"
+elif echo "$report" | grep -A1 "DELETED ACCOUNTS THAT ARE BACK" | grep -q "$key" \
+  && ! echo "$report" | grep -q WARNING; then
+  pass "the deleted account that came back is listed"
+else fail "the deleted account that came back is not listed: $report"; fi
+next="$(sql "insert into users (email, hashed_password, subscription_status) values ('next@example.com', 'x', 'free') returning id")"
+[ "$next" -gt "$highest" ] && pass "no account number is used again ($highest, then $next)" \
+  || fail "account number $next was used again"
+
 # Last, because it stops the worker. Docker asks with SIGTERM and kills after
 # the grace period; 137 means it had to, and what the worker had not stored yet
 # was lost. `docker stop` is what a deploy does.

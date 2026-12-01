@@ -47,6 +47,11 @@ services:
       # does not interrupt one.
       ANALYSIS_WORKER_INLINE: "false"
       ENVIRONMENT: production
+      DELETION_RECORD_DIR: /records
+    # The record of deleted accounts. Not with the database or its backups, so
+    # that a restore does not touch it. Never remove this volume.
+    volumes:
+      - records:/records
     expose:
       - "8000"
     networks:
@@ -160,4 +165,5 @@ networks:
     name: ${EDGE_NETWORK:-edge}
 
 volumes:
+  records:
   pgdata:

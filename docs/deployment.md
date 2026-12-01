@@ -162,6 +162,7 @@ Read from `.env.prod`. The app refuses to start without the ones marked Yes.
 | `PROVIDER_PREMIUM_RESERVE` | No | `100` | How many of them are kept for premium accounts |
 | `PROVIDER_USAGE_WARN_PERCENT` | No | `80` | Log a warning when this share has been used |
 | `PROVIDER_USAGE_FLUSH_SECONDS` | No | `5` | How often each process stores its counts |
+| `DELETION_RECORD_DIR` | Set by the compose file | -- | Where the record of deleted accounts is kept. Without it, no account can be deleted in production |
 | `ALERT_SWEEP_MINUTES` | No | `60` | How often watchlists are checked for alerts. The compose file sets 0 on the worker so only the API sweeps |
 | `LOG_LEVEL` | No | `INFO` | |
 | `REDIS_URL` | No | -- | Not needed with one API process |
@@ -277,12 +278,26 @@ Only `backup.sh` knows where the database is, so these commands need `PGHOST` an
 
 **Do not skip the `setval`, and run it before starting the site.** A restore also puts back PostgreSQL's counter for account numbers. Without this, a new account gets the number of one made after the backup, which is now missing. Stripe's events are now matched by a random key, which is never used again, and never by the number. But versions from before the key use the number, so if you roll back to one, the new account could be given **someone else's premium and billing page** (#142). Logs use the number too. The new numbers come from the time, so that a second restore of the same backup does not use the first one's numbers again. Stripe sends an event again for a while if the site does not answer, so stopping it for this is safe.
 
-CI takes a dump and restores it on every run, as part of the smoke test.
+CI takes a dump and restores it on every run, as part of the smoke test. It also runs **the commands above, taken from this guide**, against the real images, and checks that a deleted account that came back is listed and that no account number is used again. So keep the line "To restore for real" with its code block just below it.
+
+**Never remove the `records` volume** (`docker compose down -v` does). Without it, nothing shows which accounts were deleted. If the app cannot write to it, no account can be deleted. It is on this server only, so it is lost with the server (#32).
 
 **Restoring a backup brings back accounts that were deleted after it was made**, and their data with them. Accounts made after the backup are missing, though their owners may still be paying. So after a restore:
 
 1. Check that the `setval` above was run before the site started. If not, stop the site: new accounts may have numbers that were used before.
-2. Save the API's log from before the restore, if there still is one: each deploy replaces it. `Account deleted: user <id>` is the only record of which accounts came back. **Do not delete accounts by these numbers.** If numbers have been used again, that could delete the wrong person's account, and it does not cancel anything at Stripe. There is no safe way to do it yet (#142).
+2. See which deleted accounts came back:
+
+   ```bash
+   $C exec api python -m app.manage deleted-accounts
+   ```
+
+   It compares the accounts' random keys with a record of deleted accounts. The record is in storage of its own (the `records` volume), which a restore does not touch. The command changes nothing, and ends with an error if anything needs looking into.
+   - **"Deleted accounts that are back"** were deleted, and the restore brought them back. **There is no safe tool to delete them again yet.** Do not delete rows by hand, because that cancels nothing at Stripe.
+   - **"Unconfirmed"** accounts may never have been deleted, because the server may have stopped in between. Check each one.
+   - **A warning about other keys** means that the backup may be from before account keys (#144). Then every account has a new key, and deleted ones could be back **without being listed**.
+   - **"Record kept since"** is when the record began. Accounts deleted before that are not in it. If this date is later than you expect, the record was lost.
+
+   **Never delete an account by its number**, such as one from a log.
 3. Compare the subscriptions in Stripe with the accounts. The app never cancels one only because its account is missing.
 
 The site tells people that copies in backups are deleted as newer ones replace them, normally within 60 days. Change that text (`DeleteAccount.tsx` and `account-deleted/page.tsx`) if backups are kept for longer. Both limits only apply when new backups are made: if backups stop, old copies stay.
