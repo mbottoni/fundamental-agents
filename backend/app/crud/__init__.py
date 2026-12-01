@@ -1,14 +1,11 @@
 from .crud_user import (
     get_user_by_email,
     get_user_by_id,
-    get_user_by_stripe_customer_id,
     create_user,
     verify_user_email,
     reset_user_password,
     set_user_password,
     end_user_sessions,
-    update_user_subscription,
-    deactivate_subscription_by_stripe_id,
     count_user_analyses_today,
 )
 from .crud_session import end_session, renew_session, session_exists, start_session

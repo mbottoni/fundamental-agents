@@ -27,11 +27,6 @@ def get_user_by_id(db: Session, user_id: int) -> Optional[User]:
     return db.query(User).filter(User.id == user_id).first()
 
 
-def get_user_by_stripe_customer_id(db: Session, stripe_customer_id: str) -> Optional[User]:
-    """Retrieve a user by their Stripe customer ID."""
-    return db.query(User).filter(User.stripe_customer_id == stripe_customer_id).first()
-
-
 def create_user(db: Session, user: UserCreate) -> User:
     """Create a new user with a hashed password."""
     hashed_password = get_password_hash(user.password)
@@ -112,35 +107,6 @@ def end_user_sessions(db: Session, user: User) -> None:
     db.commit()
     db.refresh(user)
     logger.info("Every session ended for user %d", user.id)
-
-
-def update_user_subscription(
-    db: Session, user_id: int, stripe_customer_id: str, status: str
-) -> Optional[User]:
-    """Update a user's Stripe subscription details."""
-    user = get_user_by_id(db, user_id)
-    if not user:
-        logger.warning("Cannot update subscription: user %d not found", user_id)
-        return None
-    user.stripe_customer_id = stripe_customer_id
-    user.subscription_status = status
-    db.commit()
-    db.refresh(user)
-    logger.info("Updated subscription for user %d: status=%s", user_id, status)
-    return user
-
-
-def deactivate_subscription_by_stripe_id(db: Session, stripe_customer_id: str) -> Optional[User]:
-    """Deactivate a subscription by Stripe customer ID."""
-    user = get_user_by_stripe_customer_id(db, stripe_customer_id)
-    if not user:
-        logger.warning("Cannot deactivate: no user with stripe_customer_id %s", stripe_customer_id)
-        return None
-    user.subscription_status = "cancelled"
-    db.commit()
-    db.refresh(user)
-    logger.info("Subscription deactivated for user %d (stripe: %s)", user.id, stripe_customer_id)
-    return user
 
 
 def count_user_analyses_today(db: Session, user_id: int) -> int:

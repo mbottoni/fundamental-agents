@@ -1,9 +1,10 @@
 """
-Tests for the Stripe integration — the money path, previously untested.
+Stripe's signature check on events, and the requests users make to Stripe.
 
-Signature verification is stubbed (that is Stripe's code, not ours); what is
-tested is what the app does with an event once it is trusted.
+What is done with a signed event is in test_stripe_events.py.
 """
+
+import logging
 
 import pytest
 import stripe
@@ -11,25 +12,6 @@ from fastapi.testclient import TestClient
 
 from app import crud
 from app.api.v1 import endpoints_stripe
-
-
-@pytest.fixture
-def deliver(client: TestClient, monkeypatch):
-    """Deliver a webhook event as though Stripe had signed it."""
-
-    def _deliver(event_type: str, obj: dict):
-        monkeypatch.setattr(
-            endpoints_stripe.stripe.Webhook,
-            "construct_event",
-            lambda payload, sig_header, secret: {"type": event_type, "data": {"object": obj}},
-        )
-        return client.post(
-            "/api/v1/stripe/webhook",
-            json={},
-            headers={"stripe-signature": "test-signature"},
-        )
-
-    return _deliver
 
 
 class TestWebhookSecurity:
@@ -59,95 +41,6 @@ class TestWebhookSecurity:
             "/api/v1/stripe/webhook", json={}, headers={"stripe-signature": "sig"}
         )
         assert response.status_code == 400
-
-
-class TestCheckoutCompleted:
-    def test_subscription_is_activated(self, deliver, db, test_user):
-        user = crud.get_user_by_email(db, test_user["email"])
-        assert user.subscription_status == "free"
-
-        response = deliver(
-            "checkout.session.completed",
-            {"client_reference_id": str(user.id), "customer": "cus_123"},
-        )
-        assert response.status_code == 200
-
-        db.refresh(user)
-        assert user.subscription_status == "active"
-        assert user.stripe_customer_id == "cus_123"
-
-    def test_a_non_numeric_reference_does_not_500(self, deliver, test_user):
-        """
-        A 500 makes Stripe retry the delivery indefinitely, so bad input has to
-        be acknowledged rather than raised.
-        """
-        response = deliver(
-            "checkout.session.completed",
-            {"client_reference_id": "not-a-number", "customer": "cus_123"},
-        )
-        assert response.status_code == 200
-        assert response.json()["status"] == "ignored"
-
-    def test_an_unknown_user_is_ignored(self, deliver, test_user):
-        response = deliver(
-            "checkout.session.completed",
-            {"client_reference_id": "999999", "customer": "cus_123"},
-        )
-        assert response.status_code == 200
-        assert response.json()["status"] == "ignored"
-
-    def test_missing_customer_is_ignored(self, deliver, db, test_user):
-        user = crud.get_user_by_email(db, test_user["email"])
-        response = deliver(
-            "checkout.session.completed", {"client_reference_id": str(user.id)}
-        )
-        assert response.status_code == 200
-        db.refresh(user)
-        assert user.subscription_status == "free"
-
-
-class TestSubscriptionLifecycle:
-    def _activate(self, deliver, db, test_user) -> object:
-        user = crud.get_user_by_email(db, test_user["email"])
-        deliver(
-            "checkout.session.completed",
-            {"client_reference_id": str(user.id), "customer": "cus_123"},
-        )
-        db.refresh(user)
-        return user
-
-    def test_cancellation_deactivates(self, deliver, db, test_user):
-        user = self._activate(deliver, db, test_user)
-
-        deliver("customer.subscription.deleted", {"customer": "cus_123"})
-        db.refresh(user)
-        assert user.subscription_status != "active"
-
-    def test_failed_payment_suspends_access(self, deliver, db, test_user):
-        """
-        A failed payment used to only write a log line, leaving premium access
-        in place indefinitely.
-        """
-        user = self._activate(deliver, db, test_user)
-
-        deliver("invoice.payment_failed", {"customer": "cus_123"})
-        db.refresh(user)
-        assert user.subscription_status == "past_due"
-
-    def test_recovered_payment_restores_access(self, deliver, db, test_user):
-        user = self._activate(deliver, db, test_user)
-        deliver("invoice.payment_failed", {"customer": "cus_123"})
-
-        deliver("invoice.payment_succeeded", {"customer": "cus_123"})
-        db.refresh(user)
-        assert user.subscription_status == "active"
-
-    def test_events_for_unknown_customers_are_harmless(self, deliver, test_user):
-        assert deliver("invoice.payment_failed", {"customer": "cus_nobody"}).status_code == 200
-        assert deliver("customer.subscription.deleted", {"customer": "cus_nobody"}).status_code == 200
-
-    def test_unhandled_event_types_are_acknowledged(self, deliver):
-        assert deliver("customer.updated", {"customer": "cus_123"}).status_code == 200
 
 
 class TestCheckoutSession:
@@ -199,3 +92,90 @@ class TestCancelSubscription:
     def test_without_a_customer_id_it_reports_no_subscription(self, client: TestClient, auth_headers):
         response = client.post("/api/v1/stripe/cancel-subscription", headers=auth_headers)
         assert response.status_code == 400
+
+
+class TestASecondSubscription:
+    @pytest.fixture
+    def checkout(self, client, auth_headers, db, monkeypatch):
+        monkeypatch.setattr(endpoints_stripe.settings, "STRIPE_PREMIUM_PRICE_ID", "price_123")
+        session = type("S", (), {"id": "cs_1", "url": "https://checkout.stripe.com/1"})()
+        monkeypatch.setattr(
+            endpoints_stripe.stripe.checkout.Session, "create", lambda **kwargs: session
+        )
+        user = crud.get_user_by_email(db, "test@example.com")
+
+        def start(subscription_id, status) -> int:
+            user.stripe_subscription_id, user.subscription_status = subscription_id, status
+            db.commit()
+            return client.post(
+                "/api/v1/stripe/create-checkout-session", headers=auth_headers
+            ).status_code
+
+        return start
+
+    @pytest.mark.parametrize(
+        "status", ["active", "past_due", "unpaid", "paused", "incomplete"]
+    )
+    def test_it_is_refused_while_the_first_has_not_ended(self, checkout, status):
+        assert checkout("sub_1", status) == 409
+
+    def test_it_is_allowed_after_the_first_has_ended(self, checkout):
+        assert checkout("sub_1", "cancelled") == 200
+
+    def test_premium_by_address_is_not_a_subscription(self, checkout):
+        assert checkout(None, "active") == 200
+
+
+class TestPortal:
+    def test_requires_authentication(self, client: TestClient):
+        assert client.post("/api/v1/stripe/portal-session").status_code == 401
+
+    def test_it_needs_a_customer(self, client, auth_headers):
+        response = client.post("/api/v1/stripe/portal-session", headers=auth_headers)
+        assert response.status_code == 400
+
+    @pytest.fixture
+    def customer(self, db, auth_headers):
+        user = crud.get_user_by_email(db, "test@example.com")
+        user.stripe_customer_id = "cus_mine"
+        db.commit()
+
+    def test_it_opens_the_users_own_page(self, client, auth_headers, customer, monkeypatch):
+        asked = {}
+
+        def create(**kwargs):
+            asked.update(kwargs)
+            return type("S", (), {"url": "https://billing.stripe.com/p/1"})()
+
+        monkeypatch.setattr(endpoints_stripe.stripe.billing_portal.Session, "create", create)
+        response = client.post("/api/v1/stripe/portal-session", headers=auth_headers)
+        assert response.json() == {"url": "https://billing.stripe.com/p/1"}
+        assert asked["customer"] == "cus_mine"
+        assert asked["return_url"].endswith("/account")
+
+
+@pytest.mark.parametrize("path", ["create-checkout-session", "cancel-subscription", "portal-session"])
+def test_stripes_message_is_neither_logged_nor_shown(
+    client, auth_headers, db, monkeypatch, caplog, path
+):
+    """It can hold an email address, such as "Invalid email address: ..."."""
+    monkeypatch.setattr(endpoints_stripe.settings, "STRIPE_PREMIUM_PRICE_ID", "price_123")
+    crud.get_user_by_email(db, "test@example.com").stripe_customer_id = "cus_mine"
+    db.commit()
+
+    def fail(*args, **kwargs):
+        raise stripe.InvalidRequestError(
+            "Invalid email address: private@example.com", param="x", code="email_invalid"
+        )
+
+    for resource, method in (
+        (stripe.checkout.Session, "create"),
+        (stripe.Subscription, "list"),
+        (stripe.billing_portal.Session, "create"),
+    ):
+        monkeypatch.setattr(resource, method, fail)
+    with caplog.at_level(logging.DEBUG, logger="stock_analyzer"):
+        response = client.post(f"/api/v1/stripe/{path}", headers=auth_headers)
+    assert response.status_code == 502
+    assert "email_invalid" in caplog.text
+    assert "private@example.com" not in caplog.text + response.text

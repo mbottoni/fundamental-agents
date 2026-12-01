@@ -114,6 +114,7 @@ def users(client, db, test_user):
     mine = crud.get_user_by_email(db, test_user["email"])
     theirs = crud.get_user_by_email(db, OTHER["email"])
     mine.stripe_customer_id, theirs.stripe_customer_id = "cus_mine", "cus_theirs"
+    mine.stripe_subscription_id = "sub_mine"
     db.commit()
     # Theirs first, so that a query without a user would find it first.
     fill(db, theirs, "THEIRS", 41)
@@ -152,7 +153,7 @@ def test_it_has_no_secrets(client, db, test_user, users):
     text = download(client, tokens).text
     (session_id,) = db.execute(select(SignInSession.id)).scalars()
     secrets = [tokens["access_token"], tokens["refresh_token"], session_id]
-    for secret in (user.hashed_password, "cus_mine", *secrets):
+    for secret in (user.hashed_password, "cus_mine", "sub_mine", *secrets):
         assert secret not in text
     for name in ("hashed_password", "token_version", "stripe_customer_id", "locked_by"):
         assert name not in text
