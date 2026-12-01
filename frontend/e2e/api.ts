@@ -8,6 +8,7 @@ import { expect, type Page, type Route } from '@playwright/test';
 import type {
   AccountSubscription,
   AnalysisJob,
+  AnalysisJobProgress,
   ChartData,
   CompanyRating,
   Portfolio,
@@ -523,7 +524,8 @@ export class FakeApi {
           report_id: check === 'complete' ? report.id : null,
           error_message: check === 'failed' ? 'No statements were found.' : null,
         };
-        return [200, this.job];
+        const found: AnalysisJobProgress = { ...this.job, steps: [], progress: '1.0' };
+        return [200, found];
       }
       case 'GET /reports/7':
         return [200, report];

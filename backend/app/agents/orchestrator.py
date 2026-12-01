@@ -27,6 +27,7 @@ from .. import crud, models
 from ..core import sec
 from ..core.sec_statements import Statements
 from ..core.tickers import normalise_ticker
+from ..services.analysis_steps import StepLog
 from . import sec_report
 from .data_gathering_agent import NOT_IN_PLAN, PROVIDER_ERROR, DataGatheringAgent
 from .earnings_agent import EarningsAgent
@@ -333,24 +334,30 @@ class Orchestrator:
         """
         # Kept, because the job can be deleted with its account at any time.
         job_id = job.id
+        steps = StepLog(db, job_id, attempt=job.attempts)
         logger.info("Starting analysis for %s (job %d)", self.ticker, job_id)
 
         try:
             if crud.update_job_status(db, job_id=job_id, status="gathering_data") is None:
                 raise JobDeleted()
+            steps.begin("filings")
             statements = self._statements()
 
             if crud.update_job_status(db, job_id=job_id, status="analyzing") is None:
                 raise JobDeleted()
             today = datetime.now(timezone.utc).date()
             # The ratings page's spelling, because the report links to it.
-            made = sec_report.build(normalise_ticker(self.ticker), statements, today)
+            made = sec_report.build(
+                normalise_ticker(self.ticker), statements, today, begin=steps.begin
+            )
 
             if crud.update_job_status(db, job_id=job_id, status="generating_report") is None:
                 raise JobDeleted()
             report_id = crud.create_report(
                 db, content=made.content, job_id=job_id, chart_data=made.chart_data,
             ).id
+            # Before the status, so that a finished job has all its steps.
+            steps.finish()
             crud.update_job_status(db, job_id=job_id, status="complete")
 
             logger.info(
@@ -369,6 +376,7 @@ class Orchestrator:
                 self.ticker, job_id, e,
                 exc_info=True,
             )
+            steps.finish(failed=True)
             crud.update_job_status(
                 db, job_id=job_id, status="failed", error_message=self._failure_message(e),
             )

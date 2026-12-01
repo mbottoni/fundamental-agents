@@ -101,7 +101,7 @@ class TestOtherCurrencies:
 class TestPrivacy:
     def test_it_cannot_be_given_a_price(self):
         assert list(inspect.signature(sec_report.build).parameters) == [
-            "ticker", "statements", "today",
+            "ticker", "statements", "today", "begin",
         ]
 
     def test_it_holds_no_price_and_no_call(self):

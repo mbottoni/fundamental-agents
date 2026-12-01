@@ -1,6 +1,6 @@
 import api from '@/lib/api';
 import { isTemporary } from '@/lib/errors';
-import type { AnalysisJob } from '@/types';
+import type { AnalysisJob, AnalysisJobProgress } from '@/types';
 
 /**
  * The shortest time between the starts of two checks. The server usually waits
@@ -38,9 +38,9 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 /**
  * Follow an analysis until it finishes.
  *
- * Each check tells the server which status the page has, and the server
- * answers when that changes or after a few seconds. So a change shows soon
- * after it happens, with few requests and no connection left open.
+ * Each check tells the server which status and steps the page has, and the
+ * server answers when one changes or after a few seconds. So a change shows
+ * soon after it happens, with few requests and no connection left open.
  *
  * A check that fails for now, such as a 502 during a deploy, says nothing
  * about the analysis, so it keeps going.
@@ -48,10 +48,12 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 export async function followAnalysis(
   started: AnalysisJob,
   signal: AbortSignal,
-  onChange: (job: AnalysisJob) => void
+  onChange: (job: AnalysisJobProgress) => void
 ): Promise<Outcome> {
   const giveUpAt = Date.now() + TIMEOUT_MS;
   let known = started;
+  // Not known until the first answer, and never with an older server.
+  let seen: string | undefined;
 
   while (!signal.aborted) {
     if (known.status === 'complete' || known.status === 'failed') {
@@ -61,13 +63,14 @@ export async function followAnalysis(
 
     const asked = Date.now();
     try {
-      const { data } = await api.get<AnalysisJob>(`/analysis/${known.id}`, {
-        params: { wait_while: known.status },
+      const { data } = await api.get<AnalysisJobProgress>(`/analysis/${known.id}`, {
+        params: { wait_while: known.status, seen },
         signal,
       });
       if (signal.aborted) break;
-      const changed = data.status !== known.status;
+      const changed = data.status !== known.status || data.progress !== seen;
       known = data;
+      seen = data.progress;
       if (changed) onChange(data);
       // Straight back to the top, so a finished analysis is not held up.
       if (data.status === 'complete' || data.status === 'failed') continue;

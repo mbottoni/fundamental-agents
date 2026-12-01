@@ -147,7 +147,7 @@ export interface paths {
         };
         /**
          * Get Job Status
-         * @description Get the current status of an analysis job.
+         * @description Get the current status of an analysis job, and its steps.
          *
          *     With `wait_while`, a change is answered soon after it happens, so a page
          *     can follow a job with few requests. `async`, so that waiting does not use
@@ -1191,6 +1191,65 @@ export interface components {
             ticker: string;
         };
         /**
+         * AnalysisJobProgress
+         * @description One job, with what its newest try has really done so far.
+         */
+        AnalysisJobProgress: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error Message */
+            error_message?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Progress
+             * @description Changes when a step does. Send it back as `seen`.
+             */
+            progress: string;
+            /** Report Id */
+            report_id?: number | null;
+            /** Status */
+            status: string;
+            /**
+             * Steps
+             * @description In the order they ran. Empty while the job waits, for a report that was already on file, and for older jobs.
+             */
+            steps: components["schemas"]["AnalysisStep"][];
+            /** Ticker */
+            ticker: string;
+            /** User Id */
+            user_id: number;
+        };
+        /**
+         * AnalysisStep
+         * @description Something an analysis really did, or is doing now.
+         */
+        AnalysisStep: {
+            /**
+             * Ended At
+             * @description Empty while it runs, and when its worker stopped without saying so.
+             */
+            ended_at?: string | null;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "filings" | "business" | "value" | "figures" | "report";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "working" | "done" | "failed";
+        };
+        /**
          * Assumptions
          * @description Fractions, so 0.09 is 9%.
          */
@@ -2224,6 +2283,8 @@ export interface operations {
             query?: {
                 /** @description A status. While the job still has it, wait a few seconds for it to change before answering. A finished job is always answered straight away. */
                 wait_while?: string | null;
+                /** @description Only with `wait_while`: the `progress` of the last answer. A change to the job's steps then ends the wait too. */
+                seen?: string | null;
             };
             header?: never;
             path: {
@@ -2239,7 +2300,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AnalysisJob"];
+                    "application/json": components["schemas"]["AnalysisJobProgress"];
                 };
             };
             /** @description Validation Error */

@@ -15,6 +15,7 @@ import pytest
 from app import crud, models
 from app.api.v1 import endpoints_analysis
 from app.core import shutdown
+from app.services.analysis_steps import StepLog
 from tests.conftest import TEST_ENGINE
 from tests.test_shared_reuse import _register
 
@@ -34,9 +35,11 @@ def job(client, auth_headers) -> int:
     return response.json()["id"]
 
 
-def ask(client, headers, job, wait_while=None):
+def ask(client, headers, job, wait_while=None, seen=None):
     """The answer, and how long it took."""
     params = {"wait_while": wait_while} if wait_while else {}
+    if seen is not None:
+        params["seen"] = seen
     started = time.monotonic()
     response = client.get(f"/api/v1/analysis/{job}", params=params, headers=headers)
     return response, time.monotonic() - started
@@ -101,6 +104,50 @@ def test_there_is_no_wait_when_there_is_nothing_to_wait_for(
     response, _ = ask(client, auth_headers, job, known)
     assert response.json()["status"] == now
     assert looks == [now]
+
+
+@pytest.fixture
+def step_starts(db, job, monkeypatch, looks):
+    """A step starts after the third look. The status stays the same."""
+    look = endpoints_analysis._own_job
+
+    def look_then_start(*args):
+        found = look(*args)
+        if len(looks) == 3:
+            StepLog(db, job, attempt=0).begin("filings")
+        return found
+
+    crud.update_job_status(db, job_id=job, status="analyzing")
+    monkeypatch.setattr(endpoints_analysis, "_own_job", look_then_start)
+
+
+def test_a_change_of_step_ends_the_wait(
+    client, auth_headers, job, monkeypatch, looks, step_starts
+):
+    monkeypatch.setattr(endpoints_analysis, "MAX_WAIT_SECONDS", 30)
+    response, took = ask(client, auth_headers, job, "analyzing", seen="0.0")
+    answer = response.json()
+    assert [step["name"] for step in answer["steps"]] == ["filings"]
+    assert answer["progress"] == "0.1"
+    assert looks == ["analyzing"] * 4
+    assert took < 15
+
+
+def test_a_page_that_does_not_know_about_steps_waits_for_the_status(
+    client, auth_headers, job, looks, step_starts
+):
+    response, took = ask(client, auth_headers, job, "analyzing")
+    assert response.json()["progress"] == "0.1"
+    assert took >= 0.6
+    assert len(looks) > 4
+
+
+def test_steps_already_seen_do_not_end_the_wait(client, auth_headers, db, job, looks):
+    crud.update_job_status(db, job_id=job, status="analyzing")
+    StepLog(db, job, attempt=0).begin("filings")
+    _, took = ask(client, auth_headers, job, "analyzing", seen="0.1")
+    assert took >= 0.6
+    assert len(looks) > 1
 
 
 def test_another_users_job_is_refused_without_a_wait(client, job):

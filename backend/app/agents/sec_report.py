@@ -13,6 +13,7 @@ figure that was not found is shown as not available, never as 0.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Any, Optional
@@ -166,10 +167,18 @@ def _value_section(value: rating.EstimatedValue, currency: Optional[str]) -> str
     return "\n\n".join(["## Estimated Value", *lines])
 
 
-def build(ticker: str, statements: Statements, today: date) -> SecReport:
+def build(
+    ticker: str,
+    statements: Statements,
+    today: date,
+    begin: Callable[[str], None] = lambda step: None,
+) -> SecReport:
     """
     The report for a company with statements. One that cannot be rated still
     gets its figures, and the reason.
+
+    `begin` is told the name of each step just before it runs. The report does
+    not depend on it.
     """
     if not statements.income_statement:
         raise ValueError("There are no statements to report on.")
@@ -178,10 +187,14 @@ def build(ticker: str, statements: Statements, today: date) -> SecReport:
     currency = statements.currency
     year_end = statements.income_statement[0]["date"]
     form = statements.form or "annual report"
+    begin("business")
     business = rating.rate_business(statements, today)
+    begin("value")
     value = rating.estimate_value(statements, today)
+    begin("figures")
     groups = rating.measure(statements)
     history = _history(statements)
+    begin("report")
 
     def percent_bars(heading: str) -> list[dict[str, Any]]:
         """One of the tables above as bars, which are in percent."""
