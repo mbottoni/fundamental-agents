@@ -6,6 +6,7 @@
  */
 import { expect, type Page, type Route } from '@playwright/test';
 import type {
+  AccountSubscription,
   AnalysisJob,
   ChartData,
   CompanyRating,
@@ -291,6 +292,10 @@ export class FakeApi {
   /** The only refresh token that works. Each works once. */
   private refreshToken = 'good-refresh';
   private issued = 0;
+  /** The plan and subscriptions on the Account page. */
+  subscription: AccountSubscription = { plan: 'free', by_address: false, pages: [] };
+  /** What each request for one of Stripe's pages asked for. */
+  readonly portals: unknown[] = [];
   /** What the user's watchlist has noticed. */
   alerts = alerts;
   /** Analyses from before the test. */
@@ -306,6 +311,7 @@ export class FakeApi {
   /** The status each check of the analysis said the page already had. */
   readonly waits: (string | null)[] = [];
   private readonly unexpected: string[] = [];
+  private site = '';
   private job: AnalysisJob | null = null;
   private registered: { email: string; password: string } | null = null;
   private readonly held = new Map<string, Promise<void>>();
@@ -378,6 +384,7 @@ export class FakeApi {
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
 
+    this.site = request.frame().url();
     const url = new URL(request.url());
     const path = url.pathname.replace(/^.*\/api\/v1/, '');
     const name = `${request.method()} ${path}`;
@@ -463,6 +470,12 @@ export class FakeApi {
           : [400, { detail: 'Invalid or expired verification link.' }];
       case 'GET /auth/me':
         return [200, user];
+      case 'GET /stripe/subscription':
+        return [200, this.subscription];
+      case 'POST /stripe/portal-session':
+        this.portals.push(JSON.parse(body));
+        // Not Stripe's real address, so that a test can never reach it.
+        return [200, { url: new URL('/login?from=stripe', this.site).href }];
       case 'GET /auth/export':
         return [200, { account: { email: EMAIL }, holdings: [{ ticker: 'AAPL' }] }];
       case 'GET /alerts/':

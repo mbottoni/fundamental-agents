@@ -16,6 +16,10 @@ type Schemas = components['schemas'];
 export type User = Schemas['User'];
 export type PasswordChange = Schemas['PasswordChange'];
 export type Token = Schemas['Token'];
+export type AccountSubscription = Schemas['AccountSubscription'];
+export type BillingPage = Schemas['BillingPage'];
+export type SubscriptionView = Schemas['SubscriptionView'];
+export type PortalSession = Schemas['PortalSession'];
 
 // --- Auth (client-side shapes; the token response is not modelled server-side) ---
 export interface LoginResponse {

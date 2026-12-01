@@ -20,6 +20,7 @@ from ..core.config import logger
 from ..models.stripe_event import StripeEvent
 from ..models.stripe_subscription import StripeSubscription
 from ..models.user import User
+from ..schemas.subscription import BillingPage, SubscriptionView
 
 # Stripe's library waits 80 seconds by default. An account is locked for as
 # long as this takes, and Stripe sends the event again after an error.
@@ -81,6 +82,43 @@ def unfinished(db: Session, user: User) -> list[str]:
         ended = user.subscription_status == "cancelled"
         saved[user.stripe_subscription_id] = "canceled" if ended else "unknown"
     return [stripe_id for stripe_id, status in saved.items() if status not in ENDED]
+
+
+def billing_pages(db: Session, user: User) -> list[BillingPage]:
+    """
+    Stripe's pages for an account: one for each customer with a subscription
+    that has not ended, or else the one for past payments. Does not ask Stripe.
+    """
+    waiting = unfinished(db, user)
+    rows = (
+        db.query(StripeSubscription)
+        .filter(StripeSubscription.user_id == user.id, StripeSubscription.stripe_id.in_(waiting))
+        .order_by(StripeSubscription.id)
+        .all()
+    )
+    pages: dict[Optional[str], BillingPage] = {}
+    for row in rows:
+        page = pages.setdefault(
+            row.customer_id, BillingPage(subscription=row.id, subscriptions=[])
+        )
+        page.subscriptions.append(SubscriptionView(status=row.status, period_end=row.period_end))
+
+    without_a_row = set(waiting) - {row.stripe_id for row in rows}
+    if without_a_row or (not pages and user.stripe_customer_id):
+        page = pages.setdefault(user.stripe_customer_id, BillingPage(subscriptions=[]))
+        page.subscriptions += [SubscriptionView(status="unknown") for _ in without_a_row]
+    return list(pages.values())
+
+
+def customer_for(db: Session, user: User, subscription: Optional[int]) -> Optional[str]:
+    """The Stripe customer whose page to open, if it is this account's."""
+    if subscription is None:
+        return user.stripe_customer_id
+    return (
+        db.query(StripeSubscription.customer_id)
+        .filter(StripeSubscription.id == subscription, StripeSubscription.user_id == user.id)
+        .scalar()
+    )
 
 
 def _id(value: Any) -> Optional[str]:

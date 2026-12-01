@@ -29,3 +29,10 @@ from .rating import (
 )
 from .report import Report
 from .watchlist import WatchlistItem, WatchlistItemCreate, WatchlistItemUpdate
+from .subscription import (
+    AccountSubscription,
+    BillingPage,
+    PortalRequest,
+    PortalSession,
+    SubscriptionView,
+)

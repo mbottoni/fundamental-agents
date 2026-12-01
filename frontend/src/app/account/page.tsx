@@ -7,6 +7,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/hooks/useAuth';
 import AppNav from '@/components/AppNav';
 import RequireAuth from '@/components/RequireAuth';
+import SubscriptionCard from '@/components/SubscriptionCard';
 import type { PasswordChange } from '@/types';
 
 function PasswordForm() {
@@ -216,6 +217,10 @@ function AccountContent() {
           <h1 className="text-3xl font-bold">Your account</h1>
           <p className="text-gray-400 mt-2 break-words">Signed in as {user?.email}</p>
         </div>
+        <section className="glass-card p-6">
+          <h2 className="text-xl font-semibold mb-2">Your plan</h2>
+          <SubscriptionCard />
+        </section>
         <section className="glass-card p-6">
           <h2 className="text-xl font-semibold mb-4">Change your password</h2>
           <PasswordForm />
