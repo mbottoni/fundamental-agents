@@ -265,16 +265,25 @@ The first dump after a brand-new deploy can be of an empty database, taken befor
 
 ```bash
 $C stop api worker
-$C exec backup sh -c 'dropdb app && createdb app && pg_restore --no-owner -d app /backups/<file>.dump'
+$C exec -e PGHOST=db -e PGUSER=app backup sh -c 'dropdb app && createdb app && pg_restore --no-owner -d app /backups/<file>.dump'
+$C exec -T -e PGHOST=db -e PGUSER=app backup psql -v ON_ERROR_STOP=1 -d app <<'SQL'
+SELECT setval('users_id_seq', greatest((SELECT last_value FROM users_id_seq), extract(epoch FROM now())::bigint - 1700000000));
+SQL
+# Stop here unless that printed a number in the tens of millions or more.
 $C start api worker
 ```
 
+Only `backup.sh` knows where the database is, so these commands need `PGHOST` and `PGUSER`. Stop if one of them fails.
+
+**Do not skip the `setval`, and run it before starting the site.** A restore also puts back PostgreSQL's counter for account numbers. Without this, a new account gets the number of one made after the backup, which is now missing. Stripe's events can still use that number, so the new account could be given **someone else's premium and billing page** (#142). The new numbers come from the time, so that a second restore of the same backup does not use the first one's numbers again. Stripe sends an event again for a while if the site does not answer, so stopping it for this is safe.
+
 CI takes a dump and restores it on every run, as part of the smoke test.
 
-**Restoring a backup brings back accounts that were deleted after it was made**, and their data with them. Accounts made after the backup are missing, though their owners may still be paying. Before letting anyone in after a restore:
+**Restoring a backup brings back accounts that were deleted after it was made**, and their data with them. Accounts made after the backup are missing, though their owners may still be paying. So after a restore:
 
-1. Save the API's log from before the restore. Find the lines `Account deleted: user <id>` from after the backup was made, and delete those accounts again. **Do not rely on finding them all:** the log is the only record, and each deploy replaces the container and its log. It has only ids.
-2. Compare the subscriptions in Stripe with the accounts. The app never cancels one only because its account is missing.
+1. Check that the `setval` above was run before the site started. If not, stop the site: new accounts may have numbers that were used before.
+2. Save the API's log from before the restore, if there still is one: each deploy replaces it. `Account deleted: user <id>` is the only record of which accounts came back. **Do not delete accounts by these numbers.** If numbers have been used again, that could delete the wrong person's account, and it does not cancel anything at Stripe. There is no safe way to do it yet (#142).
+3. Compare the subscriptions in Stripe with the accounts. The app never cancels one only because its account is missing.
 
 The site tells people that copies in backups are deleted as newer ones replace them, normally within 60 days. Change that text (`DeleteAccount.tsx` and `account-deleted/page.tsx`) if backups are kept for longer. Both limits only apply when new backups are made: if backups stop, old copies stay.
 
