@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import stripe
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -309,31 +310,48 @@ def _owners(db: Session, customer: str, subscription_id: str) -> set[int]:
     return {user_id for (user_id,) in known.union(linked)}
 
 
+def _with_key(db: Session, key: Any) -> set[int]:
+    """The account with this key. Its number is never accepted as one."""
+    if not isinstance(key, str) or not key:
+        return set()
+    return set(db.execute(select(User.id).where(User.account_key == key)).scalars())
+
+
+def _named_in(db: Session, metadata: dict) -> set[int]:
+    """
+    The accounts that a subscription's metadata proves it belongs to.
+
+    Both the key and the reference are random, so neither can be used again.
+    `user_id`, from before there were keys, can be: it proves nothing (#142).
+    """
+    found = _with_key(db, metadata.get("account"))
+    reference = metadata.get("checkout")
+    if isinstance(reference, str) and reference:
+        checkout = select(StripeCheckout.user_id).where(
+            StripeCheckout.reference == reference, StripeCheckout.user_id.isnot(None)
+        )
+        found |= set(db.execute(checkout).scalars())
+    return found
+
+
 def _find_user(db: Session, event: dict, customer: str, subscription_id: str) -> Optional[User]:
     owners = _owners(db, customer, subscription_id)
     if event["type"] == CHECKOUT:
-        claimed = event["data"]["object"].get("client_reference_id")
-    elif owners:
-        claimed = None
-    else:
-        # What Stripe has now, not a copy in the event. Its status is not used:
-        # the account is not locked yet.
+        owners |= _with_key(db, event["data"]["object"].get("client_reference_id"))
+    if not owners:
+        # What Stripe has now, not a copy in the event. Its status is only used
+        # to see whether it has ended: the account is not locked yet.
         found = stripe.Subscription.retrieve(subscription_id)
-        claimed = (found.get("metadata") or {}).get("user_id")
-        if claimed is None or found["status"] in ENDED:
-            # Nothing to do with this site, or nothing left to do, such as one
-            # that was cancelled to delete its account.
+        metadata = found.get("metadata") or {}
+        if found["status"] in ENDED:
+            # Nothing left to do, such as after one was cancelled to delete its
+            # account.
             return None
-
-    if claimed is not None or not owners:
-        try:
-            user = db.get(User, int(claimed))
-        except (TypeError, ValueError):
-            user = None
-        if user is None:
-            logger.error("Stripe event %s has no account we know", event["id"])
-            return None
-        owners.add(user.id)
+        owners = _named_in(db, metadata)
+        if not owners:
+            if event["type"] == CHECKOUT or {"account", "checkout", "user_id"} & set(metadata):
+                logger.error("Stripe event %s has no account we can be sure of", event["id"])
+            return None  # or it has nothing to do with this site
     if len(owners) > 1:
         # Each belongs to one account. Trying again would change nothing.
         logger.error(

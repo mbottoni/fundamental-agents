@@ -9,6 +9,7 @@ import asyncio
 import itertools
 import logging
 import threading
+import uuid
 from datetime import datetime, timezone
 
 import pytest
@@ -16,6 +17,7 @@ import stripe
 
 from app import crud
 from app.api.v1 import endpoints_stripe
+from app.models.stripe_checkout import StripeCheckout
 from app.models.stripe_event import StripeEvent
 from app.models.stripe_subscription import StripeSubscription
 from app.services import subscriptions
@@ -86,7 +88,7 @@ def deliver(client, monkeypatch, made_up):
 def checkout(user, subscription="sub_1", customer="cus_1") -> tuple[str, dict]:
     return "checkout.session.completed", {
         "id": "cs_1",
-        "client_reference_id": str(user.id),
+        "client_reference_id": user.account_key,
         "customer": customer,
         "subscription": subscription,
         "customer_details": {"email": "private@example.com", "name": "Private Name"},
@@ -249,7 +251,7 @@ class TestWhoseItIs:
     def two(self, deliver, made_up, db, subscribed):
         made_up.has(
             "sub_2", "active", customer="cus_2", created=200,
-            metadata={"user_id": str(subscribed.id)},
+            metadata={"account": subscribed.account_key},
         )  # fmt: skip
         deliver(*checkout(subscribed, "sub_2", "cus_2"))
         db.refresh(subscribed)
@@ -309,15 +311,123 @@ class TestWhoseItIs:
     def test_an_event_before_its_checkout_finds_the_account(
         self, deliver, made_up, db, user, event
     ):
-        made_up.has("sub_7", "active", customer="cus_7", metadata={"user_id": str(user.id)})
+        made_up.has("sub_7", "active", customer="cus_7", metadata={"account": user.account_key})
         deliver(*event("paid" if event is invoice else "created", "sub_7", "cus_7"))
         db.refresh(user)
         assert (user.subscription_status, user.stripe_customer_id) == ("active", "cus_7")
 
+    @pytest.mark.parametrize("event_is_checkout", [True, False])
+    @pytest.mark.parametrize(
+        "extra", [{}, {"checkout": "no-such-reference"}, {"account": "no-such-key"}]
+    )
+    def test_an_accounts_number_is_never_proof(
+        self, deliver, made_up, db, user, caplog, event_is_checkout, extra
+    ):
+        """After a restored backup, it can be someone else's number (#142)."""
+        made_up.has(
+            "sub_7", "active", customer="cus_7", metadata={"user_id": str(user.id), **extra}
+        )
+        event_type, thing = (
+            checkout(user, "sub_7", "cus_7")
+            if event_is_checkout
+            else change("created", "sub_7", "cus_7")
+        )
+        if event_is_checkout:
+            thing["client_reference_id"] = str(user.id)
+        with caplog.at_level(logging.ERROR, logger="stock_analyzer"):
+            assert deliver(event_type, thing).json() == {"status": "ignored"}
+        assert "no account we can be sure of" in caplog.text
+        db.refresh(user)
+        assert (user.subscription_status, user.stripe_customer_id) == ("free", None)
+        assert db.query(StripeSubscription).count() == 0
+
+    @pytest.mark.parametrize("event_is_checkout", [True, False])
+    def test_a_checkout_from_before_there_were_keys_is_found_by_its_reference(
+        self, deliver, made_up, db, user, event_is_checkout
+    ):
+        """Even if its number has become someone else's."""
+        db.add(StripeCheckout(reference="a-reference", session_id="cs_1", user_id=user.id))
+        db.commit()
+        made_up.has(
+            "sub_7", "active", customer="cus_7",
+            metadata={"user_id": "999999", "checkout": "a-reference"},
+        )  # fmt: skip
+        event_type, thing = (
+            checkout(user, "sub_7", "cus_7")
+            if event_is_checkout
+            else change("created", "sub_7", "cus_7")
+        )
+        if event_is_checkout:
+            thing["client_reference_id"] = "999999"
+        deliver(event_type, thing)
+        db.refresh(user)
+        assert (user.subscription_status, user.stripe_customer_id) == ("active", "cus_7")
+
+    @pytest.mark.parametrize("reference", ["no-such-reference", "", None, "their", "THEIRS", "%"])
+    def test_only_the_same_reference_is_proof(self, deliver, made_up, db, user, reference):
+        """Not just any, when an account has a checkout of its own."""
+        db.add(StripeCheckout(reference="theirs", session_id="cs_1", user_id=user.id))
+        db.commit()
+        made_up.has("sub_7", "active", customer="cus_7", metadata={"checkout": reference})
+        assert deliver(*change("created", "sub_7", "cus_7")).json() == {"status": "ignored"}
+        db.refresh(user)
+        assert (user.subscription_status, user.stripe_customer_id) == ("free", None)
+        assert db.query(StripeSubscription).count() == 0
+
+    def test_a_deleted_accounts_reference_gives_it_to_nobody(
+        self, deliver, made_up, db, user, monkeypatch
+    ):
+        """It is cancelled instead: see test_deletion.py."""
+        db.add(StripeCheckout(reference="deleted", session_id="cs_1", user_id=None))
+        db.commit()
+        cancelled = []
+
+        def cancel(id):
+            cancelled.append(id)
+            made_up.subscriptions[id]["status"] = "canceled"
+            return made_up.subscriptions[id]
+
+        monkeypatch.setattr(stripe.Subscription, "cancel", cancel)
+        made_up.has("sub_7", "active", customer="cus_7", metadata={"checkout": "deleted"})
+        assert deliver(*change("created", "sub_7", "cus_7")).status_code == 200
+        assert cancelled == ["sub_7"]
+        db.refresh(user)
+        assert user.subscription_status == "free"
+        assert db.query(StripeSubscription).count() == 0
+
+    def test_keys_are_random(self, db):
+        """So that none can be guessed, or come again."""
+        from app.models.user import User
+
+        people = [User(email=f"{n}@example.com", hashed_password="x") for n in range(20)]
+        db.add_all(people)
+        db.commit()
+        keys = {person.account_key for person in people}
+        assert len(keys) == 20
+        assert {uuid.UUID(key).version for key in keys} == {4}
+
+    def test_a_key_and_a_reference_for_different_accounts_change_nothing(
+        self, client, deliver, made_up, db, user, caplog
+    ):
+        other = {"email": "other@example.com", "password": "OtherPass123"}
+        assert client.post("/api/v1/auth/register", json=other).status_code == 201
+        them = crud.get_user_by_email(db, other["email"])
+        assert them.account_key != user.account_key
+        db.add(StripeCheckout(reference="theirs", session_id="cs_1", user_id=them.id))
+        db.commit()
+        made_up.has(
+            "sub_7", "active", customer="cus_7",
+            metadata={"account": user.account_key, "checkout": "theirs"},
+        )  # fmt: skip
+        with caplog.at_level(logging.ERROR, logger="stock_analyzer"):
+            deliver(*change("created", "sub_7", "cus_7"))
+        assert "more than one account" in caplog.text
+        assert db.query(StripeSubscription).count() == 0
+
     def test_an_account_named_only_in_the_event_is_not_used(self, deliver, made_up, db, user):
         made_up.has("sub_7", "active", customer="cus_7", metadata={})
         event_type, thing = change("created", "sub_7", "cus_7")
-        response = deliver(event_type, {**thing, "metadata": {"user_id": str(user.id)}})
+        response = deliver(event_type, {**thing, "metadata": {"account": user.account_key}})
         assert response.json() == {"status": "ignored"}
         db.refresh(user)
         assert user.subscription_status == "free"
@@ -476,10 +586,18 @@ class TestIgnored:
         assert row.result == "ignored" and row.processed_at and row.user_id is None
         assert made_up.asked == []
 
-    @pytest.mark.parametrize("reference", ["not-a-number", "999999", None, ""])
+    @pytest.mark.parametrize("reference", ["not-a-key", "999999", None, "", 1, "NUMBER"])
     def test_a_checkout_for_no_account(self, deliver, db, made_up, user, reference):
+        if reference == "NUMBER":
+            reference = str(user.id)  # from before there were keys
+        made_up.has("sub_1", "active", metadata={})
         event_type, thing = checkout(user)
-        self.check(deliver(event_type, {**thing, "client_reference_id": reference}), db, made_up)
+        response = deliver(event_type, {**thing, "client_reference_id": reference})
+        assert made_up.asked == ["sub_1"]  # to see whose it is
+        made_up.asked.clear()
+        self.check(response, db, made_up)
+        db.refresh(user)
+        assert user.subscription_status == "free"
 
     @pytest.mark.parametrize("field", ["customer", "subscription"])
     def test_a_checkout_without_what_it_needs(self, deliver, db, made_up, user, field):
@@ -491,7 +609,10 @@ class TestIgnored:
     def test_an_invoice_that_is_not_for_a_subscription(self, deliver, db, made_up, subscribed):
         self.check(deliver(*invoice("paid", subscription=None)), db, made_up)
 
-    @pytest.mark.parametrize("metadata", [{}, None, {"user_id": "999999"}, {"user_id": "x"}])
+    @pytest.mark.parametrize(
+        "metadata",
+        [{}, None, {"account": "no-such-key"}, {"account": ""}, {"account": "1"}, {"user_id": "1"}],
+    )
     def test_one_that_is_nobodys(self, deliver, db, made_up, subscribed, metadata):
         """Such as one for something else sold with the same Stripe account."""
         made_up.has("sub_9", "active", customer="cus_9", metadata=metadata)

@@ -37,6 +37,7 @@ def create_checkout_session(
 
     checkout = subscriptions.start_checkout(db, current_user)
     checkout_id, reference, user_id = checkout.id, checkout.reference, current_user.id
+    account_key = current_user.account_key
     try:
         checkout_session = stripe.checkout.Session.create(
             line_items=[{"price": settings.STRIPE_PREMIUM_PRICE_ID, "quantity": 1}],
@@ -44,11 +45,12 @@ def create_checkout_session(
             success_url=f"{settings.FRONTEND_URL}/dashboard?session_id={{CHECKOUT_SESSION_ID}}",
             cancel_url=f"{settings.FRONTEND_URL}/pricing",
             customer_email=current_user.email,
-            client_reference_id=str(current_user.id),
+            client_reference_id=account_key,
             # On the subscription itself, so that its events find the account
             # whichever customer it has, and show if it has been deleted. Only
-            # this code sets them.
-            subscription_data={"metadata": {"user_id": str(user_id), "checkout": reference}},
+            # this code sets them. Never the account's number: after a restored
+            # backup, it can be someone else's.
+            subscription_data={"metadata": {"account": account_key, "checkout": reference}},
         )
         if not subscriptions.finish_checkout(db, checkout_id, checkout_session.id):
             # Deleted meanwhile. Nobody has the page's address, so nobody can

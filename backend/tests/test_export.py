@@ -153,7 +153,9 @@ def test_it_has_no_secrets(client, db, test_user, users):
     text = download(client, tokens).text
     (session_id,) = db.execute(select(SignInSession.id)).scalars()
     secrets = [tokens["access_token"], tokens["refresh_token"], session_id]
-    for secret in (user.hashed_password, "cus_mine", "sub_mine", *secrets):
+    for secret in (
+        user.hashed_password, user.account_key, "cus_mine", "sub_mine", *secrets
+    ):  # fmt: skip
         assert secret not in text
     for name in ("hashed_password", "token_version", "stripe_customer_id", "locked_by"):
         assert name not in text
