@@ -463,6 +463,8 @@ export class FakeApi {
           : [400, { detail: 'Invalid or expired verification link.' }];
       case 'GET /auth/me':
         return [200, user];
+      case 'GET /auth/export':
+        return [200, { account: { email: EMAIL }, holdings: [{ ticker: 'AAPL' }] }];
       case 'GET /alerts/':
         return [200, {
           unread_count: this.alerts.filter((alert) => !alert.read).length,
