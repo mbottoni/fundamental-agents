@@ -13,22 +13,12 @@ from app import crud, models
 from app.agents import rating
 from app.api.v1 import endpoints_ratings
 from app.core import sec
+from tests.sec_samples import valued
 from tests.test_rating import M, statements
 from tests.test_shared_reuse import _completed_analysis, _register
 
 TODAY = date(2026, 6, 1)
 PRIVATE = ("entered", "call", "price_rating", "price_position")
-
-
-def valued(**changes):
-    """Statements with enough years for an estimated value."""
-    found = statements(**changes)
-    for rows, row in (
-        (found.income_statement, {"revenue": 900 * M, "interestExpense": 10 * M}),
-        (found.cash_flow, {"freeCashFlow": 90 * M}),
-    ):
-        rows[1:] = [dict(row), dict(row)]
-    return found
 
 
 @pytest.fixture(autouse=True)

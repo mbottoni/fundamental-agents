@@ -1,7 +1,10 @@
 """
 Orchestrator
 ============
-Coordinates the multi‑agent analysis pipeline:
+Makes a report from a company's SEC filings (`run_analysis`, `sec_report.py`).
+
+**Analyses no longer use the agents below.** They made the older reports, and
+are still here only until they are removed (#67):
 
   1. Data Gathering      → raw financial data, prices, profile, news
   2. Financial Metrics   → 30+ fundamental ratios & growth metrics
@@ -15,11 +18,16 @@ Coordinates the multi‑agent analysis pipeline:
 """
 
 import logging
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
 from .. import crud, models
+from ..core import sec
+from ..core.sec_statements import Statements
+from ..core.tickers import normalise_ticker
+from . import sec_report
 from .data_gathering_agent import NOT_IN_PLAN, PROVIDER_ERROR, DataGatheringAgent
 from .earnings_agent import EarningsAgent
 from .financial_metrics_agent import FinancialMetricsAgent
@@ -285,118 +293,59 @@ class Orchestrator:
                 "provider issue — please try again shortly."
             )
 
+    def _statements(self) -> Statements:
+        """The company's annual statements, or the right error without them."""
+        try:
+            statements = sec.client.statements(self.ticker)
+        except sec.SecNotConfigured:
+            raise DataUnavailableError(
+                "Company filings are not set up on this site, so it cannot make reports.",
+                permanent=True,
+            ) from None
+        except sec.SecUnavailable:
+            # A failed request says nothing about the company.
+            raise DataUnavailableError(
+                "The SEC's filings could not be loaded just now. Please try again later."
+            ) from None
+        if statements is None:
+            raise DataUnavailableError(
+                f"No usable annual statements were found at the SEC for '{self.ticker}'. Check "
+                "the ticker symbol. Funds, ETFs and companies that do not file annual reports "
+                "with the SEC cannot be analysed here.",
+                permanent=True,
+            )
+        return statements
+
     def run_analysis(self, db: Session, job: models.AnalysisJob) -> bool:
         """
-        Execute the full analysis pipeline and persist results.
+        Make the report from SEC filings, and save it.
+
+        It has no price and no call, because reports are copied between users.
+        So no snapshot is written either: it would have neither, and alerts and
+        history are about calls.
 
         Returns True when the job failed for a reason another attempt cannot
         change, so the worker does not spend two more on it.
         """
-        logger.info("Starting analysis pipeline for %s (job %d)", self.ticker, job.id)
+        logger.info("Starting analysis for %s (job %d)", self.ticker, job.id)
 
         try:
-            # ── Step 1: Gather raw data ──────────────────────
             crud.update_job_status(db, job_id=job.id, status="gathering_data")
-            raw_data = self.data_agent.run(self.ticker)
+            statements = self._statements()
 
-            self._require_gathered(raw_data)
-
-            # ── Step 2: Run analysis agents ──────────────────
             crud.update_job_status(db, job_id=job.id, status="analyzing")
+            today = datetime.now(timezone.utc).date()
+            # The ratings page's spelling, because the report links to it.
+            made = sec_report.build(normalise_ticker(self.ticker), statements, today)
 
-            metrics = self.metrics_agent.run(raw_data)
-            technical = self.technical_agent.run(raw_data)
-            risk = self.risk_agent.run(raw_data)
-            sentiment = self.sentiment_agent.run(
-                raw_data.get("news", []),
-                ticker=self.ticker,
-                company_name=(raw_data.get("profile") or {}).get("companyName"),
-                enabled=raw_data.get("news_enabled", True),
-            )
-            valuation = self.valuation_agent.run(raw_data)
-            peers = self.peer_agent.run(raw_data, metrics)
-            earnings = self.earnings_agent.run(raw_data)
-
-            # ── Step 3: Score the investment case ────────────
-            prices = raw_data.get("prices") or []
-            assessment = self.recommendation_engine.evaluate(
-                metrics=metrics,
-                valuation=valuation,
-                technical=technical,
-                risk=risk,
-                sentiment=sentiment,
-                current_price=prices[0].get("close") if prices else None,
-                peers=peers,
-                earnings=earnings,
-            )
-
-            # ── Step 3b: Narrative summary (optional) ────────
-            narrative = None
-            if self.narrative_agent.available:
-                narrative = self.narrative_agent.run(
-                    self.narrative_agent.build_payload(
-                        ticker=self.ticker,
-                        profile=raw_data.get("profile") or {},
-                        assessment=assessment,
-                        valuation=valuation,
-                        metrics=metrics,
-                        risk=risk,
-                        peers=peers,
-                        earnings=earnings,
-                        sentiment=sentiment,
-                        current_price=prices[0].get("close") if prices else None,
-                    )
-                )
-
-            # ── Step 4: Synthesize the report ────────────────
             crud.update_job_status(db, job_id=job.id, status="generating_report")
-
-            report_content = self.synthesis_agent.run(
-                raw_data=raw_data,
-                metrics=metrics,
-                sentiment=sentiment,
-                valuation=valuation,
-                technical=technical,
-                risk=risk,
-                assessment=assessment,
-                peers=peers,
-                earnings=earnings,
-                narrative=narrative,
-            )
-
-            # ── Step 5: Build structured chart data ──────────
-            chart_data = self._build_chart_data(
-                raw_data, metrics, technical, risk, sentiment, valuation, assessment, peers,
-                earnings,
-            )
-
-            # ── Step 5: Save & finalize ──────────────────────
             report = crud.create_report(
-                db, content=report_content, job_id=job.id, chart_data=chart_data,
+                db, content=made.content, job_id=job.id, chart_data=made.chart_data,
             )
-
-            # A small structured record of the conclusion and the price it was
-            # reached at. Neither the history view nor any assessment of past
-            # calls can be reconstructed after the fact.
-            try:
-                crud.create_snapshot(
-                    db,
-                    user_id=job.user_id,
-                    job_id=job.id,
-                    ticker=self.ticker,
-                    assessment=assessment,
-                    price=prices[0].get("close") if prices else None,
-                    dcf_value=valuation.get("dcf_intrinsic_value_per_share"),
-                    risk_rating=risk.get("risk_rating"),
-                )
-            except Exception as e:  # noqa: BLE001 - never fail a finished report
-                logger.error("Could not record snapshot for job %d: %s", job.id, e)
-
             crud.update_job_status(db, job_id=job.id, status="complete")
 
             logger.info(
-                "Analysis pipeline complete for %s (job %d, report %d)",
-                self.ticker, job.id, report.id,
+                "Analysis complete for %s (job %d, report %d)", self.ticker, job.id, report.id,
             )
 
         except Exception as e:

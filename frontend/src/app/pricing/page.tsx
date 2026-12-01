@@ -16,23 +16,23 @@ const PLANS = [
 const FEATURE_SECTIONS = [
   {
     title: 'Stock Analysis',
-    subtitle: 'Unlock in-depth stock research with stunning visualizations',
+    subtitle: 'Company reports from SEC filings',
     features: [
       { name: 'Stock Analysis Reports', free: '3/day', premium: 'Unlimited' },
-      { name: 'Valuation Analysis (DCF + multiples)', free: true, premium: true },
+      { name: 'Business Rating', free: true, premium: true },
+      { name: 'Estimated Value (DCF)', free: true, premium: true },
       { name: 'Growth Analysis', free: true, premium: true },
       { name: 'Financial Health Assessment', free: true, premium: true },
-      { name: 'Profitability & Efficiency Analysis', free: true, premium: true },
-      { name: 'Technical Indicators (RSI, MACD, Bollinger)', free: true, premium: true },
-      { name: 'Risk Assessment (Sharpe, VaR, Beta)', free: true, premium: true },
-      { name: 'Interactive Charts & Visualizations', free: true, premium: true },
-      { name: 'Investment Recommendation & Thesis', free: true, premium: true },
+      { name: 'Profitability Analysis', free: true, premium: true },
+      { name: 'Charts of Past Years', free: true, premium: true },
+      { name: 'Your Own Call, from a Price You Enter', free: true, premium: true },
     ],
   },
   {
     title: 'Portfolio & Watchlist',
-    subtitle: 'Track and optimize your investments',
+    subtitle: 'Keep track of your investments',
     features: [
+      { name: 'Portfolio', free: true, premium: true },
       { name: 'Watchlist', free: true, premium: true },
       { name: 'Analysis History & Archive', free: true, premium: true },
       { name: 'Dashboard', free: true, premium: true },

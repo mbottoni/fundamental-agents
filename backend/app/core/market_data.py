@@ -202,8 +202,8 @@ class MarketDataClient:
     """
     Fetches from FMP with retries and caching.
 
-    `limited=False` is only for a running analysis, which was admitted against
-    the shared quota before it started (services/provider_budget.py).
+    `limited=False` is only for `DataGatheringAgent`, which analyses no longer
+    use. Nothing new may pass it: it would spend the premium reserve.
     """
 
     def __init__(

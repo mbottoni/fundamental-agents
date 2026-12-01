@@ -68,13 +68,12 @@ export default function Home() {
       <section className="pt-32 pb-8 px-6">
         <div className="max-w-4xl mx-auto text-center">
           <h1 className="text-5xl sm:text-6xl md:text-7xl font-bold tracking-tight leading-[1.05] mb-6">
-            Next-level Stock Investing{' '}
-            <span className="text-brand-600">powered by AI</span>
+            Company reports{' '}
+            <span className="text-brand-600">from SEC filings</span>
           </h1>
           <p className="text-lg md:text-xl text-gray-500 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Our mission is to help you make better investment decisions.
-            Comprehensive AI-powered analysis with DCF valuation, technical indicators,
-            and risk metrics — all in one report.
+            A business rating, an estimated value and up to five years of results,
+            from the annual reports companies file with the SEC.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link href="/register" className="btn-primary">
@@ -126,44 +125,44 @@ export default function Home() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-4">
-              We help you make better investments.
+              What you get
             </h2>
             <p className="text-gray-500 text-lg max-w-2xl mx-auto">
-              AI-powered stock analysis, risk assessment, and portfolio insights to
-              help you find the best investment opportunities.
+              Reports from public filings, and private tools for the prices and
+              holdings you enter yourself.
             </p>
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             <FeatureCard
               icon={<ChartIcon />}
-              title="Graphical Representation"
-              description="We use charts, heatmaps, and interactive visualizations to make complex financial data simple and actionable."
+              title="Past Years in Charts"
+              description="Up to five years of revenue, operating income, net income and free cash flow, as charts and as a table."
             />
             <FeatureCard
               icon={<AnalyticsIcon />}
-              title="Fundamental Analysis"
-              description="Over 30 fundamental ratios including P/E, ROIC, margins, growth rates, FCF yield, and more for every stock."
+              title="Business Rating"
+              description="Strong, average or weak, from profitability, growth and financial health, with the figures behind it. Some companies, such as banks, cannot be rated."
             />
             <FeatureCard
-              icon={<TechnicalIcon />}
-              title="Technical Indicators"
-              description="RSI, MACD, Bollinger Bands, moving averages, ATR, momentum — all calculated and visualized for you."
+              icon={<GrowthIcon />}
+              title="Growth"
+              description="How revenue, net income and earnings per share changed in a year, and the yearly rate for revenue and net income over three."
             />
             <FeatureCard
               icon={<ValuationIcon />}
-              title="Professional Valuations"
-              description="DCF intrinsic value calculations with WACC, along with relative valuation multiples and peer comparisons."
+              title="Estimated Value"
+              description="A range from a discounted cash flow (DCF) at three rates, when there is enough data. You can try your own assumptions on the Ratings page."
             />
             <FeatureCard
               icon={<ShieldIcon />}
-              title="Risk Assessment"
-              description="Sharpe ratio, Sortino, VaR, max drawdown, beta, and volatility metrics with clear risk ratings."
+              title="Your Own Call"
+              description="Enter a share price to get a buy, hold or sell call, if the company can have one. Other users cannot see your price or your call."
             />
             <FeatureCard
-              icon={<EarningsIcon />}
-              title="Earnings Record"
-              description="The next report date, and how recent results compared with estimates."
+              icon={<PortfolioIcon />}
+              title="Portfolio"
+              description="Keep a list of your holdings, with their cost, their value at the prices you enter, and your last saved call."
             />
           </div>
         </div>
@@ -176,17 +175,17 @@ export default function Home() {
             <div>
               <span className="step-badge">Stock Analysis</span>
               <h2 className="text-3xl md:text-4xl font-bold tracking-tight mt-6 mb-4">
-                Analyze stocks to find the best investments
+                Enter a ticker and get a report
               </h2>
               <p className="text-gray-500 mb-8 leading-relaxed">
-                Our AI-powered stock analysis provides institutional-grade research in
-                under a minute. Enter any ticker and get a comprehensive report with
-                valuation, financial health, growth metrics, and a clear investment thesis.
+                It covers companies whose annual reports at the SEC have the figures it
+                needs. Funds, ETFs and companies that do not file there cannot be analysed.
+                Every report names its source and the year its newest figures are from.
               </p>
               <div className="space-y-4 mb-8">
-                <FeatureListItem title="Multi-layered Analysis" description="Comprehensive reports covering valuation, growth, profitability, and risk." />
-                <FeatureListItem title="Intelligent Valuations" description="DCF intrinsic value calculations alongside relative valuation multiples." />
-                <FeatureListItem title="100+ Financial Metrics" description="Deep-dive into every aspect of a company's financial performance." />
+                <FeatureListItem title="Profitability, growth and financial health" description="15 key ratios, such as margins, return on equity and debt to equity." />
+                <FeatureListItem title="Nothing made up for a missing figure" description="A figure that was not found or could not be trusted says &quot;Not available&quot;. It is never shown as 0." />
+                <FeatureListItem title="Clear limits" description="Figures can still be wrong, and the rating has not been tested against later returns." />
               </div>
               <Link href="/register" className="btn-primary inline-block">
                 Get Started now
@@ -194,7 +193,7 @@ export default function Home() {
             </div>
             <div className="relative">
               <div className="card-light-elevated p-6 lg:p-8">
-                <AnalysisPreview />
+                <ReportPreview />
               </div>
             </div>
           </div>
@@ -215,29 +214,29 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Step 2: AI-Powered Intelligence ───────────────── */}
+      {/* ── Step 2: How a report is made ──────────────────── */}
       <section className="py-24 px-6 section-light">
         <div className="max-w-6xl mx-auto">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             <div className="order-2 lg:order-1">
               <div className="card-light-elevated p-6 lg:p-8">
-                <AIPreview />
+                <StepsPreview />
               </div>
             </div>
             <div className="order-1 lg:order-2">
-              <span className="step-badge">AI-Powered</span>
+              <span className="step-badge">How It Works</span>
               <h2 className="text-3xl md:text-4xl font-bold tracking-tight mt-6 mb-4">
-                Five specialized AI agents working for you
+                From the filings to your report
               </h2>
               <p className="text-gray-500 mb-8 leading-relaxed">
-                Our multi-agent pipeline runs five specialized AI agents in parallel —
-                each expert in their domain — to deliver a complete investment thesis.
+                Every report is made in the same way, with fixed rules, from a
+                company&apos;s own annual reports.
               </p>
               <div className="space-y-4 mb-8">
-                <FeatureListItem title="Data Gathering Agent" description="Pulls real-time financials, historical prices, and company profiles from institutional sources." />
-                <FeatureListItem title="Financial Metrics Agent" description="Calculates 30+ ratios across valuation, profitability, liquidity, leverage, and growth." />
-                <FeatureListItem title="Technical Analysis Agent" description="RSI, MACD, Bollinger Bands, moving averages, support/resistance, and momentum signals." />
-                <FeatureListItem title="Risk Assessment Agent" description="Value at risk, Sharpe ratio, maximum drawdown, and beta against the market." />
+                <FeatureListItem title="Get the filings" description="Annual figures come from the SEC. They can be many months old." />
+                <FeatureListItem title="Check the figures" description="Some figures are compared with each other, and doubtful ones are left out." />
+                <FeatureListItem title="Rate the business" description="The same rules and weights apply to every company that can be rated." />
+                <FeatureListItem title="Write the report" description="It has no share price and no buy, hold or sell call, so both stay private to you." />
               </div>
               <Link href="/register" className="btn-primary inline-block">
                 Start Analyzing
@@ -253,29 +252,29 @@ export default function Home() {
           <div className="text-center mb-16">
             <span className="step-badge">Reports & Insights</span>
             <h2 className="text-3xl md:text-4xl font-bold tracking-tight mt-6 mb-4">
-              Professional reports with interactive charts
+              What is in a report
             </h2>
             <p className="text-gray-500 text-lg max-w-2xl mx-auto">
-              Every analysis produces a comprehensive report with data visualizations,
-              price charts, risk dashboards, and a clear investment recommendation.
+              The same parts for every company. If one cannot be worked out, the
+              report says so.
             </p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
             <ReportFeatureCard
-              title="Price & Technical Charts"
-              description="Interactive price history with moving averages, Bollinger Bands, RSI gauge, and volume analysis."
-              metric="12 indicators"
+              title="Past Results"
+              description="Revenue, operating income, net income and free cash flow, in the currency the company reports in."
+              metric="Up to 5 years"
             />
             <ReportFeatureCard
-              title="Financial Dashboard"
-              description="Profitability bars, valuation multiples, growth metrics, and DCF vs. current price comparison."
-              metric="30+ metrics"
+              title="Key Ratios"
+              description="Six for profitability, five for growth and four for financial health."
+              metric="15 ratios"
             />
             <ReportFeatureCard
-              title="Risk"
-              description="Risk rating, Sharpe/Sortino ratios, VaR, and max drawdown."
-              metric="8 risk metrics"
+              title="Rating and Value"
+              description="How the business rating was worked out, and the estimated value with its warnings."
+              metric="3 DCF rates"
             />
           </div>
         </div>
@@ -298,10 +297,10 @@ export default function Home() {
       <section className="py-24 px-6 section-light">
         <div className="max-w-6xl mx-auto">
           <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-center mb-4">
-            Professional Tools
+            Other Tools
           </h2>
           <p className="text-gray-500 text-lg text-center max-w-2xl mx-auto mb-16">
-            Everything you need for serious stock research, all in one platform.
+            These are separate from the reports.
           </p>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -408,11 +407,11 @@ export default function Home() {
       <section className="py-24 px-6 bg-gray-900 text-white">
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-6">
-            Ready to start investing smarter?
+            Look up a company
           </h2>
           <p className="text-gray-400 text-lg mb-10 leading-relaxed">
-            Enter any ticker. Get a comprehensive, AI-powered analysis report
-            in under a minute. No credit card required.
+            Enter a ticker to get a report from its SEC filings.
+            No credit card required.
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link href="/register" className="bg-white text-gray-900 font-semibold px-8 py-3.5 rounded-xl hover:bg-gray-100 transition-all shadow-lg shadow-white/10">
@@ -439,7 +438,7 @@ export default function Home() {
                 <span className="text-lg font-bold tracking-tight">StockAnalyzer</span>
               </Link>
               <p className="text-sm text-gray-500 max-w-xs">
-                AI-powered fundamental stock analysis for smarter investment decisions.
+                Company reports from SEC filings.
               </p>
             </div>
             <div className="flex gap-12">
@@ -539,67 +538,64 @@ function ReportFeatureCard({ title, description, metric }: { title: string; desc
   );
 }
 
-/* ── Analysis Preview Mock ────────────────────────────────── */
-function AnalysisPreview() {
+/* ── Report Preview ───────────────────────────────────────── */
+/** A made-up company. Never a real one: its figures would look like facts. */
+function ReportPreview() {
+  const figures = [
+    ['Revenue, one year', '8.2%'],
+    ['Net margin', '15.3%'],
+    ['Return on equity', '21.4%'],
+    ['Current ratio', '1.60'],
+    ['Debt to equity', '0.45'],
+    ['Interest coverage', 'Not available'],
+  ];
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-brand-100 flex items-center justify-center text-brand-700 font-bold">A</div>
-          <div>
-            <p className="font-bold">Apple Inc</p>
-            <p className="text-xs text-gray-500">AAPL · NASDAQ</p>
+      <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">
+        Example with made-up figures
+      </p>
+      <div>
+        <p className="font-bold">Example Company (EXMPL)</p>
+        <p className="text-xs text-gray-500">Year ended 2025-12-31, in USD</p>
+      </div>
+      <div className="bg-brand-50 border border-brand-100 rounded-xl p-3 flex items-center justify-between">
+        <span className="text-sm font-semibold text-gray-900">Business rating: Strong</span>
+        <span className="text-xs font-medium text-gray-600">Score 0.68</span>
+      </div>
+      <dl className="border-t border-gray-100 pt-4 grid grid-cols-2 sm:grid-cols-3 gap-4">
+        {figures.map(([name, value]) => (
+          <div key={name}>
+            <dt className="text-xs text-gray-500 font-medium">{name}</dt>
+            <dd className="font-bold text-sm">{value}</dd>
           </div>
-        </div>
-        <div className="text-right">
-          <p className="font-bold text-lg">$189.84</p>
-          <p className="text-xs text-emerald-700 font-semibold">+1.24%</p>
-        </div>
-      </div>
-      <div className="border-t border-gray-100 pt-4 grid grid-cols-3 gap-4">
-        <div><p className="text-[10px] uppercase text-gray-500 font-medium">P/E Ratio</p><p className="font-bold text-sm">29.8</p></div>
-        <div><p className="text-[10px] uppercase text-gray-500 font-medium">ROE</p><p className="font-bold text-sm">147.3%</p></div>
-        <div><p className="text-[10px] uppercase text-gray-500 font-medium">DCF Value</p><p className="font-bold text-sm text-emerald-700">$201.20</p></div>
-      </div>
-      <div className="border-t border-gray-100 pt-4 grid grid-cols-3 gap-4">
-        <div><p className="text-[10px] uppercase text-gray-500 font-medium">Revenue Growth</p><p className="font-bold text-sm">+8.2%</p></div>
-        <div><p className="text-[10px] uppercase text-gray-500 font-medium">Net Margin</p><p className="font-bold text-sm">25.3%</p></div>
-        <div><p className="text-[10px] uppercase text-gray-500 font-medium">RSI</p><p className="font-bold text-sm text-amber-700">58.4</p></div>
-      </div>
-      <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 bg-emerald-500 rounded-full" />
-          <span className="text-sm font-semibold text-emerald-800">Recommendation: BUY</span>
-        </div>
-        <span className="text-xs font-medium text-emerald-700">Confidence: 78%</span>
-      </div>
+        ))}
+      </dl>
+      <p className="border-t border-gray-100 pt-4 text-sm text-gray-600">
+        Estimated value: <span className="font-bold text-gray-900">USD 42.10 to USD 58.70</span> per
+        ordinary share
+      </p>
     </div>
   );
 }
 
-/* ── AI Preview Mock ──────────────────────────────────────── */
-function AIPreview() {
+/* ── How a report is made ─────────────────────────────────── */
+function StepsPreview() {
   return (
-    <div className="space-y-3">
-      <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Multi-Agent Pipeline</p>
-      {[
-        { name: 'Data Gathering', status: 'complete', color: 'emerald' },
-        { name: 'Financial Metrics', status: 'complete', color: 'emerald' },
-        { name: 'Technical Analysis', status: 'complete', color: 'emerald' },
-        { name: 'Risk Assessment', status: 'complete', color: 'emerald' },
-        { name: 'Synthesis Report', status: 'generating', color: 'blue' },
-      ].map((agent) => (
-        <div key={agent.name} className="flex items-center justify-between bg-gray-50 border border-gray-100 rounded-xl px-4 py-3">
-          <div className="flex items-center gap-3">
-            <div className={`w-2 h-2 rounded-full ${agent.color === 'emerald' ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'}`} />
-            <span className="text-sm font-medium">{agent.name}</span>
-          </div>
-          <span className={`text-xs font-semibold ${agent.color === 'emerald' ? 'text-emerald-700' : 'text-blue-600'}`}>
-            {agent.status === 'complete' ? 'Complete' : 'Generating...'}
-          </span>
-        </div>
-      ))}
-    </div>
+    <ol className="space-y-3">
+      {['Get the filings', 'Check the figures', 'Rate the business', 'Write the report'].map(
+        (step, i) => (
+          <li
+            key={step}
+            className="flex items-center gap-3 bg-gray-50 border border-gray-100 rounded-xl px-4 py-3"
+          >
+            <span className="w-6 h-6 rounded-full bg-brand-100 text-brand-700 text-xs font-bold flex items-center justify-center">
+              {i + 1}
+            </span>
+            <span className="text-sm font-medium">{step}</span>
+          </li>
+        )
+      )}
+    </ol>
   );
 }
 
@@ -621,7 +617,7 @@ function AnalyticsIcon() {
   );
 }
 
-function TechnicalIcon() {
+function GrowthIcon() {
   return (
     <svg className="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
@@ -645,7 +641,7 @@ function ShieldIcon() {
   );
 }
 
-function EarningsIcon() {
+function PortfolioIcon() {
   return (
     <svg className="w-6 h-6 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 01-2.25 2.25M16.5 7.5V18a2.25 2.25 0 002.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 002.25 2.25h13.5M6 7.5h3v3H6v-3z" />

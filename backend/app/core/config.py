@@ -122,9 +122,6 @@ class Settings(BaseSettings):
     # How much of it is kept for premium accounts. Free accounts and the alert
     # sweep share the rest. See core/budget.py.
     PROVIDER_PREMIUM_RESERVE: int = 100
-    # What one fresh analysis may cost, to decide whether another one fits:
-    # up to 17 requests on an ordinary day, and up to 10 for peers.
-    PROVIDER_ANALYSIS_COST: int = 27
     # Log a warning once this share of it has been used in the last 24 hours.
     PROVIDER_USAGE_WARN_PERCENT: int = 80
     # How often each process adds its request counts to the database.
