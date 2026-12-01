@@ -2,9 +2,8 @@
 Who may spend what is left of the shared provider quota.
 
 Part of the daily quota is kept for premium accounts. Once everyone has used
-the rest, anything done for a free account, and the background alert sweep, is
-answered from the cache or not at all. Analyses use SEC filings, so they spend
-none of it.
+the rest, anything done for a free account is answered from the cache or not
+at all. Analyses and the alert sweep spend none of it.
 
 This is checked at the moment a request would be sent, so cached data keeps
 working. It reads a total held in memory, refreshed every few seconds by the

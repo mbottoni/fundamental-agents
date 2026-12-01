@@ -119,8 +119,8 @@ class Settings(BaseSettings):
     # What the market-data plan allows in a day. 0 turns off the warning and
     # the limits below. Change it with the plan.
     PROVIDER_DAILY_QUOTA: int = 250
-    # How much of it is kept for premium accounts. Free accounts and the alert
-    # sweep share the rest. See core/budget.py.
+    # How much of it is kept for premium accounts. Free accounts share the
+    # rest. See core/budget.py.
     PROVIDER_PREMIUM_RESERVE: int = 100
     # Log a warning once this share of it has been used in the last 24 hours.
     PROVIDER_USAGE_WARN_PERCENT: int = 80

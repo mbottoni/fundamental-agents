@@ -12,7 +12,7 @@ import pytest
 from fastapi.routing import APIRoute
 from sqlalchemy.orm import Session
 
-from app import crud, models
+from app import crud
 from app.agents.data_gathering_agent import DataGatheringAgent
 from app.api.deps import note_premium
 from app.core import budget, market_data
@@ -20,9 +20,7 @@ from app.core.budget import BUDGET, PREMIUM, BudgetExhausted
 from app.core.config import settings
 from app.core.market_data import MarketDataClient
 from app.core.usage import FIELDS, USAGE, UsageCounter
-from app.models.alert import Alert
 from app.services import provider_usage
-from app.services.alerts import evaluate_alerts
 from app.services.provider_usage import UsageFlusher
 from tests.conftest import TestSessionLocal
 
@@ -65,18 +63,6 @@ def spend(db: Session, requests: int) -> None:
         db, {("fmp", "quote"): {**dict.fromkeys(FIELDS, 0), "requests": requests}}
     )
     BUDGET.refresh(provider_usage.requests_in_window(db))
-
-
-def make_user(db: Session, email: str, premium: bool = False) -> models.User:
-    user = models.User(
-        email=email,
-        hashed_password="x",
-        is_verified=True,
-        subscription_status="active" if premium else "free",
-    )
-    db.add(user)
-    db.commit()
-    return user
 
 
 @pytest.fixture
@@ -178,7 +164,7 @@ class TestInteractiveEndpoints:
         for module_info in pkgutil.iter_modules(v1.__path__):
             module = importlib.import_module(f"app.api.v1.{module_info.name}")
             text = inspect.getsource(module)
-            if "fmp_get" in text or "evaluate_alerts" in text:
+            if "fmp_get" in text:
                 spending.append(module_info.name)
                 include = next(
                     line for line in source.splitlines()
@@ -188,28 +174,6 @@ class TestInteractiveEndpoints:
         assert len(spending) >= 6
         assert main.spends_quota[0].dependency is note_premium
         assert APIRoute  # routes are included lazily here, so the source is what is read
-
-
-class TestAlertSweep:
-    def test_the_sweep_cannot_spend_the_reserve(self, db: Session, provider):
-        """Otherwise targets on many tickers would spend it every hour."""
-        user = make_user(db, "watcher@example.com")
-        for ticker in ("AAA", "BBB"):
-            db.add(
-                models.WatchlistItem(
-                    user_id=user.id, ticker=ticker, target_price=5.0, target_direction="above"
-                )
-            )
-        db.commit()
-        BUDGET.refresh(FREE)
-
-        assert evaluate_alerts(db) == []
-        assert provider == []
-
-        BUDGET.refresh(0)
-        evaluate_alerts(db)
-        assert sorted(provider) == ["AAA", "BBB"]
-        assert db.query(Alert).count() == 2
 
 
 class TestAnalyses:

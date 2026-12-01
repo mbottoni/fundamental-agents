@@ -209,3 +209,17 @@ for (const path of ['/', '/pricing']) {
     );
   });
 }
+
+test('saved price-target alerts are shown, but nobody is told to set a target', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  await page.goto('/alerts');
+  await expect(page.getByText('AAPL passed your target.')).toBeVisible();
+  await expect(page.getByText('Price target', { exact: true })).toBeVisible();
+
+  api.alerts = [];
+  await page.reload();
+  await expect(page.getByText('You have no alerts.')).toBeVisible();
+  await expect(page.getByText(/price target/i)).toHaveCount(0);
+  api.expectNothingUnexpected();
+});

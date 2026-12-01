@@ -41,8 +41,6 @@ def add_to_watchlist(
         user_id=user_id,
         ticker=item.ticker.upper(),
         notes=item.notes,
-        target_price=item.target_price,
-        target_direction=item.target_direction,
     )
     db.add(db_item)
     db.commit()
@@ -57,8 +55,7 @@ def update_watchlist_item(
     """
     Apply a partial update to a watchlist item.
 
-    Only fields present in the request are touched, so clearing notes does not
-    silently drop a price target.
+    Only fields present in the request are touched.
     """
     db_item = get_watchlist_item(db, item_id)
     if not db_item:
