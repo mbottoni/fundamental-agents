@@ -161,6 +161,7 @@ function ComparePageContent() {
             value={ticker1}
             onChange={(e) => setTicker1(e.target.value.toUpperCase().replace(/[^A-Z.]/g, ''))}
             placeholder="e.g. AAPL"
+            aria-label="First ticker"
             className="bg-gray-900 border border-gray-700 rounded-xl px-5 py-3 text-center text-lg font-bold w-40 focus:outline-none focus:border-blue-500 transition"
             maxLength={6}
           />
@@ -170,6 +171,7 @@ function ComparePageContent() {
             value={ticker2}
             onChange={(e) => setTicker2(e.target.value.toUpperCase().replace(/[^A-Z.]/g, ''))}
             placeholder="e.g. MSFT"
+            aria-label="Second ticker"
             className="bg-gray-900 border border-gray-700 rounded-xl px-5 py-3 text-center text-lg font-bold w-40 focus:outline-none focus:border-blue-500 transition"
             maxLength={6}
           />

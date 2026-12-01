@@ -59,6 +59,20 @@ const PAGES: {
       await page.getByLabel('Number of shares').waitFor();
     },
   },
+  { path: '/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
+  { path: '/market', ready: 'text=Technology', signedIn: true },
+  {
+    path: '/screener',
+    ready: 'form',
+    signedIn: true,
+    open: async (page) => {
+      await page.locator('form button[type=submit]').click();
+      await page.getByText('Apple Inc.').first().waitFor();
+    },
+  },
+  { path: '/compare', ready: 'form', signedIn: true },
+  { path: '/lists', ready: 'text=Large companies.', signedIn: true },
+  { path: '/chart/AAPL', ready: 'svg.recharts-surface', signedIn: true },
   {
     path: '/report/7',
     ready: '#viz-dividends svg.recharts-surface',
@@ -87,5 +101,40 @@ for (const { path, ready, signedIn, open } of PAGES) {
     );
     expect(isTooWide, 'the whole page scrolls sideways').toBe(false);
     api.expectNothingUnexpected();
+  });
+}
+
+for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts']) {
+  test(`${path} shows where the keyboard is`, async ({ page }) => {
+    const api = await FakeApi.start(page);
+    if (path !== '/login') await api.signIn(page);
+    await page.goto(path);
+    await page.locator('main, form, h1').first().waitFor();
+
+    const unclear: string[] = [];
+    const reached = new Set<string>();
+    for (let i = 0; i < 25; i += 1) {
+      await page.keyboard.press('Tab');
+      const found = await page.evaluate(() => {
+        const element = document.activeElement;
+        if (!element || element === document.body) return null;
+        const style = getComputedStyle(element);
+        // The browser's own outline is fine. Tailwind's `outline-none` is not
+        // `none`, but a solid one that is see-through, so check its colour.
+        const alpha = style.outlineColor.match(/^rgba\(.*,\s*([\d.]+)\)$/)?.[1];
+        return {
+          html: element.outerHTML.slice(0, 120),
+          isClear:
+            style.outlineStyle !== 'none' &&
+            parseFloat(style.outlineWidth) >= 1 &&
+            Number(alpha ?? 1) > 0.5,
+        };
+      });
+      if (!found) continue;
+      reached.add(found.html);
+      if (!found.isClear) unclear.push(found.html);
+    }
+    expect(unclear).toEqual([]);
+    expect(reached.size).toBeGreaterThan(3); // or this would check nothing
   });
 }

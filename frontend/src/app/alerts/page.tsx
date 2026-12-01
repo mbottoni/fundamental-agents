@@ -150,7 +150,10 @@ function AlertsPageContent() {
                         {KIND_LABELS[alert.kind] || alert.kind}
                       </span>
                       {!alert.read && (
-                        <span className="w-2 h-2 rounded-full bg-blue-400" aria-label="Unread" />
+                        <>
+                          <span className="w-2 h-2 rounded-full bg-blue-400" aria-hidden="true" />
+                          <span className="sr-only">Unread</span>
+                        </>
                       )}
                     </div>
                     <p className={alert.read ? 'text-gray-400' : 'text-white'}>{alert.message}</p>
@@ -161,6 +164,7 @@ function AlertsPageContent() {
                   {!alert.read && (
                     <button
                       onClick={() => markRead(alert.id)}
+                      aria-label={`Mark read: ${alert.ticker}, ${alert.message}`}
                       className="text-xs text-gray-400 hover:text-white shrink-0 transition"
                     >
                       Mark read
