@@ -193,3 +193,19 @@ test('a report from SEC filings shows losses, gaps and its currency as they are'
   );
   api.expectNothingUnexpected();
 });
+
+for (const path of ['/', '/pricing']) {
+  test(`${path} promises only what a report has`, async ({ page }) => {
+    await FakeApi.start(page);
+    await page.goto(path);
+    await expect(page.getByText(/SEC filings/i).first()).toBeVisible();
+    // The Charts page still has the indicators, so its card may name them.
+    const charts = page.getByRole('link', { name: /Interactive Charts/ });
+    const card = (await charts.count()) ? await charts.first().innerText() : '';
+    const text = (await page.locator('body').innerText()).replace(card, '');
+    // Whole words, because "version" has "rsi" in it.
+    expect(text).not.toMatch(
+      /\b(RSI|MACD|Bollinger|Sharpe|VaR|Risk Assessment|Recommendation|Confidence|multi-agent|AI-powered|Institutional)\b|\$189/i
+    );
+  });
+}

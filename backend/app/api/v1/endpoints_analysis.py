@@ -13,7 +13,6 @@ from app.core.config import settings
 from app.core.db import get_db
 from app.core.shutdown import is_stopping
 from app.models.analysis_job import IN_PROGRESS_STATUSES
-from app.services import provider_budget
 
 logger = logging.getLogger("stock_analyzer.api.analysis")
 
@@ -75,15 +74,14 @@ def start_analysis(
     Start a new stock analysis job for the given ticker.
 
     A recent completed analysis of the same ticker is reused unless `force` is
-    set: the underlying filings are quarterly, so re-running minutes later
-    spends 20 or more provider requests to rebuild the same report. Free-tier users
-    are limited to a daily cap.
+    set: the filings are annual, so running it again soon makes the same
+    report. Only reports from SEC filings are reused, never the older ones.
+    Free-tier users are limited to a daily cap.
 
     Reuse happens at two levels. The user's own recent analysis is returned
     as-is — they already have that report. Failing that, any user's recent
     analysis of the ticker is copied into a new job for this user: nothing in a
-    report depends on who asked for it, so rebuilding one costs 20 or more provider
-    requests to produce an identical document.
+    report depends on who asked for it.
     """
     if not force:
         recent = crud.get_recent_complete_job(
@@ -131,13 +129,6 @@ def start_analysis(
                 shared.id, job.id, request.ticker, current_user.id,
             )
             return job
-
-    # Only now: everything above is answered without the provider.
-    if not provider_budget.can_queue(db, current_user):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=provider_budget.ANALYSIS_REFUSED,
-        )
 
     # Creating the row *is* the enqueue: the job table is the queue, and a
     # worker will claim this row. It no longer runs in the web process, so a

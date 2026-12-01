@@ -7,12 +7,12 @@ import ErrorBoundary from '@/components/ErrorBoundary';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'StockAnalyzer AI — Institutional-Grade Stock Analysis',
+  title: 'StockAnalyzer AI — Company Reports from SEC Filings',
   description:
-    'AI-powered fundamental stock analysis with DCF valuation, technical indicators, and risk metrics. Get comprehensive reports in under a minute.',
+    'A business rating, an estimated value and up to five years of results, from the annual reports companies file with the SEC.',
   openGraph: {
     title: 'StockAnalyzer AI',
-    description: 'Institutional-grade stock analysis powered by multi-agent AI.',
+    description: 'Company reports from SEC filings.',
     type: 'website',
     locale: 'en_US',
     siteName: 'StockAnalyzer AI',
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'StockAnalyzer AI',
-    description: 'Institutional-grade stock analysis powered by multi-agent AI.',
+    description: 'Company reports from SEC filings.',
   },
   robots: {
     index: true,

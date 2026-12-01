@@ -7,9 +7,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import crud
+from app.agents import sec_report
 from app.agents.orchestrator import DataUnavailableError, Orchestrator
 from app.models.analysis_job import AnalysisJob
 from app.schemas.analysis_job import AnalysisJobCreate
+from tests.sec_samples import reportable
+from tests.test_rating import TODAY
 
 
 def create_job(db, user_id: int, ticker: str = "AAPL", status: str = "pending") -> AnalysisJob:
@@ -17,6 +20,14 @@ def create_job(db, user_id: int, ticker: str = "AAPL", status: str = "pending") 
     if status != "pending":
         crud.update_job_status(db, job_id=job.id, status=status)
     return job
+
+
+def finish(db, job_id: int) -> None:
+    """Complete a job with a new report. Only those are reused."""
+    job = crud.get_analysis_job(db, job_id)
+    made = sec_report.build(job.ticker, reportable(), TODAY)
+    crud.create_report(db, content=made.content, job_id=job_id, chart_data=made.chart_data)
+    crud.update_job_status(db, job_id=job_id, status="complete")
 
 
 class TestTickerValidation:
@@ -149,11 +160,11 @@ class TestPermanentFailures:
         ).json()["id"]
         job = crud.get_analysis_job(db, job_id)
 
-        def explode(ticker):
+        def explode():
             raise error
 
         orchestrator = Orchestrator("MNST")
-        monkeypatch.setattr(orchestrator.data_agent, "run", explode)
+        monkeypatch.setattr(orchestrator, "_statements", explode)
 
         assert orchestrator.run_analysis(db=db, job=job) is permanent
         db.refresh(job)
@@ -192,13 +203,12 @@ class TestQuotaAccounting:
 class TestAnalysisReuse:
     def test_a_recent_completed_analysis_is_returned_again(self, client, auth_headers, db):
         """
-        Filings are quarterly; re-running minutes later spends eleven provider
-        requests and one of the user's daily analyses to rebuild the same
-        report.
+        Running it again minutes later would use one of the user's daily
+        analyses to make the same report.
         """
         first = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
         job_id = first.json()["id"]
-        crud.update_job_status(db, job_id=job_id, status="complete")
+        finish(db, job_id)
 
         second = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
         assert second.json()["id"] == job_id
@@ -206,7 +216,7 @@ class TestAnalysisReuse:
     def test_force_starts_a_fresh_run(self, client, auth_headers, db):
         first = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
         job_id = first.json()["id"]
-        crud.update_job_status(db, job_id=job_id, status="complete")
+        finish(db, job_id)
 
         forced = client.post(
             "/api/v1/analysis/?force=true", json={"ticker": "AAPL"}, headers=auth_headers
@@ -228,7 +238,7 @@ class TestAnalysisReuse:
 
     def test_a_different_ticker_is_not_reused(self, client, auth_headers, db):
         first = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
-        crud.update_job_status(db, job_id=first.json()["id"], status="complete")
+        finish(db, first.json()["id"])
 
         other = client.post("/api/v1/analysis/", json={"ticker": "MSFT"}, headers=auth_headers)
         assert other.json()["ticker"] == "MSFT"
@@ -236,7 +246,7 @@ class TestAnalysisReuse:
 
     def test_another_users_analysis_is_not_reused(self, client, auth_headers, db):
         first = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
-        crud.update_job_status(db, job_id=first.json()["id"], status="complete")
+        finish(db, first.json()["id"])
 
         client.post(
             "/api/v1/auth/register",
@@ -258,7 +268,7 @@ class TestAnalysisReuse:
         from app.api.v1 import endpoints_analysis
 
         first = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
-        crud.update_job_status(db, job_id=first.json()["id"], status="complete")
+        finish(db, first.json()["id"])
 
         monkeypatch.setattr(endpoints_analysis.settings, "ANALYSIS_REUSE_HOURS", 0)
         second = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
@@ -268,7 +278,7 @@ class TestAnalysisReuse:
         job_id = client.post(
             "/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers
         ).json()["id"]
-        crud.update_job_status(db, job_id=job_id, status="complete")
+        finish(db, job_id)
 
         # Three further requests for the same ticker all reuse the report, so
         # the free-tier cap is untouched and other tickers still work.

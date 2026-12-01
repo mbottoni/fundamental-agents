@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..core.config import logger
 from ..models.analysis_job import IN_PROGRESS_STATUSES, AnalysisJob
 from ..schemas.analysis_job import AnalysisJobCreate
+from .crud_report import is_sec_report
 
 
 def create_analysis_job(
@@ -38,9 +39,8 @@ def get_recent_complete_job(
     """
     The user's most recent completed analysis of a ticker, if it is fresh.
 
-    Re-running the same ticker minutes later costs a full pipeline pass, 20 or more
-    provider requests and one of the user's daily analyses, to produce the same
-    report from the same quarterly filings.
+    Re-running the same ticker minutes later uses one of the user's daily
+    analyses to make the same report from the same filings.
     """
     return _recent_complete(db, ticker, within_hours, user_id=user_id)
 
@@ -49,18 +49,14 @@ def get_reusable_job(db: Session, ticker: str, within_hours: int) -> Optional[An
     """
     Anyone's most recent completed analysis of a ticker, if it is fresh.
 
-    The pipeline's output depends only on the ticker and the provider data
-    behind it — nothing in a report is specific to who asked for it — so two
-    users analysing the same ticker an hour apart were spending 20 or more provider
-    requests each to build byte-identical documents. Against a 250 call/day
-    quota that is the difference between serving twenty analyses a day and
-    serving hundreds.
+    Nothing in a report is specific to who asked for it: it depends only on
+    the ticker, the filings and the day.
 
     Only jobs that actually produced a report qualify: a job can be 'complete'
     with no report row if the report insert failed, and copying nothing would
     hand the user an empty analysis.
     """
-    return _recent_complete(db, ticker, within_hours, require_report=True)
+    return _recent_complete(db, ticker, within_hours)
 
 
 def _recent_complete(
@@ -69,7 +65,6 @@ def _recent_complete(
     within_hours: int,
     *,
     user_id: Optional[int] = None,
-    require_report: bool = False,
 ) -> Optional[AnalysisJob]:
     from datetime import datetime, timedelta, timezone
 
@@ -81,9 +76,13 @@ def _recent_complete(
     )
     if user_id is not None:
         query = query.filter(AnalysisJob.user_id == user_id)
-    if require_report:
-        query = query.filter(AnalysisJob.report.has())
-    return query.order_by(AnalysisJob.created_at.desc()).first()
+    # Only the new reports. The older ones have a price and a call, so reusing
+    # one would give them to someone who asked for a new report.
+    # A job can also be complete with no report, if saving the report failed.
+    for job in query.order_by(AnalysisJob.created_at.desc()):
+        if job.report is not None and is_sec_report(job.report):
+            return job
+    return None
 
 
 def get_user_jobs(db: Session, user_id: int) -> list[AnalysisJob]:

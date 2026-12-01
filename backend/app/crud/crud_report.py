@@ -26,6 +26,14 @@ def create_report(
     return db_report
 
 
+def is_sec_report(report: Report) -> bool:
+    """Whether this is one of the new reports, which have no price and no call."""
+    try:
+        return bool(json.loads(report.chart_data or "{}").get("sec"))
+    except (ValueError, AttributeError):
+        return False
+
+
 def copy_report(db: Session, source: Report, job_id: int) -> Report:
     """
     Attach a copy of an existing report to another job.

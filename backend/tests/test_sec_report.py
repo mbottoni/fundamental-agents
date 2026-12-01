@@ -13,17 +13,9 @@ from app import crud, schemas
 from app.agents import rating, sec_report
 from app.core.sec_statements import Statements, build_statements
 from tests.test_chart_data_schema import _assert_preserved
-from tests import test_ratings_api
+from tests.sec_samples import reportable as valued
 from tests.test_rating import M, TODAY
 from tests.test_sec_statements import BASE, company
-
-
-def valued(**changes) -> Statements:
-    """Three years, each with its date, as real statements always have."""
-    found = test_ratings_api.valued(**changes)
-    for position, row in enumerate(found.income_statement):
-        row["date"] = f"{int(found.income_statement[0]['date'][:4]) - position}-12-31"
-    return found
 
 
 def build(found=None, ticker="AAPL"):

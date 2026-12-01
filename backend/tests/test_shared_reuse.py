@@ -1,9 +1,8 @@
 """
 Tests for reusing a completed analysis across users.
 
-A report depends only on the ticker and the provider data behind it, so two
-users analysing the same ticker were each spending eleven provider requests to
-build byte-identical documents against a 250 call/day quota.
+A report depends only on the ticker, the filings and the day, so a recent one is
+copied for another user. Only the new reports are: see test_sec_analyses.py.
 """
 
 import json
@@ -13,6 +12,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app import crud, models
+from app.agents import sec_report
+from tests.sec_samples import reportable
+from tests.test_rating import TODAY
 
 
 def _register(client: TestClient, email: str) -> dict:
@@ -31,6 +33,7 @@ def _completed_analysis(
     ticker: str = "AAPL",
     content: str = "# AAPL Report\n\nEverything looks fine.",
     with_snapshot: bool = True,
+    chart_data: dict | None = None,
 ) -> models.AnalysisJob:
     """A finished job with a report, as the pipeline would leave it."""
     from app.schemas.analysis_job import AnalysisJobCreate
@@ -40,7 +43,7 @@ def _completed_analysis(
         db,
         content=content,
         job_id=job.id,
-        chart_data={"ticker": ticker, "prices": [{"date": "2026-01-02", "close": 1.0}]},
+        chart_data=chart_data or sec_report.build(ticker, reportable(), TODAY).chart_data,
     )
     if with_snapshot:
         crud.create_snapshot(

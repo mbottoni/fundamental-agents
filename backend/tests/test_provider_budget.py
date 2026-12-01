@@ -1,13 +1,11 @@
 """
 Tests for the shared provider budget.
 
-The promise: however much free accounts do, a premium account's analysis can
-still run. The usual ways to break it are a path to the provider that nobody
+The promise: however much free accounts do, a premium account's requests can
+still be made. The usual ways to break it are a path to the provider that nobody
 limited, a premium request mistaken for a free one, and the reverse.
 """
 
-import time
-from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -23,14 +21,12 @@ from app.core.config import settings
 from app.core.market_data import MarketDataClient
 from app.core.usage import FIELDS, USAGE, UsageCounter
 from app.models.alert import Alert
-from app.schemas.analysis_job import AnalysisJobCreate
-from app.services import job_queue, provider_budget, provider_usage
+from app.services import provider_usage
 from app.services.alerts import evaluate_alerts
 from app.services.provider_usage import UsageFlusher
-from app.worker import Worker
 from tests.conftest import TestSessionLocal
 
-QUOTA, RESERVE, COST = 100, 40, 10
+QUOTA, RESERVE = 100, 40
 FREE = QUOTA - RESERVE
 
 
@@ -38,7 +34,6 @@ FREE = QUOTA - RESERVE
 def small_quota(monkeypatch):
     monkeypatch.setattr(settings, "PROVIDER_DAILY_QUOTA", QUOTA)
     monkeypatch.setattr(settings, "PROVIDER_PREMIUM_RESERVE", RESERVE)
-    monkeypatch.setattr(settings, "PROVIDER_ANALYSIS_COST", COST)
     market_data.CACHE.clear()
     USAGE.drain()
     BUDGET.refresh(0)
@@ -82,10 +77,6 @@ def make_user(db: Session, email: str, premium: bool = False) -> models.User:
     db.add(user)
     db.commit()
     return user
-
-
-def queue(db: Session, user: models.User, ticker: str = "AAPL") -> models.AnalysisJob:
-    return crud.create_analysis_job(db, job=AnalysisJobCreate(ticker=ticker), user_id=user.id)
 
 
 @pytest.fixture
@@ -221,137 +212,13 @@ class TestAlertSweep:
         assert db.query(Alert).count() == 2
 
 
-class TestQueuingAnAnalysis:
-    def start(self, client, headers, ticker="AAPL"):
-        return client.post("/api/v1/analysis/", json={"ticker": ticker}, headers=headers)
-
-    def test_one_that_just_fits_is_accepted_and_one_more_request_refuses_it(
-        self, client, auth_headers, db
-    ):
-        spend(db, FREE - COST)
-        assert self.start(client, auth_headers).status_code == 202
-        db.query(models.AnalysisJob).delete()
-        db.commit()
-        spend(db, 1)
-        response = self.start(client, auth_headers)
-        assert response.status_code == 503
-        assert "shared allowance" in response.json()["detail"]
-        assert db.query(models.AnalysisJob).count() == 0
-
-    def test_unfinished_jobs_count_before_they_have_spent_anything(
-        self, client, auth_headers, db
-    ):
-        other = make_user(db, "other@example.com")
-        for i in range(FREE // COST):
-            queue(db, other, f"T{i}")
-        assert self.start(client, auth_headers).status_code == 503
-
-    def test_finished_jobs_do_not(self, client, auth_headers, db):
-        other = make_user(db, "other@example.com")
-        for i in range(FREE // COST):
-            job = queue(db, other, f"T{i}")
-            crud.update_job_status(db, job_id=job.id, status="complete")
-        assert self.start(client, auth_headers).status_code == 202
-
-    def test_premium_is_accepted_whatever_has_been_spent(
-        self, client, auth_headers, db, go_premium
-    ):
+class TestAnalyses:
+    def test_one_is_accepted_when_the_allowance_is_spent(self, client, auth_headers, db):
+        """It uses SEC filings, so the market data allowance must not refuse it."""
         spend(db, QUOTA * 2)
-        go_premium(True)
-        assert self.start(client, auth_headers).status_code == 202
-
-
-class TestRunningAnAnalysis:
-    @pytest.fixture
-    def ran(self, monkeypatch) -> list[str]:
-        """Run the worker on the test database with an analysis that only costs."""
-        tickers: list[str] = []
-
-        class CostlyOrchestrator:
-            def __init__(self, ticker):
-                self.ticker = ticker
-
-            def run_analysis(self, db, job):
-                tickers.append(self.ticker)
-                spend(db, COST)
-                crud.update_job_status(db, job_id=job.id, status="complete")
-                return False
-
-        monkeypatch.setattr("app.worker.SessionLocal", TestSessionLocal)
-        monkeypatch.setattr("app.worker.Orchestrator", CostlyOrchestrator)
-        return tickers
-
-    @staticmethod
-    def work(db: Session) -> None:
-        worker = Worker(concurrency=1)
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            deadline = time.monotonic() + 20
-            while time.monotonic() < deadline:
-                db.rollback()
-                if not db.query(models.AnalysisJob).filter(
-                    models.AnalysisJob.status.in_(("pending", "gathering_data"))
-                ).count():
-                    return
-                worker.run_once(executor)
-                time.sleep(0.02)
-        raise AssertionError("the queue did not drain")
-
-    def test_many_free_accounts_cannot_stop_a_premium_analysis(self, db: Session, ran):
-        """
-        The point of all this. Every job is queued directly, as if all the
-        requests had been accepted at the same moment, with premium last.
-        """
-        for i in range(20):
-            queue(db, make_user(db, f"free{i}@example.com"), f"F{i}")
-        premium = queue(db, make_user(db, "paying@example.com", premium=True), "PAID")
-
-        self.work(db)
-
-        db.refresh(premium)
-        assert premium.status == "complete"
-        assert ran[-1] == "PAID"
-        assert len(ran) - 1 == FREE // COST
-        assert provider_usage.requests_in_window(db) <= FREE + COST
-
-    def test_a_refused_job_fails_once_with_the_reason_and_is_not_charged(
-        self, db: Session, ran
-    ):
-        user = make_user(db, "free@example.com")
-        job = queue(db, user)
-        spend(db, FREE)
-
-        self.work(db)
-
-        db.refresh(job)
-        assert ran == []
-        assert job.status == "failed" and job.attempts == 1
-        assert job.error_message == provider_budget.ANALYSIS_REFUSED
-        assert crud.count_user_analyses_today(db, user.id) == 0
-
-    def test_a_retry_has_to_fit_too(self, db: Session):
-        job = queue(db, make_user(db, "free@example.com"))
-        job_queue.claim_next_job(db, worker_id="w")
-        assert provider_budget.can_run(db, job)
-        spend(db, FREE - COST + 1)
-        assert not provider_budget.can_run(db, job)
-
-    def test_other_running_jobs_count_but_waiting_ones_do_not(self, db: Session):
-        user = make_user(db, "free@example.com")
-        spend(db, FREE - COST)
-        job = queue(db, user, "MINE")
-        job_queue.claim_next_job(db, worker_id="w")
-        queue(db, user, "NEXT")
-        assert provider_budget.can_run(db, job)  # only itself, and it just fits
-        job_queue.claim_next_job(db, worker_id="w")
-        assert not provider_budget.can_run(db, job)
-
-    def test_requests_not_stored_yet_count(self, db: Session):
-        """The analysis that has only just finished, in this same worker."""
-        job = queue(db, make_user(db, "free@example.com"))
-        USAGE.add("fmp", "quote", "requests", FREE - COST)
-        assert provider_budget.can_run(db, job)
-        USAGE.add("fmp", "quote", "requests")
-        assert not provider_budget.can_run(db, job)
+        response = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
+        assert response.status_code == 202
+        assert response.json()["status"] == "pending"
 
 
 class TestKeepingTheTotalFresh:

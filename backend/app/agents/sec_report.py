@@ -1,8 +1,8 @@
 """
 The report from SEC filings
 ===========================
-What replaces `SynthesisReportingAgent` and the price-based charts (#67).
-**Nothing uses it yet.**
+What every new analysis makes (`Orchestrator.run_analysis`). It replaced
+`SynthesisReportingAgent` and the price-based charts (#67).
 
 It takes no price and gives no buy, hold or sell call. A report is copied to
 other users, and a price is private to the user who entered it. Without a price
