@@ -6,3 +6,4 @@ from .analysis_snapshot import AnalysisSnapshot
 from .alert import Alert
 from .worker_heartbeat import WorkerHeartbeat
 from .entered_price import EnteredPrice
+from .holding import Holding

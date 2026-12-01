@@ -7,7 +7,6 @@ signed-in user. The price travels in the request body, never in the URL,
 because URLs are logged.
 """
 
-import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Optional
 
@@ -16,24 +15,24 @@ from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.agents import rating, scenario
+from app.agents.rating import MAX_PRICE_AGE_DAYS
 from app.api.deps import get_current_user
 from app.core import sec
 from app.core.db import get_db
 from app.core.sec_statements import Statements
+from app.core.tickers import normalise_ticker
 
 router = APIRouter()
 
-# An old price beside today's statements would give a call for neither day. It
-# cannot be entered, and one saved earlier gives no current call.
-MAX_PRICE_AGE_DAYS = 30
 PRICE_TOO_OLD = "Your price is from {day}. Enter a newer one to get a current call."
 
 
 def _ticker(ticker: str) -> str:
     """One spelling for each ticker: BRK.B and BRK-B are the same shares."""
-    if not re.fullmatch(r"[A-Za-z0-9.\-]{1,10}", ticker):
-        raise HTTPException(status_code=422, detail="That is not a valid ticker symbol.")
-    return ticker.upper().replace(".", "-")
+    try:
+        return normalise_ticker(ticker)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from None
 
 
 Ticker = Annotated[str, Depends(_ticker)]

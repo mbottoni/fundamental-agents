@@ -33,6 +33,10 @@ PROVIDER_BACKED_ROUTES = [
     ("get", "/api/v1/ratings/AAPL/scenario"),
     ("put", "/api/v1/ratings/AAPL/price"),
     ("delete", "/api/v1/ratings/AAPL/price"),
+    ("get", "/api/v1/portfolio/"),
+    ("post", "/api/v1/portfolio/"),
+    ("patch", "/api/v1/portfolio/1"),
+    ("delete", "/api/v1/portfolio/1"),
     ("get", "/api/v1/watchlist/"),
     ("get", "/api/v1/analysis/"),
 ]

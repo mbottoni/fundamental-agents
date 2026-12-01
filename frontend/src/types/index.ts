@@ -57,6 +57,13 @@ export type Report = Schemas['Report'];
 export type CompanyRating = Schemas['CompanyRating'];
 export type Scenario = Schemas['Scenario'];
 
+// --- Portfolio ---
+export type Portfolio = Schemas['Portfolio'];
+export type Holding = Schemas['HoldingView'];
+export type HoldingCreate = Schemas['HoldingCreate'];
+// Only what is sent changes, so every field can be left out.
+export type HoldingUpdate = Partial<Schemas['HoldingUpdate']>;
+
 // --- Watchlist ---
 export type WatchlistItem = Schemas['WatchlistItem'];
 

@@ -51,6 +51,10 @@ MIN_PARTS = 2
 # years hid lasting falls, and a plain average marked down growing companies.
 TYPICAL_YEARS = 3
 
+# An old price beside today's statements would give a call for neither day. It
+# cannot be entered, and one saved earlier gives no current call.
+MAX_PRICE_AGE_DAYS = 30
+
 # A year, plus the months a company has to file the next report.
 MAX_AGE_DAYS = 550
 

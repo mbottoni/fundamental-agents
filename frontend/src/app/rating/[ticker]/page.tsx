@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import api from '@/lib/api';
+import { localToday } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { formatAmount } from '@/lib/format';
 import type { CompanyRating } from '@/types';
@@ -31,13 +32,6 @@ const COLOURS: Record<string, string> = {
   sell: 'text-red-400',
   'strong sell': 'text-red-400',
 };
-
-/** Today where the user is. `toISOString` would give the date in UTC. */
-function localToday(): string {
-  const now = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 function RatingCard({
   title,

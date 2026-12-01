@@ -657,6 +657,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portfolio/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Portfolio
+         * @description Your holdings, at the prices you entered. Only you can see them.
+         */
+        get: operations["get_portfolio_api_v1_portfolio__get"];
+        put?: never;
+        /**
+         * Add Holding
+         * @description Add a holding. Each company can have one, with its average cost.
+         */
+        post: operations["add_holding_api_v1_portfolio__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portfolio/{holding_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Holding
+         * @description Delete a holding. Prices saved on the ratings page are kept.
+         */
+        delete: operations["delete_holding_api_v1_portfolio__holding_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Holding
+         * @description Change a holding. Only what is sent changes.
+         */
+        patch: operations["update_holding_api_v1_portfolio__holding_id__patch"];
+        trace?: never;
+    };
     "/api/v1/ratings/{ticker}": {
         parameters: {
             query?: never;
@@ -1259,6 +1307,85 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HoldingCreate */
+        HoldingCreate: {
+            /** Cost Per Share */
+            cost_per_share: number;
+            /** Notes */
+            notes?: string | null;
+            /** Opened On */
+            opened_on?: string | null;
+            /** Price */
+            price?: number | null;
+            /** Priced On */
+            priced_on?: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Ticker */
+            ticker: string;
+        };
+        /**
+         * HoldingUpdate
+         * @description Only what is sent changes. Null clears the date, notes, or price and its date.
+         */
+        HoldingUpdate: {
+            /**
+             * Cost Per Share
+             * @default 0
+             */
+            cost_per_share: number;
+            /** Notes */
+            notes?: string | null;
+            /** Opened On */
+            opened_on?: string | null;
+            /** Price */
+            price?: number | null;
+            /** Priced On */
+            priced_on?: string | null;
+            /**
+             * Quantity
+             * @default 1
+             */
+            quantity: number;
+        };
+        /**
+         * HoldingView
+         * @description A holding, and what it is worth at the user's latest price. US dollars.
+         */
+        HoldingView: {
+            /** Call */
+            call?: ("strong buy" | "buy" | "hold" | "sell" | "strong sell") | null;
+            /** Call On */
+            call_on?: string | null;
+            /** Cost */
+            cost: number;
+            /** Cost Per Share */
+            cost_per_share: number;
+            /** Gain */
+            gain?: number | null;
+            /** Gain Fraction */
+            gain_fraction?: number | null;
+            /** Id */
+            id: number;
+            /** Is Current */
+            is_current: boolean;
+            /** Notes */
+            notes?: string | null;
+            /** Opened On */
+            opened_on?: string | null;
+            /** Price */
+            price?: number | null;
+            /** Priced On */
+            priced_on?: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Ticker */
+            ticker: string;
+            /** Value */
+            value?: number | null;
+            /** Weight */
+            weight?: number | null;
+        };
         /** Macd */
         Macd: {
             /** Macd Histogram */
@@ -1355,6 +1482,30 @@ export interface components {
             sector: components["schemas"]["SectorSnapshot"];
             /** Summary */
             summary: string | null;
+        };
+        /** Portfolio */
+        Portfolio: {
+            /** Holdings */
+            holdings: components["schemas"]["HoldingView"][];
+            summary: components["schemas"]["PortfolioSummary"];
+        };
+        /**
+         * PortfolioSummary
+         * @description Totals for the holdings with a price from the last 30 days, if any.
+         */
+        PortfolioSummary: {
+            /** Cost */
+            cost?: number | null;
+            /** Counted */
+            counted: number;
+            /** Gain */
+            gain?: number | null;
+            /** Gain Fraction */
+            gain_fraction?: number | null;
+            /** Left Out */
+            left_out: number;
+            /** Value */
+            value?: number | null;
         };
         /** PricePoint */
         PricePoint: {
@@ -2530,6 +2681,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_portfolio_api_v1_portfolio__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+        };
+    };
+    add_holding_api_v1_portfolio__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_holding_api_v1_portfolio__holding_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_holding_api_v1_portfolio__holding_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                holding_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HoldingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Portfolio"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -16,6 +16,7 @@ import api from '@/lib/api';
 const NAV_LINKS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/rating', label: 'Ratings' },
+  { href: '/portfolio', label: 'Portfolio' },
   { href: '/market', label: 'Market' },
   { href: '/screener', label: 'Screener' },
   { href: '/compare', label: 'Compare' },
@@ -67,29 +68,32 @@ export default function AppNav() {
 
   return (
     <nav className="border-b border-gray-800 bg-gray-950/80 backdrop-blur-lg sticky top-0 z-50">
-      <div className="max-w-7xl mx-auto px-6 flex justify-between items-center h-16">
-        <div className="flex items-center gap-8">
+      <div className="max-w-7xl mx-auto px-6 flex flex-wrap xl:flex-nowrap justify-between items-center gap-x-8">
+        <div className="h-16 flex items-center shrink-0">
           <Logo />
-          <div className="hidden md:flex items-center gap-6">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={`text-sm transition ${
-                    active ? 'text-white font-medium' : 'text-gray-400 hover:text-white'
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </div>
         </div>
 
-        <div className="flex items-center gap-4">
+        {/* Once, for screen readers: below the logo until there is room beside
+            it. Below, it scrolls sideways if it has to. */}
+        <div className="order-last xl:order-none min-w-0 w-full xl:w-auto xl:mr-auto flex gap-5 xl:gap-6 overflow-x-auto whitespace-nowrap py-3 xl:py-0">
+          {NAV_LINKS.map((link) => {
+            const active = pathname === link.href || pathname?.startsWith(`${link.href}/`);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className={`text-sm transition ${
+                  active ? 'text-white font-medium' : 'text-gray-400 hover:text-white'
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-4 shrink-0 whitespace-nowrap">
           {isAuthenticated ? (
             <>
               <Link
@@ -111,7 +115,7 @@ export default function AppNav() {
                   Upgrade
                 </Link>
               )}
-              <span className="hidden lg:inline text-sm text-gray-500 truncate max-w-[16rem]">
+              <span className="hidden lg:inline text-sm text-gray-400 truncate max-w-[12rem]">
                 {user?.email}
               </span>
               <button
@@ -135,19 +139,6 @@ export default function AppNav() {
             </>
           )}
         </div>
-      </div>
-
-      {/* The link row collapses on narrow screens, so repeat it below. */}
-      <div className="md:hidden border-t border-gray-800/70 px-6 py-2 flex gap-5 overflow-x-auto">
-        {NAV_LINKS.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="text-sm text-gray-400 hover:text-white whitespace-nowrap transition"
-          >
-            {link.label}
-          </Link>
-        ))}
       </div>
     </nav>
   );

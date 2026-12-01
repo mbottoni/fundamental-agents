@@ -24,6 +24,7 @@ from .api.v1 import (
     endpoints_dashboard,
     endpoints_history,
     endpoints_market,
+    endpoints_portfolio,
     endpoints_ratings,
     endpoints_reports,
     endpoints_screener,
@@ -280,6 +281,7 @@ app.include_router(endpoints_screener.router, prefix="/api/v1/screener", tags=["
 app.include_router(endpoints_chart.router, prefix="/api/v1/chart", tags=["Chart"], dependencies=spends_quota)
 app.include_router(endpoints_market.router, prefix="/api/v1/market", tags=["Market"], dependencies=spends_quota)
 app.include_router(endpoints_history.router, prefix="/api/v1/history", tags=["History"], dependencies=spends_quota)
+app.include_router(endpoints_portfolio.router, prefix="/api/v1/portfolio", tags=["Portfolio"])
 app.include_router(endpoints_ratings.router, prefix="/api/v1/ratings", tags=["Ratings"])
 app.include_router(endpoints_alerts.router, prefix="/api/v1/alerts", tags=["Alerts"], dependencies=spends_quota)
 
