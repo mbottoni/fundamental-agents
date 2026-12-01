@@ -5,6 +5,8 @@ from .crud_user import (
     create_user,
     verify_user_email,
     reset_user_password,
+    set_user_password,
+    end_user_sessions,
     update_user_subscription,
     deactivate_subscription_by_stripe_id,
     count_user_analyses_today,

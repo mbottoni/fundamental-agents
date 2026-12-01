@@ -21,6 +21,7 @@ const NAV_LINKS = [
   { href: '/screener', label: 'Screener' },
   { href: '/compare', label: 'Compare' },
   { href: '/lists', label: 'Lists' },
+  { href: '/account', label: 'Account' },
 ];
 
 // How often the badge refreshes. The sweep itself runs server-side; this is
@@ -103,9 +104,6 @@ export default function AppNav() {
                   Upgrade
                 </Link>
               )}
-              <span className="hidden lg:inline text-sm text-gray-400 truncate max-w-[12rem]">
-                {user?.email}
-              </span>
               <button
                 onClick={logout}
                 className="bg-gray-800 hover:bg-gray-700 text-white font-medium py-1.5 px-3 rounded-lg transition text-sm border border-gray-700"

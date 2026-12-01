@@ -14,6 +14,8 @@ type Schemas = components['schemas'];
 
 // --- User ---
 export type User = Schemas['User'];
+export type PasswordChange = Schemas['PasswordChange'];
+export type Token = Schemas['Token'];
 
 // --- Auth (client-side shapes; the token response is not modelled server-side) ---
 export interface LoginResponse {

@@ -208,3 +208,46 @@ def reset_password(body: schemas.PasswordResetConfirm, db: Session = Depends(get
         raise refused
 
     return {"message": "Password reset successfully. You can now log in with your new password."}
+
+
+# ── Account ───────────────────────────────────────────────────
+
+@router.post("/change-password", response_model=schemas.Token)
+def change_password(
+    body: schemas.PasswordChange,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """
+    Change the password and end every other session.
+
+    The answer has new tokens, which keep this session signed in.
+    """
+    if not security.verify_password(body.current_password, current_user.hashed_password):
+        # Not a 401 or 403: the website would take those as being signed out.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your current password is not correct.",
+        )
+
+    hashed = security.get_password_hash(body.new_password)
+    if not crud.set_user_password(
+        db, current_user, hashed, token_version=current_user.token_version
+    ):
+        # Something else ended this session in the meantime.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    logger.info("Password changed by user %d", current_user.id)
+    return _new_tokens(current_user)
+
+
+@router.post("/sign-out-everywhere", status_code=status.HTTP_204_NO_CONTENT)
+def sign_out_everywhere(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """End every session, including this one, and cancel every reset link."""
+    crud.end_user_sessions(db, current_user)

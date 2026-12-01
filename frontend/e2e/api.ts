@@ -12,6 +12,7 @@ import type {
   Portfolio,
   Report,
   Scenario,
+  Token,
   User,
   YearFigures,
 } from '../src/types';
@@ -279,9 +280,14 @@ const oldPages: Record<string, unknown> = {
 
 type Check = AnalysisJob['status'] | number;
 
+/** Unlike the rest of `POST /auth/`, these need a sign-in. */
+const ACCOUNT_CHANGES = ['POST /auth/change-password', 'POST /auth/sign-out-everywhere'];
+
 export class FakeApi {
   /** Who is signed in. Only the first user has holdings. */
   userId = 1;
+  /** The only access token that works. Some changes to an account replace it. */
+  accessToken = 'good';
   /** What the user's watchlist has noticed. */
   alerts = alerts;
   /** Analyses from before the test. */
@@ -348,13 +354,23 @@ export class FakeApi {
     this.requests.push(name);
     if (name === 'GET /analysis/5') this.waits.push(url.searchParams.get('wait_while'));
     await this.held.get(name);
-    const isPublic = name.startsWith('POST /auth/') || name === 'GET /auth/registration';
-    const signedIn = request.headers().authorization === 'Bearer good';
+    const isPublic =
+      (name.startsWith('POST /auth/') && !ACCOUNT_CHANGES.includes(name)) ||
+      name === 'GET /auth/registration';
+    const signedIn = request.headers().authorization === `Bearer ${this.accessToken}`;
     const [status, json] =
       isPublic || signedIn
         ? this.answer(name, request.postData() ?? '')
         : [401, { detail: 'Could not validate credentials.' }];
     return route.fulfill({ status, headers, json });
+  }
+
+  private tokens(): Token {
+    return {
+      access_token: this.accessToken,
+      refresh_token: `refresh-${this.accessToken}`,
+      token_type: 'bearer',
+    };
   }
 
   private answer(name: string, body: string): [number, unknown] {
@@ -375,7 +391,7 @@ export class FakeApi {
           form.get('username') === this.registered?.email &&
           form.get('password') === this.registered?.password;
         return matches
-          ? [200, { access_token: 'good', refresh_token: 'refresh', token_type: 'bearer' }]
+          ? [200, this.tokens()]
           : [401, { detail: 'Incorrect email or password.' }];
       }
       case 'POST /auth/reset-password': {
@@ -384,6 +400,21 @@ export class FakeApi {
         this.registered = { email: EMAIL, password };
         return [200, { message: 'Password reset.' }];
       }
+      case 'POST /auth/refresh':
+        return JSON.parse(body).refresh_token === `refresh-${this.accessToken}`
+          ? [200, this.tokens()]
+          : [401, { detail: 'Token expired or invalid.' }];
+      case 'POST /auth/change-password': {
+        const { current_password: current, new_password: password } = JSON.parse(body);
+        if (current !== this.registered?.password)
+          return [400, { detail: 'Your current password is not correct.' }];
+        this.registered = { email: EMAIL, password };
+        this.accessToken = 'after-the-change';
+        return [200, this.tokens()];
+      }
+      case 'POST /auth/sign-out-everywhere':
+        this.accessToken = 'after-signing-out';
+        return [204, undefined];
       case 'POST /auth/verify-email':
         return JSON.parse(body).token === LINK_TOKEN
           ? [200, { message: 'Email verified.' }]

@@ -54,19 +54,16 @@ def verify_user_email(db: Session, email: str) -> Optional[User]:
     return user
 
 
-def reset_user_password(
-    db: Session, email: str, new_hashed_password: str, *, token_version: int
-) -> Optional[User]:
+def set_user_password(
+    db: Session, user: User, new_hashed_password: str, *, token_version: int
+) -> bool:
     """
-    Reset a user's password, if the link's `token_version` is still the account's.
+    Set a user's password, if `token_version` is still the account's.
 
-    Raising the version ends every session and every other reset link. The
-    database compares and raises it in one step, so that of two requests with
-    the same link, only one can work.
+    Raising the version ends every session and every reset link. The database
+    compares and raises it in one step, so that of two requests made with the
+    same version, only one can work.
     """
-    user = get_user_by_email(db, email)
-    if not user:
-        return None
     changed = (
         db.query(User)
         .filter(User.id == user.id, User.token_version == token_version)
@@ -79,11 +76,31 @@ def reset_user_password(
         )
     )
     db.commit()
-    if not changed:
-        return None
     db.refresh(user)
+    return bool(changed)
+
+
+def reset_user_password(
+    db: Session, email: str, new_hashed_password: str, *, token_version: int
+) -> Optional[User]:
+    """Set a new password with the `token_version` from a reset link."""
+    user = get_user_by_email(db, email)
+    if not user or not set_user_password(
+        db, user, new_hashed_password, token_version=token_version
+    ):
+        return None
     logger.info("Password reset for user %d", user.id)
     return user
+
+
+def end_user_sessions(db: Session, user: User) -> None:
+    """End every session, and every reset link, whatever the version is by now."""
+    db.query(User).filter(User.id == user.id).update(
+        {User.token_version: User.token_version + 1}, synchronize_session=False
+    )
+    db.commit()
+    db.refresh(user)
+    logger.info("Every session ended for user %d", user.id)
 
 
 def update_user_subscription(

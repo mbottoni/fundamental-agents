@@ -11,6 +11,14 @@ const api = axios.create({
   },
 });
 
+/** Keeps the tokens that every later request, in any tab, will use. */
+export function storeTokens(access: string, refresh: string) {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('token', access);
+    localStorage.setItem('refresh_token', refresh);
+  }
+}
+
 let isRefreshing = false;
 let failedQueue: Array<{
   resolve: (value: unknown) => void;
@@ -94,10 +102,7 @@ api.interceptors.response.use(
         const newAccessToken = data.access_token;
         const newRefreshToken = data.refresh_token;
 
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('token', newAccessToken);
-          localStorage.setItem('refresh_token', newRefreshToken);
-        }
+        storeTokens(newAccessToken, newRefreshToken);
 
         if (originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
