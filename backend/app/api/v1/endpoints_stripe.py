@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from app import models
-from app.api.deps import get_current_user
+from app import models, schemas
+from app.api.deps import get_current_user, premium_by_address
 from app.core.config import settings
 from app.core.db import get_db
 from app.services import subscriptions
@@ -61,17 +61,36 @@ def create_checkout_session(
         )
 
 
-@router.post("/portal-session")
-def create_portal_session(current_user: models.User = Depends(get_current_user)):
-    """A link to Stripe's own pages, to cancel or to change a card."""
-    if not current_user.stripe_customer_id:
+@router.get("/subscription", response_model=schemas.AccountSubscription)
+def get_subscription(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """The user's plan and subscriptions, as last saved. Does not ask Stripe."""
+    return schemas.AccountSubscription(
+        plan="premium" if current_user.subscription_status == "active" else "free",
+        by_address=premium_by_address(current_user),
+        pages=subscriptions.billing_pages(db, current_user),
+    )
+
+
+@router.post("/portal-session", response_model=schemas.PortalSession)
+def create_portal_session(
+    body: schemas.PortalRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """A link to one of Stripe's own pages, to cancel or to change a card."""
+    customer = subscriptions.customer_for(db, current_user, body.subscription)
+    if customer is None:
+        # The same for another user's as for one that does not exist.
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
+            status_code=status.HTTP_404_NOT_FOUND,
             detail="There is no subscription to manage.",
         )
     try:
         session = stripe.billing_portal.Session.create(
-            customer=current_user.stripe_customer_id,
+            customer=customer,
             return_url=f"{settings.FRONTEND_URL}/account",
         )
     except stripe.StripeError as e:

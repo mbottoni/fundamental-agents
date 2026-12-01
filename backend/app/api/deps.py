@@ -17,6 +17,17 @@ def premium_emails() -> set[str]:
     return {e.strip().lower() for e in settings.PREMIUM_EMAILS.split(",") if e.strip()}
 
 
+def premium_by_address(user: models.User) -> bool:
+    """
+    Whether the configured addresses give this account premium.
+
+    Only once its address is verified. Registration does not prove ownership,
+    so without this, typing a listed address into the sign-up form before its
+    owner does would be enough to be given premium.
+    """
+    return bool(user.is_verified) and user.email.lower() in premium_emails()
+
+
 def get_current_user(
     db: Session = Depends(get_db),
     token: str = Depends(reusable_oauth2),
@@ -44,15 +55,8 @@ def get_current_user(
     if session_id and not crud.session_exists(db, session_id, user.id):
         raise credentials_exception
 
-    # Grant permanent premium access to configured addresses, but only once
-    # the address is verified. Registration does not prove ownership, so
-    # without this, typing a listed address into the sign-up form before its
-    # owner does would be enough to be given premium.
-    if (
-        user.is_verified
-        and user.subscription_status != "active"
-        and user.email.lower() in premium_emails()
-    ):
+    # Grant permanent premium access to configured addresses.
+    if user.subscription_status != "active" and premium_by_address(user):
         user.subscription_status = "active"
         db.commit()
         db.refresh(user)
