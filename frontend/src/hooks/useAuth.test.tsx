@@ -12,11 +12,17 @@ const USER = { data: { id: 1, email: 'test@example.com', subscription_status: 'f
 const fail = (status?: number) => (status ? { response: { status } } : new Error('Network Error'));
 
 let me: Mock;
+let send: Mock;
 
 /** Outside the protected page, which is not shown during a check. */
 function SignIn() {
-  const { login } = useAuth();
-  return <button onClick={() => login('second')}>Sign in</button>;
+  const { login, logout } = useAuth();
+  return (
+    <>
+      <button onClick={() => login('second')}>Sign in</button>
+      <button onClick={logout}>Log out</button>
+    </>
+  );
 }
 
 async function open() {
@@ -41,6 +47,8 @@ beforeEach(() => {
   localStorage.setItem('token', 'first');
   localStorage.setItem('refresh_token', 'refresh');
   me = vi.spyOn(api, 'get') as unknown as Mock;
+  send = vi.fn().mockResolvedValue({});
+  vi.stubGlobal('fetch', send);
 });
 
 afterEach(() => {
@@ -71,6 +79,7 @@ describe('a signed-in page', () => {
     expect(localStorage.getItem('refresh_token')).toBeNull();
     expect(router.push).toHaveBeenCalledWith('/login');
     expect(me).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled(); // there is nothing left to end
   });
 
   it('opens when a short outage ends, without going to the login page', async () => {
@@ -121,5 +130,38 @@ describe('a signed-in page', () => {
     expect(localStorage.getItem('token')).toBe('second');
     expect(router.push).not.toHaveBeenCalledWith('/login');
     expect(screen.getByText('Private page')).toBeTruthy();
+  });
+});
+
+describe('logging out', () => {
+  it.each([
+    ['works', () => Promise.resolve({})],
+    ['fails', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['never gets an answer', () => new Promise(() => {})],
+  ])('is immediate, and asks the server to end the session, when that %s', async (_name, answer) => {
+    me.mockResolvedValue(USER);
+    await open();
+    send.mockImplementation(answer);
+    fireEvent.click(screen.getByText('Log out'));
+    expect(localStorage.getItem('token')).toBeNull();
+    expect(localStorage.getItem('refresh_token')).toBeNull();
+    await act(async () => {});
+
+    expect(screen.queryByText('Private page')).toBeNull();
+    expect(router.push).toHaveBeenCalledWith('/login');
+    expect(send).toHaveBeenCalledTimes(1);
+    const [url, options] = send.mock.calls[0];
+    expect(url).toMatch(/\/auth\/log-out$/);
+    expect(JSON.parse(options.body)).toEqual({ refresh_token: 'refresh' });
+    expect(options).toMatchObject({ method: 'POST', keepalive: true });
+  });
+
+  it('sends nothing without a refresh token', async () => {
+    me.mockResolvedValue(USER);
+    await open();
+    localStorage.removeItem('refresh_token');
+    fireEvent.click(screen.getByText('Log out'));
+    expect(send).not.toHaveBeenCalled();
+    expect(localStorage.getItem('token')).toBeNull();
   });
 });

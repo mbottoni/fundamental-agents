@@ -44,6 +44,13 @@ def session_exists(db: Session, session_id: str, user_id: int) -> bool:
     )
 
 
+def end_session(db: Session, session_id: str, user_id: int) -> None:
+    db.query(SignInSession).filter(
+        SignInSession.id == session_id, SignInSession.user_id == user_id
+    ).delete(synchronize_session=False)
+    db.commit()
+
+
 def renew_session(db: Session, session_id: str, user_id: int, turn: int) -> Optional[int]:
     """
     Use the refresh token made for `turn`. Returns the turn for the next one,

@@ -250,3 +250,53 @@ class TestAResetJustAsASessionStarts:
         answer = renew(client, tokens)
         monkeypatch.undo()
         assert ended(client, answer)
+
+
+class TestLoggingOut:
+    def log_out(self, client, token) -> int:
+        # With no access token, which may have run out.
+        response = client.post("/api/v1/auth/log-out", json={"refresh_token": token})
+        assert response.content == b""
+        return response.status_code
+
+    def test_it_ends_this_session_only(self, client, test_user):
+        here, elsewhere = sign_in(client, **test_user), sign_in(client, **test_user)
+        assert self.log_out(client, here["refresh_token"]) == 204
+        assert ended(client, here)
+        assert not ended(client, elsewhere)
+        assert self.log_out(client, here["refresh_token"]) == 204  # again is fine
+
+    def test_an_older_turn_ends_it_too(self, client, test_user):
+        """The browser may have missed the answer with the newest one."""
+        first = sign_in(client, **test_user)
+        newest = renew(client, renew(client, first))
+        assert self.log_out(client, first["refresh_token"]) == 204
+        assert ended(client, newest)
+
+    def test_other_tokens_end_nothing_and_get_the_same_answer(self, client, db, test_user):
+        email = test_user["email"]
+        tokens = sign_in(client, **test_user)
+        session_id = db.query(SignInSession.id).scalar()
+        # Signed correctly, and naming the real session.
+        link = security.generate_timed_token(email, "password_reset")
+        access = security.create_access_token({"sub": email, "sid": session_id})
+        stranger = {"sub": "nobody@example.com", "sid": session_id}
+        for token in (
+            "not a token",
+            link,
+            access,
+            tokens["access_token"],
+            security.create_refresh_token({"sub": email}),  # from before sessions
+            security.create_refresh_token({"sid": session_id}),
+            security.create_refresh_token(stranger),
+        ):
+            assert self.log_out(client, token) == 204
+        assert not ended(client, tokens)
+
+    def test_it_cannot_end_another_accounts_session(self, client, db, test_user):
+        other = {"email": "other@example.com", "password": "OtherPass123"}
+        assert client.post("/api/v1/auth/register", json=other).status_code == 201
+        theirs = sign_in(client, **other)
+        data = {"sub": test_user["email"], "sid": db.query(SignInSession.id).scalar()}
+        assert self.log_out(client, security.create_refresh_token(data)) == 204
+        assert not ended(client, theirs)

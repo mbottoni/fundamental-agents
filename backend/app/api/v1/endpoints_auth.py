@@ -149,6 +149,27 @@ def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_d
     return _tokens(user, version, session_id, turn)
 
 
+# ── Log Out ───────────────────────────────────────────────────
+
+@router.post("/log-out", status_code=status.HTTP_204_NO_CONTENT)
+def log_out(body: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
+    """
+    End the session a refresh token belongs to, and no other.
+
+    It needs no access token, which may have run out. The answer is the same
+    for any token, so it shows nothing about one. Any turn will do: the browser
+    may have missed a newer one, and using an old one again ends it anyway.
+    """
+    try:
+        payload = security.decode_refresh_token(body.refresh_token)
+    except JWTError:
+        return
+    user = crud.get_user_by_email(db, email=payload.get("sub") or "")
+    # One from before there were sessions has none to end.
+    if user and payload.get("sid"):
+        crud.end_session(db, payload["sid"], user.id)
+
+
 # ── Current User ──────────────────────────────────────────────
 
 @router.get("/me", response_model=schemas.User)

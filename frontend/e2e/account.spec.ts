@@ -63,6 +63,7 @@ test('signing out of all devices includes this one, after asking', async ({ page
   await button.click();
   await page.waitForURL(/\/login/);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(api.requests).not.toContain('POST /auth/log-out'); // it has already ended
   api.expectNothingUnexpected();
 });
 
@@ -75,6 +76,34 @@ test('if signing out everywhere fails, the page says so and stays', async ({ pag
   await expect(page).toHaveURL(/\/account$/);
   api.expectNothingUnexpected();
 });
+
+test('logging out ends the session on the server', async ({ page }) => {
+  const api = await openAccount(page);
+  const token = await page.evaluate(() => localStorage.getItem('refresh_token'));
+  api.expireAccessToken(); // it needs only the refresh token
+  expect(api.canRefresh(token)).toBe(true);
+  await page.getByRole('button', { name: 'Log Out' }).click();
+  await page.waitForURL(/\/login/);
+  await expect.poll(() => count(api, 'POST /auth/log-out')).toBe(1);
+  expect(api.canRefresh(token)).toBe(false);
+  expect(count(api, 'POST /auth/refresh')).toBe(0);
+  api.expectNothingUnexpected();
+});
+
+for (const problem of ['fails', 'cannot connect', 'gets no answer'] as const) {
+  test(`logging out does not wait for the server, when that ${problem}`, async ({ page }) => {
+    const api = await openAccount(page);
+    if (problem === 'fails') api.failing.set('POST /auth/log-out', 500);
+    else if (problem === 'cannot connect') api.unreachable.add('POST /auth/log-out');
+    else api.hold('POST /auth/log-out');
+    await page.getByRole('button', { name: 'Log Out' }).click();
+    await page.waitForURL(/\/login/);
+    await expect.poll(() => count(api, 'POST /auth/log-out')).toBe(1);
+    await page.waitForTimeout(300); // time for an error nobody handles
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+    api.expectNothingUnexpected();
+  });
+}
 
 /** A second tab of the same browser, which shares the first one's tokens. */
 async function secondTab(page: Page, api: FakeApi): Promise<Page> {

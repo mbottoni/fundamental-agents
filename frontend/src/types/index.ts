@@ -28,7 +28,10 @@ export interface AuthContextType {
   token: string | null;
   user: User | null;
   login: (token: string, refreshToken?: string) => void;
+  /** Ends the session on the server too, if it can be reached. */
   logout: () => void;
+  /** Only in this browser, for when the session has already ended. */
+  forget: () => void;
   isAuthenticated: boolean;
   isLoading: boolean;
   /** The site could not check who is signed in. Not the same as signed out. */
