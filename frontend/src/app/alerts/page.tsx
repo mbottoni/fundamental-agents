@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
+import { useApi, useReloadPaths } from '@/hooks/useApi';
 import api from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import AppNav from '@/components/AppNav';
@@ -31,58 +32,48 @@ const KIND_STYLES: Record<string, string> = {
 };
 
 function AlertsPageContent() {
-  const [alerts, setAlerts] = useState<Alert[]>([]);
-  const [unread, setUnread] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { data, error, loading, reload } = useApi<{ unread_count: number; alerts: Alert[] }>(
+    '/alerts/',
+    { failure: 'Could not load your alerts.' }
+  );
+  const alerts = data?.alerts ?? [];
+  const unread = data?.unread_count ?? 0;
   const [checking, setChecking] = useState(false);
-
-  const fetchAlerts = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const { data } = await api.get<{ unread_count: number; alerts: Alert[] }>('/alerts/');
-      setAlerts(data.alerts);
-      setUnread(data.unread_count);
-    } catch (err) {
-      setError(getErrorMessage(err, 'Could not load your alerts.'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchAlerts();
-  }, [fetchAlerts]);
+  // Kept apart from a failure to load, so that it does not hide the alerts.
+  const [changeError, setChangeError] = useState('');
+  const reloadPaths = useReloadPaths();
+  // With the number in the menu, which is loaded separately.
+  const reloadAlerts = () => reloadPaths('/alerts/');
 
   // The sweep runs on a timer; this exists so a target set a minute ago can be
   // checked without waiting for it.
   const checkNow = async () => {
     setChecking(true);
+    setChangeError('');
     try {
       await api.post('/alerts/check');
-      await fetchAlerts();
+      await reloadAlerts();
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not check your watchlist.'));
+      setChangeError(getErrorMessage(err, 'Could not check your watchlist.'));
     } finally {
       setChecking(false);
     }
   };
 
   const markAllRead = async () => {
+    setChangeError('');
     try {
       await api.post('/alerts/read-all');
-      await fetchAlerts();
+      await reloadAlerts();
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not update your alerts.'));
+      setChangeError(getErrorMessage(err, 'Could not update your alerts.'));
     }
   };
 
   const markRead = async (id: number) => {
     try {
       await api.post(`/alerts/${id}/read`);
-      setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, read: true } : a)));
-      setUnread((n) => Math.max(0, n - 1));
+      await reloadAlerts();
     } catch {
       // Non-fatal: the badge corrects itself on the next load.
     }
@@ -119,12 +110,18 @@ function AlertsPageContent() {
           </div>
         </div>
 
+        {changeError && (
+          <p role="alert" className="text-red-300 text-sm mb-4">
+            {changeError}
+          </p>
+        )}
+
         <PanelState
           loading={loading}
           error={error}
           isEmpty={alerts.length === 0}
           emptyMessage="No alerts yet. Set a price target on a watchlist item to get one."
-          onRetry={fetchAlerts}
+          onRetry={reload}
         >
           <div className="space-y-3">
             {alerts.map((alert) => (

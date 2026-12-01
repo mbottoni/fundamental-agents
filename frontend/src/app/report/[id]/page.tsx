@@ -3,11 +3,12 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import api from '@/lib/api';
+import { useApi } from '@/hooks/useApi';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { Report, ChartData } from '@/types';
 import AppNav from '@/components/AppNav';
+import { ErrorBlock } from '@/components/PageState';
 import RequireAuth from '@/components/RequireAuth';
 import ChartSection from '@/components/charts/ChartSection';
 import DCFComparison from '@/components/charts/DCFComparison';
@@ -26,26 +27,15 @@ import { COLORS } from '@/components/charts/chartTheme';
 import { fmtCurrency, fmtNum, fmtPct } from '@/components/charts/format';
 
 function ReportPageContent() {
-  const [report, setReport] = useState<Report | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
   const [activeSection, setActiveSection] = useState('');
   const params = useParams();
   const reportId = params.id as string;
 
-  useEffect(() => {
-    if (!reportId) return;
-    (async () => {
-      try {
-        const res = await api.get<Report>(`/reports/${reportId}`);
-        setReport(res.data);
-      } catch {
-        setError('Failed to fetch report. It may not exist or you may not have access.');
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, [reportId]);
+  // A finished report never changes.
+  const { data: report, error, loading, reload } = useApi<Report>(
+    `/reports/${encodeURIComponent(reportId)}`,
+    { failure: 'The report could not be loaded.', fixed: true }
+  );
 
   // Extract sections from markdown for the sidebar nav
   const sections = React.useMemo(() => {
@@ -143,9 +133,7 @@ function ReportPageContent() {
       {/* ── Error ──────────────────────────────────────────── */}
       {error && (
         <div className="max-w-4xl mx-auto px-4 pt-8">
-          <div className="bg-red-500/10 border border-red-500/30 text-red-400 p-4 rounded-xl">
-            {error}
-          </div>
+          <ErrorBlock message={error} onRetry={reload} />
         </div>
       )}
 

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useApi } from '@/hooks/useApi';
 import api from '@/lib/api';
 import { localToday } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
@@ -118,40 +119,14 @@ function EstimatedValueCard({ data }: { data: CompanyRating }) {
 }
 
 function RatingContent({ ticker }: { ticker: string }) {
-  const [data, setData] = useState<CompanyRating | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const path = `/ratings/${encodeURIComponent(ticker)}`;
+  const { data, error, loading, reload, setData } = useApi<CompanyRating>(path, {
+    failure: 'The rating could not be loaded.',
+  });
   const [price, setPrice] = useState('');
   const [pricedOn, setPricedOn] = useState(localToday);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  // Only the newest load may be shown, if several are running.
-  const latest = useRef(0);
-
-  const path = `/ratings/${encodeURIComponent(ticker)}`;
-
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    setLoading(true);
-    setError('');
-    try {
-      const { data: found } = await api.get<CompanyRating>(path);
-      if (request === latest.current) setData(found);
-    } catch (err) {
-      if (request === latest.current) {
-        setError(getErrorMessage(err, 'The rating could not be loaded.'));
-      }
-    } finally {
-      if (request === latest.current) setLoading(false);
-    }
-  }, [path]);
-
-  useEffect(() => {
-    load();
-    return () => {
-      latest.current += 1;
-    };
-  }, [load]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -162,7 +137,7 @@ function RatingContent({ ticker }: { ticker: string }) {
         price: Number(price),
         priced_on: pricedOn,
       });
-      setData(saved);
+      await setData(saved);
       setPrice('');
     } catch (err) {
       setSaveError(getErrorMessage(err, 'The price could not be saved.'));
@@ -179,7 +154,19 @@ function RatingContent({ ticker }: { ticker: string }) {
     setSaveError('');
     try {
       await api.delete(`${path}/price`);
-      await load();
+      // Before loading it again: if that fails, what is on the page stays, and
+      // it must not be the prices that were just deleted.
+      await setData(
+        (current) =>
+          current && {
+            ...current,
+            entered: null,
+            call: null,
+            price_position: null,
+            price_rating: { parts: {}, drivers: [] },
+          }
+      );
+      await reload();
     } catch (err) {
       setSaveError(getErrorMessage(err, 'The prices could not be deleted.'));
     } finally {
@@ -192,7 +179,7 @@ function RatingContent({ ticker }: { ticker: string }) {
   const unrated = !!data?.business.reason && data.business.reason === data.price_rating.reason;
 
   return (
-    <PanelState loading={loading} error={error} onRetry={load}>
+    <PanelState loading={loading} error={error} onRetry={reload}>
       {data && (
         <div className="space-y-6">
           <p className="text-sm text-gray-400">
