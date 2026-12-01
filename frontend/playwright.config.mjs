@@ -6,6 +6,8 @@ const PORT = 3210;
 // (see e2e/api.ts), so nothing else needs to be running.
 export default defineConfig({
   testDir: './e2e',
+  // The same pictures on every system, so they must have no text in them.
+  snapshotPathTemplate: '{testDir}/pictures/{arg}{ext}',
   // A test that only passes the second time is a problem to look at.
   retries: 0,
   forbidOnly: !!process.env.CI,

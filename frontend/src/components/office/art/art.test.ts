@@ -1,16 +1,16 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ALL_ART, COLOURS, FIXED, PERSON_WIDTH, POSES, type PersonId } from './characters';
+import { ALL_ART, COLOURS, FIXED, PERSON_WIDTH } from './characters';
 import credits from './CREDITS.json';
 import * as furniture from './furniture';
 import { PALETTE } from './palette';
-import { PEOPLE, PIECES, type Piece } from './pieces';
+import { PEOPLE, PERSON_IDS as IDS, POSES } from './people';
+import { PIECES, type Piece } from './pieces';
 import { LETTERS } from './PixelText';
 import type { Pixels } from './pixels';
 
 const HERE = 'src/components/office/art';
-const IDS = Object.keys(PEOPLE) as PersonId[];
 const FRAMES = Array.from({ length: 120 }, (_, frame) => frame);
 
 type Rect = [x: number, y: number, w: number, h: number, colour: string];

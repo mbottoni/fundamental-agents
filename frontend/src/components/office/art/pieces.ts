@@ -1,7 +1,8 @@
 /** Every piece of art in every state, for the page that shows them and the tests. */
-import { drawPerson, POSES, type PersonId, type Pose } from './characters';
+import { drawDeskAndPerson } from './desk';
 import * as draw from './furniture';
-import type { Pixels, Point } from './pixels';
+import { PEOPLE, PERSON_IDS, POSE_NAMES, POSES } from './people';
+import type { Pixels } from './pixels';
 
 export interface Piece {
   name: string;
@@ -10,38 +11,6 @@ export interface Piece {
   /** It fills the picture, and the canvas cuts off what does not fit. */
   background?: boolean;
   states: { name: string; draw: (ctx: Pixels, frame: number) => void }[];
-}
-
-export const PEOPLE: Record<PersonId, string> = {
-  front: 'Receptionist',
-  records: 'Records clerk',
-  business: 'Business analyst',
-  value: 'Valuation analyst',
-  numbers: 'Numbers analyst',
-  writer: 'Writer',
-};
-
-export const POSE_NAMES: Record<Pose, string> = {
-  idle: 'Idle',
-  working: 'Working',
-  done: 'Finished',
-  problem: 'Has a problem',
-};
-
-/** A person at their desk, or your own desk, which has nobody at it. */
-export function drawDeskAndPerson(
-  ctx: Pixels,
-  id: PersonId | 'mine',
-  at: Point,
-  pose: Pose,
-  frame: number
-) {
-  const mine = id === 'mine';
-  draw.drawChair(ctx, at, mine);
-  if (!mine) drawPerson(ctx, id, at.x, at.y, pose, frame);
-  draw.drawDesk(ctx, at, mine);
-  draw.drawTools(ctx, id, at, pose === 'working', frame);
-  if (!mine) draw.drawBubble(ctx, at, pose, frame);
 }
 
 const AT_DESK = { x: 34, y: 40 };
@@ -54,7 +23,7 @@ const still = (name: string, w: number, h: number, drawIt: (ctx: Pixels) => void
 });
 
 export const PIECES: Piece[] = [
-  ...(Object.keys(PEOPLE) as PersonId[]).map((id) => ({
+  ...PERSON_IDS.map((id) => ({
     name: PEOPLE[id],
     w: 68,
     h: 70,

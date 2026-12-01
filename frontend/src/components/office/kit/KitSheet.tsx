@@ -33,6 +33,7 @@ export default function KitSheet() {
             align="right"
             current="/office/kit"
             links={[
+              { href: '/office/scene', label: 'Office scene' },
               { href: '/office/kit', label: 'Office kit' },
               { href: '/office/art', label: 'Office art' },
             ]}
