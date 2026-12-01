@@ -27,12 +27,32 @@ __SITE_ADDRESS__ {
 	# docker-compose.prod.yml); without that it would see this container as
 	# the client of every request, and per-client rate limiting would become
 	# one shared bucket.
+	# A deploy replaces the containers, so for a few seconds there is nothing
+	# to connect to. Caddy waits and tries again instead of answering 502. That
+	# is safe for a save too, because nothing has been sent yet.
+	#
+	# Once connected, a request may have arrived, so it is never sent again.
+	# Caddy's own rule would still resend a GET, every 250 ms: in a test, one
+	# broken connection became 40 requests. Some of ours spend the FMP quota or
+	# ask the SEC. No request's method is NEVER, so this rule allows none.
 	@api path /api/* /healthz
 	handle @api {
-		reverse_proxy fundamental-agents-api:8000
+		reverse_proxy fundamental-agents-api:8000 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+			lb_retry_match {
+				method NEVER
+			}
+		}
 	}
 
 	handle {
-		reverse_proxy fundamental-agents-web:3000
+		reverse_proxy fundamental-agents-web:3000 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+			lb_retry_match {
+				method NEVER
+			}
+		}
 	}
 }
