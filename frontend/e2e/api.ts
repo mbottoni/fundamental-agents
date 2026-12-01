@@ -13,6 +13,7 @@ import type {
   Report,
   Scenario,
   User,
+  YearFigures,
 } from '../src/types';
 
 export const EMAIL = 'new@example.com';
@@ -123,6 +124,52 @@ const report: Report = {
     '# AAPL report\n\n## Summary\n\nA sound company.\n\n' +
     '| Measure | Value |\n|---|---|\n| P/E | 30.1 |\n\n## Risks\n\nSome.',
   chart_data: chartData,
+};
+
+const year = (
+  year_end: string, revenue: number, net: number, cash: number | null
+): YearFigures => ({
+  year_end, revenue, operating_income: net * 1.1, net_income: net, free_cash_flow: cash,
+});
+
+/** From SEC filings: losses every year, a missing figure and another currency. */
+const secReport: Report = {
+  id: 8,
+  job_id: 6,
+  created_at: CREATED,
+  content:
+    '# Losses Inc. (LOSS)\n\n## Summary\n\nThe business is rated **weak** (0.04).\n\n' +
+    '**This report has no buy, hold or sell call.** To get one, enter a price on the ' +
+    '[Ratings page](/rating/LOSS).',
+  chart_data: {
+    ...chartData,
+    ticker: 'LOSS',
+    company_name: 'Losses Inc.',
+    profitability: [
+      { name: 'Gross margin', value: -12 },
+      { name: 'Return on equity', value: -40 },
+    ],
+    growth: [
+      { name: 'Revenue, one year', value: 29.2 },
+      { name: 'Net income, one year', value: null },
+    ],
+    sec: {
+      source: 'SEC EDGAR',
+      year_end: '2025-12-31',
+      currency: 'JPY',
+      form: '20-F',
+      business: { label: 'weak', score: 0.04, reason: null, parts: {}, drivers: [] },
+      estimated_value: { reason: 'Negative cash flow.', warnings: [] },
+      // Two of these end in 2022, and must not become one.
+      years: [
+        year('2022-01-01', 1.2e12, -6.8e11, null),
+        year('2022-12-31', 2.1e12, -8e11, -5e10),
+        year('2023-12-31', 2.8e12, -8.4e11, 8e10),
+        year('2024-12-31', 3.6e12, -1.28e12, 9e10),
+        year('2025-12-31', 4.7e12, -1.33e12, 1.1e11),
+      ],
+    },
+  },
 };
 
 const rating: CompanyRating = {
@@ -375,6 +422,8 @@ export class FakeApi {
       }
       case 'GET /reports/7':
         return [200, report];
+      case 'GET /reports/8':
+        return [200, secReport];
       case 'GET /ratings/AAPL':
         return [200, rating];
       case 'GET /ratings/AAPL/scenario':

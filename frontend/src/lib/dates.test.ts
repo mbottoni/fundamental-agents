@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localToday, monthAndDay } from './dates';
+import { localToday, monthAndDay, monthAndYear } from './dates';
 
 // CI runs in UTC, where mixing up a day and a time does not show.
 const ZONES = ['America/New_York', 'UTC', 'Asia/Tokyo'];
@@ -26,6 +26,14 @@ describe.each(ZONES)('in %s', (zone) => {
     ['2026-03-01T00:00:00', '3/1'],
   ])('shows %s as the same day', (day, expected) => {
     expect(monthAndDay(day)).toBe(expected);
+  });
+
+  it.each([
+    ['2026-01-01', 'Jan 2026'],
+    ['2026-12-31', 'Dec 2026'],
+    ['2026-09-26', 'Sep 2026'],
+  ])('shows %s in the same month', (day, expected) => {
+    expect(monthAndYear(day)).toBe(expected);
   });
 });
 

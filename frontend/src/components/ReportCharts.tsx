@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { ChartData } from '@/types';
+import SecReportCharts from './SecReportCharts';
 import ChartSection from './charts/ChartSection';
 import DCFComparison from './charts/DCFComparison';
 import DividendChart from './charts/DividendChart';
@@ -20,6 +21,9 @@ import { fmtCurrency, fmtNum, fmtPct } from './charts/format';
 
 /** The report's charts and figures. Loaded apart from its text: see the report page. */
 export default function ReportCharts({ data: cd }: { data: ChartData }) {
+  // Everything below is for the older reports, which still have to open.
+  if (cd.sec) return <SecReportCharts data={cd} sec={cd.sec} />;
+
   return (
     <div className="space-y-6 mt-8">
       <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">

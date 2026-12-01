@@ -84,6 +84,16 @@ const PAGES: {
   },
 ];
 
+PAGES.push({
+  path: '/report/8',
+  ready: '#viz-years svg.recharts-surface',
+  signedIn: true,
+  open: async (page) => {
+    for (const control of await page.getByText('Show as a table').all()) await control.click();
+    await expect(page.locator('details table')).toHaveCount(3);
+  },
+});
+
 // Otherwise text could be checked part of the way through fading in.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 

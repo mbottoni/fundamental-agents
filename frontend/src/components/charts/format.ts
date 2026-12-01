@@ -20,3 +20,13 @@ export const fmtLarge = (v: number) =>
     notation: 'compact',
     maximumFractionDigits: 2,
   });
+
+/** A short number for an axis, such as 1.25B or -200K. */
+export const fmtShort = (v: number) =>
+  v.toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+
+/** A short amount in any currency, such as USD 1.25B or -JPY 200M. Never assumes dollars. */
+export const fmtAmount = (v: number | null | undefined, currency: string | null | undefined) =>
+  v == null
+    ? 'Not available'
+    : `${v < 0 ? '-' : ''}${currency ? `${currency} ` : ''}${fmtShort(Math.abs(v))}`;

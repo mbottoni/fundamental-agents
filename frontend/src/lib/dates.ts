@@ -5,6 +5,16 @@ export function localToday(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
+const MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/** A day such as "2026-06-01", as "Jun 2026". Not with `new Date`: see below. */
+export function monthAndYear(day: string): string {
+  const [year, month] = day.split('-');
+  return `${MONTHS[Number(month) - 1]} ${year}`;
+}
+
 /**
  * A day such as "2026-06-01", as "6/1".
  *
