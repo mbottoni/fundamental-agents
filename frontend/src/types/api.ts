@@ -1141,6 +1141,7 @@ export interface components {
             risk: components["schemas"]["RiskSummary"];
             /** Rsi */
             rsi: number | null;
+            sec: components["schemas"]["SecReportData"] | null;
             /** Sentiment */
             sentiment: components["schemas"]["SentimentSlice"][];
             /**
@@ -1656,6 +1657,27 @@ export interface components {
              */
             warnings: string[];
         };
+        /**
+         * SecReportData
+         * @description What a report from SEC filings has besides its text (`agents/sec_report.py`).
+         *
+         *     There must never be a price or a call here: reports are copied between
+         *     users, and those are private to the user who entered the price.
+         */
+        SecReportData: {
+            business: components["schemas"]["BusinessRating"];
+            /** Currency */
+            currency: string | null;
+            estimated_value: components["schemas"]["EstimatedValue"];
+            /** Form */
+            form: string | null;
+            /** Source */
+            source: string;
+            /** Year End */
+            year_end: string;
+            /** Years */
+            years: components["schemas"]["YearFigures"][];
+        };
         /** SectorSnapshot */
         SectorSnapshot: {
             /** As Of */
@@ -1799,6 +1821,22 @@ export interface components {
             target_direction?: string | null;
             /** Target Price */
             target_price?: number | null;
+        };
+        /**
+         * YearFigures
+         * @description One year's main figures. A missing one was not found, and is not 0.
+         */
+        YearFigures: {
+            /** Free Cash Flow */
+            free_cash_flow: number | null;
+            /** Net Income */
+            net_income: number | null;
+            /** Operating Income */
+            operating_income: number | null;
+            /** Revenue */
+            revenue: number | null;
+            /** Year End */
+            year_end: string;
         };
     };
     responses: never;

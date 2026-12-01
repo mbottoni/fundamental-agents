@@ -109,7 +109,7 @@ _engine = RecommendationEngine()
 _metrics = FinancialMetricsAgent()
 
 
-def _measure(statements: Statements, price: Optional[float] = None) -> dict[str, Any]:
+def measure(statements: Statements, price: Optional[float] = None) -> dict[str, Any]:
     shares = statements.income_statement[0].get("weightedAverageShsOutDil")
     market = {"marketCap": price * shares} if price and shares else {}
     return _metrics.run({
@@ -168,7 +168,7 @@ def rate_business(statements: Optional[Statements], today: date) -> Rating:
     if reason:
         return Rating(reason=reason)
 
-    groups = _measure(statements)
+    groups = measure(statements)
     factors = {
         name: Factor(name, BUSINESS_LABELS[name], weight)
         for name, weight in BUSINESS_WEIGHTS.items()
@@ -209,7 +209,7 @@ def rate_price(
     if not price or price <= 0:
         return Rating(reason=NO_PRICE)
 
-    groups = _measure(statements, price)
+    groups = measure(statements, price)
     pe = groups["valuation"]["pe_ratio"]
     ev_ebitda = groups["valuation"]["ev_ebitda"]
 

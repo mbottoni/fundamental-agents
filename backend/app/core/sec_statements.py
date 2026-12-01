@@ -249,6 +249,8 @@ class Statements:
     standard: Optional[str] = None
     # The kind of annual report the newest year came from: 10-K, 20-F or 40-F.
     form: Optional[str] = None
+    # As the company gave it to the SEC, so it is text from outside.
+    name: Optional[str] = None
 
     @property
     def missing(self) -> list[str]:
@@ -549,7 +551,9 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         return Statements()
     ends = _consecutive(ends)[:years]
 
+    name = company_facts.get("entityName")
     result = Statements(
+        name=name.strip() or None if isinstance(name, str) else None,
         currency=currency,
         standard=standard.name,
         form=_form(facts, standard.flows["netIncome"], currency, ends[0]),

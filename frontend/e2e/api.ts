@@ -28,6 +28,8 @@ const prices: ChartData['price_series'] = Array.from({ length: 252 }, (_, day) =
 });
 
 const chartData: ChartData = {
+  // A report from before the switch to SEC data. These still have to open.
+  sec: null,
   ticker: 'AAPL',
   company_name: 'Apple Inc.',
   current_price: 175,

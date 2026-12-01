@@ -1,0 +1,250 @@
+"""
+The report from SEC filings
+===========================
+What replaces `SynthesisReportingAgent` and the price-based charts (#67).
+**Nothing uses it yet.**
+
+It takes no price and gives no buy, hold or sell call. A report is copied to
+other users, and a price is private to the user who entered it. Without a price
+there is no call, so the report says where to get one.
+
+Everything is from the company's annual filings: no market data is used. A
+figure that was not found is shown as not available, never as 0.
+"""
+
+import re
+from dataclasses import asdict, dataclass
+from datetime import date
+from typing import Any, Optional
+
+from ..core.sec_statements import Statements
+from . import rating
+
+SOURCE = "SEC EDGAR"
+NOT_AVAILABLE = "Not available"
+
+# Columns in the table of past years, and the bars in its chart.
+HISTORY = (
+    ("revenue", "income_statement", "revenue", "Revenue"),
+    ("operating_income", "income_statement", "operatingIncome", "Operating income"),
+    ("net_income", "income_statement", "netIncome", "Net income"),
+    ("free_cash_flow", "cash_flow", "freeCashFlow", "Free cash flow"),
+)
+
+PERCENT, RATIO, TIMES = "percent", "ratio", "times"
+
+# Each table: its heading, then the group, key, name and kind of each figure.
+MEASURES = (
+    ("Profitability", (
+        ("profitability", "gross_margin", "Gross margin", PERCENT),
+        ("profitability", "operating_margin", "Operating margin", PERCENT),
+        ("profitability", "net_margin", "Net margin", PERCENT),
+        ("profitability", "roe", "Return on equity", PERCENT),
+        ("profitability", "roa", "Return on assets", PERCENT),
+        ("profitability", "roic", "Return on invested capital", PERCENT),
+    )),
+    ("Growth", (
+        ("growth", "revenue_growth", "Revenue, one year", PERCENT),
+        ("growth", "net_income_growth", "Net income, one year", PERCENT),
+        ("growth", "eps_growth", "Earnings per share, one year", PERCENT),
+        ("growth", "revenue_cagr_3y", "Revenue, yearly over three years", PERCENT),
+        ("growth", "net_income_cagr_3y", "Net income, yearly over three years", PERCENT),
+    )),
+    ("Financial Health", (
+        ("liquidity", "current_ratio", "Current ratio", RATIO),
+        ("leverage", "de_ratio", "Debt to equity", RATIO),
+        ("leverage", "interest_coverage", "Interest coverage", TIMES),
+        ("cash_flow", "ocf_to_net_income", "Operating cash flow to net income", TIMES),
+    )),
+)
+
+
+@dataclass(frozen=True)
+class SecReport:
+    """The report's text, and the data for its charts."""
+
+    content: str
+    chart_data: dict[str, Any]
+
+
+def _plain(text: str) -> str:
+    """
+    Text from outside, as plain text on one line.
+
+    Markdown gives some characters a meaning, so a name could otherwise add a
+    link, a heading or a table cell to the report.
+    """
+    one_line = " ".join(text.split())[:120]
+    return re.sub(r"([\\`*_{}\[\]()<>#+!|~:@/&-])", r"\\\1", one_line)
+
+
+def _amount(value: Optional[float], currency: Optional[str]) -> str:
+    if value is None:
+        return NOT_AVAILABLE
+    sign, size = ("-" if value < 0 else ""), abs(value)
+    for limit, unit in ((1e12, "T"), (1e9, "B"), (1e6, "M")):
+        if size >= limit:
+            return f"{sign}{currency} {size / limit:,.2f}{unit}"
+    return f"{sign}{currency} {size:,.2f}"
+
+
+def _measure(value: Optional[float], kind: str) -> str:
+    if value is None:
+        return NOT_AVAILABLE
+    if kind == PERCENT:
+        return f"{value:.1%}"
+    return f"{value:.2f}x" if kind == TIMES else f"{value:.2f}"
+
+
+def _score(value: Optional[float]) -> str:
+    return NOT_AVAILABLE if value is None else f"{value:.2f}"
+
+
+def _table(headings: list[str], rows: list[list[str]]) -> str:
+    lines = [headings, ["---"] * len(headings), *rows]
+    return "\n".join("| " + " | ".join(line) + " |" for line in lines)
+
+
+def _history(statements: Statements) -> list[dict[str, Any]]:
+    """Each year's main figures, oldest first."""
+    years = []
+    for position, income in enumerate(statements.income_statement):
+        year: dict[str, Any] = {"year_end": income["date"]}
+        for name, part, field, _ in HISTORY:
+            year[name] = getattr(statements, part)[position].get(field)
+        years.append(year)
+    return years[::-1]
+
+
+def _call_note(ticker: str, statements: Statements, today: date) -> str:
+    """Why there is no call, and where to get one if this company can have one."""
+    start = "**This report has no buy, hold or sell call.** "
+    # Asked without a price, so this is only about the company.
+    reason = rating.rate_price(statements, None, today).reason
+    if reason != rating.NO_PRICE:
+        return start + f"This company cannot have one. {reason}"
+    return start + (
+        "That needs a share price, and it is only for you. To get one, enter a price on the "
+        f"[Ratings page](/rating/{ticker}). Other users cannot see it."
+    )
+
+
+def _business_section(business: rating.Rating) -> str:
+    if business.label is None:
+        lines = [f"**No rating.** {business.reason}"]
+    else:
+        lines = [
+            f"**{business.label.capitalize()}**, with a score of {_score(business.score)}. "
+            "Scores go from -1 (worst) to 1 (best). "
+            f"{rating.STRONG:.2f} or more is strong, and below {rating.WEAK:.2f} is weak."
+        ]
+    if business.parts:
+        lines.append(_table(["Part", "Weight", "Score"], [
+            [rating.BUSINESS_LABELS[name], f"{rating.BUSINESS_WEIGHTS[name]:.0%}", _score(score)]
+            for name, score in business.parts.items()
+        ]))
+    if business.drivers:
+        lines.append("Based on: " + ", ".join(business.drivers) + ".")
+    return "\n\n".join(["## Business Rating", *lines])
+
+
+def _value_section(value: rating.EstimatedValue, currency: Optional[str]) -> str:
+    if value.reason is not None:
+        lines = [f"**No estimate.** {value.reason}"]
+    else:
+        lines = [
+            f"**{_amount(value.low, currency)} to {_amount(value.high, currency)}** per "
+            "ordinary share, from a discounted cash flow (DCF) at discount rates of 10% to "
+            f"8%. At 9% it is {_amount(value.central, currency)}."
+        ]
+        if value.warnings:
+            lines.append("\n".join(f"- {warning}" for warning in value.warnings))
+    lines.append(
+        "This does not count towards any call. It depends heavily on its assumptions, and "
+        "nothing shows that it is accurate."
+    )
+    return "\n\n".join(["## Estimated Value", *lines])
+
+
+def build(ticker: str, statements: Statements, today: date) -> SecReport:
+    """
+    The report for a company with statements. One that cannot be rated still
+    gets its figures, and the reason.
+    """
+    if not statements.income_statement:
+        raise ValueError("There are no statements to report on.")
+
+    name = statements.name or ticker
+    currency = statements.currency
+    year_end = statements.income_statement[0]["date"]
+    form = statements.form or "annual report"
+    business = rating.rate_business(statements, today)
+    value = rating.estimate_value(statements, today)
+    groups = rating.measure(statements)
+    history = _history(statements)
+
+    def percent_bars(heading: str) -> list[dict[str, Any]]:
+        """One of the tables above as bars, which are in percent."""
+        bars = []
+        for group, key, label, _ in dict(MEASURES)[heading]:
+            figure = groups[group].get(key)
+            bars.append({"name": label, "value": None if figure is None else figure * 100})
+        return bars
+
+    summary = (
+        f"The business is rated **{business.label}** ({_score(business.score)})."
+        if business.label
+        else f"The business is not rated. {business.reason}"
+    )
+    sections = [
+        f"# {_plain(name)} ({_plain(ticker)})",
+        f"**Source:** {SOURCE}, {_plain(form)} for the year ended {year_end}, in {currency}. "
+        f"**Report made on:** {today.isoformat()}.",
+        "## Summary",
+        summary,
+        _call_note(ticker, statements, today),
+        _business_section(business),
+        _value_section(value, currency),
+        "## Past Years",
+        _table(
+            ["Year ended", *(label for _, _, _, label in HISTORY)],
+            [
+                [year["year_end"], *(_amount(year[key], currency) for key, _, _, _ in HISTORY)]
+                for year in reversed(history)
+            ],
+        ),
+    ]
+    for heading, figures in MEASURES:
+        sections.append(f"## {heading}")
+        sections.append(_table(["Measure", "Newest year"], [
+            [label, _measure(groups[group].get(key), kind)]
+            for group, key, label, kind in figures
+        ]))
+    sections += [
+        "## About This Report",
+        f"All the figures come from the company's annual reports to the SEC, and the newest "
+        f"are for the year ended {year_end}. They can be many months old. "
+        f'"{NOT_AVAILABLE}" means that a figure was not found or could not be trusted. It does '
+        "not mean zero. Figures can still be wrong, so check the filing before relying on one. "
+        "The rating has not been tested against later returns.",
+        "This is not financial advice.",
+    ]
+
+    return SecReport(
+        content="\n\n".join(sections) + "\n",
+        chart_data={
+            "ticker": ticker,
+            "company_name": name,
+            "profitability": percent_bars("Profitability"),
+            "growth": percent_bars("Growth"),
+            "sec": {
+                "source": SOURCE,
+                "year_end": year_end,
+                "currency": currency,
+                "form": statements.form,
+                "business": asdict(business),
+                "estimated_value": asdict(value),
+                "years": history,
+            },
+        },
+    )
