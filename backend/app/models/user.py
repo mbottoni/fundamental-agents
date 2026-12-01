@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Index, Integer, String, func
+from sqlalchemy import Boolean, Column, DateTime, Index, Integer, String, func
 from sqlalchemy.orm import relationship, validates
 
 from ..db.base_class import Base, TableNameMixin, TimestampMixin
@@ -17,7 +17,10 @@ class User(Base, TableNameMixin, TimestampMixin):
     # In every sign-in token and reset link. Raising it ends all of them.
     token_version = Column(Integer, default=0, nullable=False, server_default="0")
     stripe_customer_id = Column(String, unique=True, nullable=True)
+    # What Stripe last said. See services/subscriptions.py.
+    stripe_subscription_id = Column(String, nullable=True)
     subscription_status = Column(String, default="free", nullable=False)
+    subscription_period_end = Column(DateTime(timezone=True), nullable=True)
 
     analysis_jobs = relationship(
         "AnalysisJob",

@@ -23,6 +23,7 @@ from ..models.entered_price import EnteredPrice
 from ..models.holding import Holding
 from ..models.report import Report
 from ..models.sign_in_session import SignInSession
+from ..models.stripe_event import StripeEvent
 from ..models.user import User
 from ..models.watchlist import WatchlistItem
 
@@ -45,9 +46,9 @@ class Section:
 ACCOUNT = Section(
     "account",
     User,
-    ("email", "is_verified", "subscription_status", *_DATES),
-    # Secrets, and Stripe's number for the user.
-    ("id", "hashed_password", "token_version", "stripe_customer_id"),
+    ("email", "is_verified", "subscription_status", "subscription_period_end", *_DATES),
+    # Secrets, and Stripe's ids.
+    ("id", "hashed_password", "token_version", "stripe_customer_id", "stripe_subscription_id"),
 )
 
 # `id` and `job_id` are kept where they connect a report or a snapshot to its
@@ -87,6 +88,12 @@ SECTIONS = (
             "job_id", "ticker", "recommendation", "composite_score", "confidence", "price",
             "dcf_value", "risk_rating", *_DATES,
         ),
+    ),
+    Section(
+        "subscription_events",
+        StripeEvent,
+        ("type", "sent_at", "result", "processed_at", *_DATES),
+        ("id", "user_id", "event_id", "customer_id", "subscription_id"),
     ),
 )  # fmt: skip
 
