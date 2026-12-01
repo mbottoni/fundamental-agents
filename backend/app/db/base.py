@@ -13,3 +13,4 @@ from ..models.entered_price import EnteredPrice
 from ..models.holding import Holding
 from ..models.sign_in_session import SignInSession
 from ..models.stripe_event import StripeEvent
+from ..models.stripe_subscription import StripeSubscription

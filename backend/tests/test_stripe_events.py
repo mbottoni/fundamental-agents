@@ -17,6 +17,7 @@ import stripe
 from app import crud
 from app.api.v1 import endpoints_stripe
 from app.models.stripe_event import StripeEvent
+from app.models.stripe_subscription import StripeSubscription
 from app.services import subscriptions
 
 END = 1_800_000_000
@@ -230,7 +231,7 @@ class TestTwoSubscriptions:
         made_up.has("sub_2", "past_due", created=200)
         with caplog.at_level(logging.ERROR, logger="stock_analyzer"):
             deliver(*checkout(subscribed, "sub_2"))
-        assert f"User {subscribed.id} has two subscriptions" in caplog.text
+        assert f"User {subscribed.id} has more than one subscription" in caplog.text
 
     def test_an_old_one_stripe_no_longer_has_is_replaced(self, deliver, made_up, db, subscribed):
         """Such as one made with test keys."""
@@ -239,6 +240,146 @@ class TestTwoSubscriptions:
         assert deliver(*checkout(subscribed, "sub_2", "cus_2")).json() == {"status": "success"}
         db.refresh(subscribed)
         assert subscribed.stripe_subscription_id == "sub_2"
+
+
+class TestWhoseItIs:
+    """With two subscriptions, each can have its own customer (#138)."""
+
+    @pytest.fixture
+    def two(self, deliver, made_up, db, subscribed):
+        made_up.has(
+            "sub_2", "active", customer="cus_2", created=200,
+            metadata={"user_id": str(subscribed.id)},
+        )  # fmt: skip
+        deliver(*checkout(subscribed, "sub_2", "cus_2"))
+        db.refresh(subscribed)
+        assert subscribed.stripe_subscription_id == "sub_2"
+        made_up.asked.clear()
+        return subscribed
+
+    @pytest.mark.parametrize("first, left", [("sub_2", "sub_1"), ("sub_1", "sub_2")])
+    def test_when_one_ends_the_other_still_gives_premium(
+        self, deliver, made_up, db, two, first, left
+    ):
+        """It used to be lost while the other was still paid for."""
+        made_up.subscriptions[first]["status"] = "canceled"
+        deliver(*change("deleted", first, made_up.subscriptions[first]["customer"]))
+        db.refresh(two)
+        assert (two.subscription_status, two.stripe_subscription_id) == ("active", left)
+        assert two.stripe_customer_id == made_up.subscriptions[left]["customer"]
+        assert subscriptions.unfinished(db, two) == [left]
+
+        made_up.subscriptions[left]["status"] = "canceled"
+        deliver(*change("deleted", left, made_up.subscriptions[left]["customer"]))
+        db.refresh(two)
+        assert two.subscription_status == "cancelled"
+        assert subscriptions.unfinished(db, two) == []
+
+    def test_every_unfinished_one_is_listed(self, deliver, made_up, db, two):
+        assert subscriptions.unfinished(db, two) == ["sub_1", "sub_2"]
+
+    def test_ones_that_have_ended_are_not_asked_about_again(self, deliver, made_up, db, two):
+        """The account is locked for as long as this takes."""
+        for number, status in enumerate(("canceled", "incomplete_expired"), start=3):
+            made_up.has(f"sub_{number}", status, customer="cus_1")
+            deliver(*change("updated", f"sub_{number}"))
+        made_up.asked.clear()
+        deliver(*change("updated", "sub_1"))
+        assert made_up.asked == ["sub_1", "sub_2"]
+
+    def test_one_stripe_no_longer_has_is_asked_about_once(self, deliver, made_up, db, two):
+        del made_up.subscriptions["sub_2"]
+        deliver(*change("updated", "sub_1"))
+        db.refresh(two)
+        assert (two.subscription_status, two.stripe_subscription_id) == ("active", "sub_1")
+        assert subscriptions.unfinished(db, two) == ["sub_1"]
+        made_up.asked.clear()
+        deliver(*change("updated", "sub_1"))
+        assert made_up.asked == ["sub_1"]
+
+    def test_the_wrong_key_does_not_end_any(self, deliver, made_up, db, two):
+        """Then Stripe has none of them, not even the one the event is about."""
+        made_up.subscriptions.clear()
+        assert deliver(*change("updated", "sub_1")).status_code == 503
+        db.refresh(two)
+        assert two.subscription_status == "active"
+        assert subscriptions.unfinished(db, two) == ["sub_1", "sub_2"]
+
+    @pytest.mark.parametrize("event", [invoice, change], ids=["invoice", "subscription"])
+    def test_an_event_before_its_checkout_finds_the_account(
+        self, deliver, made_up, db, user, event
+    ):
+        made_up.has("sub_7", "active", customer="cus_7", metadata={"user_id": str(user.id)})
+        deliver(*event("paid" if event is invoice else "created", "sub_7", "cus_7"))
+        db.refresh(user)
+        assert (user.subscription_status, user.stripe_customer_id) == ("active", "cus_7")
+
+    def test_an_account_named_only_in_the_event_is_not_used(self, deliver, made_up, db, user):
+        made_up.has("sub_7", "active", customer="cus_7", metadata={})
+        event_type, thing = change("created", "sub_7", "cus_7")
+        response = deliver(event_type, {**thing, "metadata": {"user_id": str(user.id)}})
+        assert response.json() == {"status": "ignored"}
+        db.refresh(user)
+        assert user.subscription_status == "free"
+
+    @pytest.mark.parametrize(
+        "subscription, customer", [("sub_1", "cus_9"), ("sub_9", "cus_1"), ("sub_9", "cus_2")]
+    )
+    def test_one_account_cannot_take_anothers(
+        self, client, deliver, made_up, db, two, caplog, subscription, customer
+    ):
+        """By its subscription, or by either of its customers."""
+        other = {"email": "other@example.com", "password": "OtherPass123"}
+        assert client.post("/api/v1/auth/register", json=other).status_code == 201
+        them = crud.get_user_by_email(db, other["email"])
+        made_up.has(subscription, "active", customer=customer)
+        made_up.asked.clear()
+        with caplog.at_level(logging.ERROR, logger="stock_analyzer"):
+            response = deliver(*checkout(them, subscription, customer))
+        assert response.json() == {"status": "ignored"}
+        assert "more than one account" in caplog.text
+        assert made_up.asked == []
+        db.refresh(them)
+        assert them.subscription_status == "free"
+        assert subscriptions.unfinished(db, them) == []
+        assert subscriptions.unfinished(db, two) == ["sub_1", "sub_2"]
+
+    def test_nobody_gets_premium_from_someone_elses(
+        self, client, deliver, made_up, db, subscribed
+    ):
+        """One that is better and newer, but belongs to another account."""
+        other = {"email": "other@example.com", "password": "OtherPass123"}
+        assert client.post("/api/v1/auth/register", json=other).status_code == 201
+        them = crud.get_user_by_email(db, other["email"])
+        made_up.has("sub_9", "past_due", customer="cus_9", created=50)
+        deliver(*checkout(them, "sub_9", "cus_9"))
+        db.refresh(them)
+        assert (them.subscription_status, them.stripe_subscription_id) == ("past_due", "sub_9")
+
+        made_up.has("sub_9", "active", customer="cus_9", created=900)
+        deliver(*change("updated", "sub_9", "cus_9"))
+        made_up.has("sub_1", "canceled")
+        made_up.asked.clear()
+        deliver(*change("deleted"))
+        db.refresh(subscribed)
+        db.refresh(them)
+        assert made_up.asked == ["sub_1"]
+        assert subscribed.subscription_status == "cancelled"
+        assert subscribed.stripe_subscription_id == "sub_1"
+        assert (them.subscription_status, them.stripe_subscription_id) == ("active", "sub_9")
+
+    def test_an_account_from_before_they_were_all_kept(self, deliver, made_up, db, user):
+        """Or one that older code changed during a rollback."""
+        user.stripe_customer_id, user.stripe_subscription_id = "cus_1", "sub_1"
+        user.subscription_status = "active"
+        db.commit()
+        assert subscriptions.unfinished(db, user) == ["sub_1"]
+        made_up.has("sub_1", "active")
+        made_up.has("sub_2", "canceled", created=200)
+        deliver(*change("deleted", "sub_2"))
+        db.refresh(user)
+        assert (user.subscription_status, user.stripe_subscription_id) == ("active", "sub_1")
+        assert db.query(StripeSubscription).count() == 2
 
 
 class TestEachEventOnce:
@@ -350,8 +491,16 @@ class TestIgnored:
     def test_an_invoice_that_is_not_for_a_subscription(self, deliver, db, made_up, subscribed):
         self.check(deliver(*invoice("paid", subscription=None)), db, made_up)
 
-    def test_a_customer_nobody_has(self, deliver, db, made_up, subscribed):
-        self.check(deliver(*change("deleted", customer="cus_nobody")), db, made_up)
+    @pytest.mark.parametrize("metadata", [{}, None, {"user_id": "999999"}, {"user_id": "x"}])
+    def test_one_that_is_nobodys(self, deliver, db, made_up, subscribed, metadata):
+        """Such as one for something else sold with the same Stripe account."""
+        made_up.has("sub_9", "active", customer="cus_9", metadata=metadata)
+        response = deliver(*change("updated", "sub_9", "cus_9"))
+        assert made_up.asked == ["sub_9"]  # to see whose it is
+        made_up.asked.clear()
+        self.check(response, db, made_up)
+        db.refresh(subscribed)
+        assert subscribed.stripe_subscription_id == "sub_1"
 
     def test_a_customer_who_belongs_to_someone_else(
         self, client, deliver, db, made_up, subscribed

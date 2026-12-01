@@ -4,6 +4,9 @@ Keeping each account's subscription the same as Stripe's.
 Stripe can send an event late, twice, or in the wrong order. So an event only
 says which subscription to look at. What is saved is what Stripe says about it
 now, and the order of the events does not matter.
+
+An account can have several, with different customers. All are kept, and the
+best one decides what the account gets, so one ending does not end the others.
 """
 
 from datetime import datetime, timezone
@@ -15,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import logger
 from ..models.stripe_event import StripeEvent
+from ..models.stripe_subscription import StripeSubscription
 from ..models.user import User
 
 # Stripe's library waits 80 seconds by default. An account is locked for as
@@ -47,8 +51,11 @@ _RANKS = (
 # The app's own words for some of Stripe's.
 _SAVED_AS = {"trialing": "active", "canceled": "cancelled", "incomplete_expired": "cancelled"}
 
-# One that can still take money, or start to again.
-UNFINISHED = frozenset({"active", "past_due", "unpaid", "paused", "incomplete"})
+# Ours, for one that Stripe no longer has, such as one made with test keys.
+MISSING = "missing"
+# These never start again, so there is no need to ask about them. Anything
+# else, even a status nobody knows, may still take money.
+ENDED = frozenset({"canceled", "incomplete_expired", MISSING})
 
 
 def describe(error: stripe.StripeError) -> str:
@@ -56,9 +63,24 @@ def describe(error: stripe.StripeError) -> str:
     return f"{type(error).__name__}, code={error.code}, request={error.request_id}"
 
 
-def has_unfinished_subscription(user: User) -> bool:
-    # The id too: an account can be premium by its address, with nothing to pay.
-    return bool(user.stripe_subscription_id) and user.subscription_status in UNFINISHED
+def unfinished(db: Session, user: User) -> list[str]:
+    """
+    Stripe's id of each of an account's subscriptions that has not ended.
+
+    It does not use the account's own status, which is always "active" for one
+    that is premium by its address.
+    """
+    saved = dict(
+        db.query(StripeSubscription.stripe_id, StripeSubscription.status)
+        .filter(StripeSubscription.user_id == user.id)
+        .order_by(StripeSubscription.id)
+        .all()
+    )
+    # From before every subscription was kept, or from older code in a rollback.
+    if user.stripe_subscription_id and user.stripe_subscription_id not in saved:
+        ended = user.subscription_status == "cancelled"
+        saved[user.stripe_subscription_id] = "canceled" if ended else "unknown"
+    return [stripe_id for stripe_id, status in saved.items() if status not in ENDED]
 
 
 def _id(value: Any) -> Optional[str]:
@@ -82,12 +104,18 @@ def subscription_in(event_type: str, thing: dict) -> Optional[str]:
     return _id(details.get("subscription"))
 
 
-def _rank(subscription: dict) -> tuple[int, int]:
+def _rank(subscription: StripeSubscription) -> tuple[int, float]:
     """Higher is better, then newer. A status nobody knows gives nothing."""
+    started = subscription.started_at
+    if started and not started.tzinfo:  # SQLite leaves out the time zone, UTC
+        started = started.replace(tzinfo=timezone.utc)
+    newness = started.timestamp() if started else 0
+    if subscription.status == MISSING:
+        return -1, newness
     for place, statuses in enumerate(_RANKS):
-        if subscription["status"] in statuses:
-            return len(_RANKS) - place, subscription.get("created") or 0
-    return 0, subscription.get("created") or 0
+        if subscription.status in statuses:
+            return len(_RANKS) - place, newness
+    return 0, newness
 
 
 def _period_end(subscription: dict) -> Optional[datetime]:
@@ -117,26 +145,59 @@ def _record(db: Session, event: dict, customer: Optional[str], subscription: Opt
     return None if row.processed_at else row
 
 
-def _find_user(db: Session, event: dict, customer: str) -> Optional[User]:
-    linked = db.query(User).filter(User.stripe_customer_id == customer).first()
-    if event["type"] != CHECKOUT:
-        return linked
+def _owners(db: Session, customer: str, subscription_id: str) -> set[int]:
+    """Who the subscription or its customer is already known to belong to."""
+    known = db.query(StripeSubscription.user_id).filter(
+        (StripeSubscription.stripe_id == subscription_id)
+        | (StripeSubscription.customer_id == customer)
+    )
+    linked = db.query(User.id).filter(User.stripe_customer_id == customer)
+    return {user_id for (user_id,) in known.union(linked)}
 
-    reference = event["data"]["object"].get("client_reference_id")
-    try:
-        user = db.get(User, int(reference))
-    except (TypeError, ValueError):
-        user = None
-    if user is None:
-        logger.error("Stripe event %s has no account we know", event["id"])
-    elif linked is not None and linked.id != user.id:
-        # A customer belongs to one account. Trying again would change nothing.
+
+def _find_user(db: Session, event: dict, customer: str, subscription_id: str) -> Optional[User]:
+    owners = _owners(db, customer, subscription_id)
+    if event["type"] == CHECKOUT:
+        claimed = event["data"]["object"].get("client_reference_id")
+    elif owners:
+        claimed = None
+    else:
+        # What Stripe has now, not a copy in the event. Its status is not used:
+        # the account is not locked yet.
+        found = stripe.Subscription.retrieve(subscription_id)
+        claimed = (found.get("metadata") or {}).get("user_id")
+        if claimed is None:
+            return None  # nothing to do with this site
+
+    if claimed is not None or not owners:
+        try:
+            user = db.get(User, int(claimed))
+        except (TypeError, ValueError):
+            user = None
+        if user is None:
+            logger.error("Stripe event %s has no account we know", event["id"])
+            return None
+        owners.add(user.id)
+    if len(owners) > 1:
+        # Each belongs to one account. Trying again would change nothing.
         logger.error(
-            "Stripe event %s is for user %d, but its customer belongs to user %d",
-            event["id"], user.id, linked.id,
-        )  # fmt: skip
+            "Stripe event %s is about more than one account: %s", event["id"], sorted(owners)
+        )
         return None
-    return user
+    return db.get(User, owners.pop())
+
+
+def _save(db: Session, user_id: int, found: dict) -> None:
+    row = (
+        db.query(StripeSubscription).filter(StripeSubscription.stripe_id == found["id"]).first()
+    )
+    if row is None:
+        row = StripeSubscription(stripe_id=found["id"], user_id=user_id)
+        db.add(row)
+    row.customer_id = _id(found["customer"])
+    row.status = found["status"]
+    row.started_at = _time(found.get("created"))
+    row.period_end = _period_end(found)
 
 
 def _update(db: Session, user_id: int, subscription_id: str) -> str:
@@ -154,26 +215,36 @@ def _update(db: Session, user_id: int, subscription_id: str) -> str:
         .with_for_update(key_share=True)
         .one()
     )
-    found = [stripe.Subscription.retrieve(subscription_id)]
-    current = user.stripe_subscription_id
-    if current and current != subscription_id:
+    others = [stripe_id for stripe_id in unfinished(db, user) if stripe_id != subscription_id]
+    # This one first. Its answer shows that the key is for the right Stripe
+    # account, so if another is missing, that is not because of the key.
+    _save(db, user_id, stripe.Subscription.retrieve(subscription_id))
+    for other in others:
         try:
-            found.append(stripe.Subscription.retrieve(current))
+            _save(db, user_id, stripe.Subscription.retrieve(other))
         except stripe.InvalidRequestError as e:
             if e.code != "resource_missing":
                 raise
-            # Such as one made with test keys, before the live ones.
-            logger.warning("Stripe no longer has the subscription user %d had", user_id)
+            logger.warning("Stripe no longer has a subscription user %d had", user_id)
+            db.query(StripeSubscription).filter(StripeSubscription.stripe_id == other).update(
+                {StripeSubscription.status: MISSING}, synchronize_session="fetch"
+            )
+    db.flush()
 
-    live = [s for s in found if _SAVED_AS.get(s["status"], s["status"]) in UNFINISHED]
-    if len(live) > 1:
-        logger.error("User %d has two subscriptions that have not ended", user_id)
+    rows = (
+        db.query(StripeSubscription)
+        .filter(StripeSubscription.user_id == user_id)
+        .populate_existing()
+        .all()
+    )
+    if sum(row.status not in ENDED for row in rows) > 1:
+        logger.error("User %d has more than one subscription that has not ended", user_id)
 
-    best = max(found, key=_rank)
-    user.stripe_customer_id = _id(best["customer"])
-    user.stripe_subscription_id = best["id"]
-    user.subscription_status = _SAVED_AS.get(best["status"], best["status"])
-    user.subscription_period_end = _period_end(best)
+    best = max(rows, key=_rank)
+    user.stripe_customer_id = best.customer_id
+    user.stripe_subscription_id = best.stripe_id
+    user.subscription_status = _SAVED_AS.get(best.status, best.status)
+    user.subscription_period_end = best.period_end
     return user.subscription_status
 
 
@@ -195,7 +266,9 @@ def handle_event(db: Session, event: dict) -> str:
         return "duplicate"
 
     # One without a subscription is about another kind of payment.
-    user = _find_user(db, event, customer) if customer and subscription_id else None
+    user = None
+    if customer and subscription_id:
+        user = _find_user(db, event, customer, subscription_id)
     if user is None:
         row.result = "ignored"
     else:
