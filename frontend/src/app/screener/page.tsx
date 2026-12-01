@@ -95,34 +95,34 @@ function ScreenerPageContent() {
         <form onSubmit={handleScreen} className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-8">
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mb-6">
             <div>
-              <label className="block text-xs font-medium text-gray-400 uppercase mb-2">Sector</label>
-              <select value={sector} onChange={(e) => setSector(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
+              <label htmlFor="screener-sector" className="block text-xs font-medium text-gray-400 uppercase mb-2">Sector</label>
+              <select id="screener-sector" value={sector} onChange={(e) => setSector(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
                 {SECTORS.map((s) => <option key={s} value={s}>{s || 'All Sectors'}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-400 uppercase mb-2">Exchange</label>
-              <select value={exchange} onChange={(e) => setExchange(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
+              <label htmlFor="screener-exchange" className="block text-xs font-medium text-gray-400 uppercase mb-2">Exchange</label>
+              <select id="screener-exchange" value={exchange} onChange={(e) => setExchange(e.target.value)} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
                 {EXCHANGES.map((ex) => <option key={ex} value={ex}>{ex || 'All Exchanges'}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-400 uppercase mb-2">Market Cap</label>
-              <select value={capPreset} onChange={(e) => setCapPreset(Number(e.target.value))} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
+              <label htmlFor="screener-market-cap" className="block text-xs font-medium text-gray-400 uppercase mb-2">Market Cap</label>
+              <select id="screener-market-cap" value={capPreset} onChange={(e) => setCapPreset(Number(e.target.value))} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
                 {MARKET_CAP_PRESETS.map((p, i) => <option key={i} value={i}>{p.label}</option>)}
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-400 uppercase mb-2">Min Price ($)</label>
-              <input type="number" step="0.01" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} placeholder="0.00" className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition" />
+              <label htmlFor="screener-min-price" className="block text-xs font-medium text-gray-400 uppercase mb-2">Min Price ($)</label>
+              <input id="screener-min-price" type="number" step="0.01" value={priceMin} onChange={(e) => setPriceMin(e.target.value)} placeholder="0.00" className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-400 uppercase mb-2">Max Price ($)</label>
-              <input type="number" step="0.01" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} placeholder="Any" className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition" />
+              <label htmlFor="screener-max-price" className="block text-xs font-medium text-gray-400 uppercase mb-2">Max Price ($)</label>
+              <input id="screener-max-price" type="number" step="0.01" value={priceMax} onChange={(e) => setPriceMax(e.target.value)} placeholder="Any" className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-400 uppercase mb-2">Results Limit</label>
-              <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
+              <label htmlFor="screener-limit" className="block text-xs font-medium text-gray-400 uppercase mb-2">Results Limit</label>
+              <select id="screener-limit" value={limit} onChange={(e) => setLimit(Number(e.target.value))} className="w-full bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-blue-500 transition">
                 <option value={25}>25</option>
                 <option value={50}>50</option>
                 <option value={100}>100</option>

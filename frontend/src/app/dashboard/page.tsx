@@ -199,7 +199,11 @@ function DashboardPageContent() {
         <h2 className="text-xl font-semibold mb-4">New Analysis</h2>
         <form onSubmit={handleAnalysis}>
           <div className="flex gap-4">
+            <label htmlFor="analysis-ticker" className="sr-only">
+              Ticker to analyse
+            </label>
             <input
+              id="analysis-ticker"
               type="text"
               value={ticker}
               onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9.-]/g, ''))}

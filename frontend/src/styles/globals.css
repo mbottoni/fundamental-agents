@@ -26,6 +26,14 @@
   }
 }
 
+/* Where the keyboard is, on every page. Some fields turn off the browser's own
+   outline, and a change of border colour alone is easy to miss. The gap keeps
+   it apart from what it is around, such as a blue button. */
+:focus-visible {
+  outline: 2px solid #3b82f6 !important;
+  outline-offset: 2px !important;
+}
+
 /* Not in a layer, so that it applies after every utility. Very short rather
    than none, so that code waiting for an animation to end still runs. What
    JavaScript animates needs `useReducedMotion`. */

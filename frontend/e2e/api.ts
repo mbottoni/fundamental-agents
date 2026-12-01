@@ -179,6 +179,55 @@ const noHoldings: Portfolio = { holdings: [], summary: { counted: 0, left_out: 0
 /** The only token in an emailed link that works. */
 export const LINK_TOKEN = 'good.link-token';
 
+const alerts = [
+  {
+    id: 1, ticker: 'AAPL', kind: 'price_target', message: 'AAPL passed your target.',
+    triggered_value: 200, read: false, created_at: CREATED,
+  },
+  {
+    id: 2, ticker: 'KO', kind: 'score_move', message: 'The score for KO changed.',
+    triggered_value: null, read: true, created_at: CREATED,
+  },
+];
+
+// These pages use FMP data, and their answers have no generated types.
+const mover = { symbol: 'AAPL', name: 'Apple', price: 175, change: -2, changesPercentage: -1.1 };
+const oldPages: Record<string, unknown> = {
+  'GET /market/gainers': [mover],
+  'GET /market/losers': [mover],
+  'GET /market/most-active': [mover],
+  'GET /market/sector-performance': [
+    { sector: 'Technology', changesPercentage: 1.2, date: '2026-06-01', exchange: 'NASDAQ' },
+    { sector: 'Energy', changesPercentage: -0.8, date: '2026-06-01', exchange: 'NASDAQ' },
+  ],
+  'GET /screener/': [
+    {
+      symbol: 'AAPL', companyName: 'Apple Inc.', marketCap: 3e12, sector: 'Technology',
+      industry: 'Consumer Electronics', price: 175, beta: 1.2, volume: 5e7,
+      lastAnnualDividend: 1, exchangeShortName: 'NASDAQ', country: 'US',
+    },
+  ],
+  'GET /market/lists': [
+    { id: 'tech', name: 'Technology', description: 'Large companies.', count: 1 },
+  ],
+  'GET /market/lists/tech': {
+    id: 'tech', name: 'Technology', description: 'Large companies.',
+    stocks: [
+      {
+        ticker: 'AAPL', name: 'Apple', price: 175, change: -2, change_pct: -1.1,
+        market_cap: 3e12, volume: 5e7,
+      },
+    ],
+  },
+  'GET /chart/AAPL': {
+    ticker: 'AAPL',
+    name: 'Apple Inc.',
+    dates: prices.map((day) => day.date),
+    ohlcv: prices.map((day) => ({ ...day, open: day.close })),
+    indicators: { sma20: prices.map((day) => day.close) },
+  },
+};
+
 type Check = AnalysisJob['status'] | number;
 
 export class FakeApi {
@@ -291,7 +340,7 @@ export class FakeApi {
       case 'GET /auth/me':
         return [200, user];
       case 'GET /alerts/':
-        return [200, { unread_count: 0, alerts: [] }];
+        return [200, { unread_count: 1, alerts }];
       case 'GET /dashboard/stats':
         return [
           200,
@@ -333,6 +382,7 @@ export class FakeApi {
       case 'GET /portfolio/':
         return [200, this.userId === 1 ? portfolio : noHoldings];
       default:
+        if (name in oldPages) return [200, oldPages[name]];
         this.unexpected.push(name);
         return [404, { detail: `The made-up API has no ${name}.` }];
     }
