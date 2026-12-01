@@ -8,6 +8,7 @@ import {
   BarChart, Bar, Area, AreaChart, ReferenceLine,
 } from 'recharts';
 import api from '@/lib/api';
+import { monthAndDay } from '@/lib/dates';
 import AppNav from '@/components/AppNav';
 import RequireAuth from '@/components/RequireAuth';
 
@@ -193,7 +194,7 @@ function ChartPageContent() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} axisLine={false}
-                    tickFormatter={(d) => { const dt = new Date(d); return `${dt.getMonth() + 1}/${dt.getDate()}`; }}
+                    tickFormatter={monthAndDay}
                     interval={Math.floor(chartPoints.length / 8)}
                   />
                   <YAxis domain={['auto', 'auto']} tick={{ fontSize: 11, fill: '#6b7280' }} tickLine={false} axisLine={false}
@@ -236,7 +237,7 @@ function ChartPageContent() {
                 <BarChart data={chartPoints}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
                   <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#6b7280' }} tickLine={false} axisLine={false}
-                    tickFormatter={(d) => { const dt = new Date(d); return `${dt.getMonth() + 1}/${dt.getDate()}`; }}
+                    tickFormatter={monthAndDay}
                     interval={Math.floor(chartPoints.length / 8)}
                   />
                   <YAxis tick={{ fontSize: 10, fill: '#6b7280' }} tickLine={false} axisLine={false}
@@ -258,7 +259,7 @@ function ChartPageContent() {
                   <LineChart data={chartPoints}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
                     <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#6b7280' }} tickLine={false} axisLine={false}
-                      tickFormatter={(d) => { const dt = new Date(d); return `${dt.getMonth() + 1}/${dt.getDate()}`; }}
+                      tickFormatter={monthAndDay}
                       interval={Math.floor(chartPoints.length / 8)}
                     />
                     <YAxis domain={[0, 100]} tick={{ fontSize: 10, fill: '#6b7280' }} tickLine={false} axisLine={false} />
@@ -279,7 +280,7 @@ function ChartPageContent() {
                   <BarChart data={chartPoints}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
                     <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#6b7280' }} tickLine={false} axisLine={false}
-                      tickFormatter={(d) => { const dt = new Date(d); return `${dt.getMonth() + 1}/${dt.getDate()}`; }}
+                      tickFormatter={monthAndDay}
                       interval={Math.floor(chartPoints.length / 8)}
                     />
                     <YAxis tick={{ fontSize: 10, fill: '#6b7280' }} tickLine={false} axisLine={false} />
