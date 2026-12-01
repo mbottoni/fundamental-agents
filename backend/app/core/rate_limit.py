@@ -153,7 +153,9 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         key = client_key(request)
         if not limiter.allow(key):
-            logger.info("Rate limit exceeded for %s on %s", key, request.url.path)
+            # Not the key: it holds an email or a network address.
+            who = "a signed-in user" if key.startswith("user:") else "an address"
+            logger.info("Rate limit exceeded by %s on %s", who, request.url.path)
             retry_after = limiter.retry_after(key)
             return JSONResponse(
                 status_code=429,

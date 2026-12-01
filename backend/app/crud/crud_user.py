@@ -38,7 +38,7 @@ def create_user(db: Session, user: UserCreate) -> User:
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
-    logger.info("Created new user: %s", user.email)
+    logger.info("Created new user %d", db_user.id)
     return db_user
 
 
@@ -50,7 +50,7 @@ def verify_user_email(db: Session, email: str) -> Optional[User]:
     user.is_verified = True
     db.commit()
     db.refresh(user)
-    logger.info("Email verified for user: %s", email)
+    logger.info("Email verified for user %d", user.id)
     return user
 
 
@@ -62,7 +62,7 @@ def reset_user_password(db: Session, email: str, new_hashed_password: str) -> Op
     user.hashed_password = new_hashed_password
     db.commit()
     db.refresh(user)
-    logger.info("Password reset for user: %s", email)
+    logger.info("Password reset for user %d", user.id)
     return user
 
 
