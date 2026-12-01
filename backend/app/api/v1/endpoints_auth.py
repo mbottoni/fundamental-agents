@@ -80,12 +80,22 @@ def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 # ── Login ─────────────────────────────────────────────────────
 
-def _new_tokens(user: models.User) -> schemas.Token:
-    data = {"sub": user.email, "ver": user.token_version}
+def _tokens(user: models.User, version: int, session_id: str, turn: int) -> schemas.Token:
+    """
+    `version` is the one that was checked. Do not read it from `user` here:
+    saving the session makes that read the account again, and a reset since
+    the check would then let these tokens live on.
+    """
+    data = {"sub": user.email, "ver": version, "sid": session_id}
     return schemas.Token(
         access_token=security.create_access_token(data),
-        refresh_token=security.create_refresh_token(data),
+        refresh_token=security.create_refresh_token({**data, "turn": turn}),
     )
+
+
+def _start_session(db: Session, user: models.User, version: int) -> schemas.Token:
+    session = crud.start_session(db, user.id)
+    return _tokens(user, version, session.id, session.turn)
 
 
 @router.post("/login", response_model=schemas.Token)
@@ -101,14 +111,19 @@ def login(
             detail="Incorrect email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return _new_tokens(user)
+    return _start_session(db, user, user.token_version)  # read with the password
 
 
 # ── Refresh Token ─────────────────────────────────────────────
 
 @router.post("/refresh", response_model=schemas.Token)
 def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
-    """Exchange a valid refresh token for a new access + refresh token pair."""
+    """
+    Exchange a refresh token for a new access and refresh token.
+
+    Each works once, apart from a repeat soon after. One used again later ends
+    its session.
+    """
     try:
         payload = security.decode_refresh_token(body.refresh_token)
         email = payload.get("sub")
@@ -120,10 +135,18 @@ def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_d
     user = crud.get_user_by_email(db, email=email)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
-    if security.token_version(payload) != user.token_version:
+    version = security.token_version(payload)
+    if version != user.token_version:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid.")
 
-    return _new_tokens(user)
+    session_id = payload.get("sid")
+    if not session_id:
+        # From before there were sessions, so nobody is signed out by the deploy.
+        return _start_session(db, user, version)
+    turn = crud.renew_session(db, session_id, user.id, payload["turn"])
+    if turn is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid.")
+    return _tokens(user, version, session_id, turn)
 
 
 # ── Current User ──────────────────────────────────────────────
@@ -223,6 +246,7 @@ def change_password(
 
     The answer has new tokens, which keep this session signed in.
     """
+    version = current_user.token_version
     if not security.verify_password(body.current_password, current_user.hashed_password):
         # Not a 401 or 403: the website would take those as being signed out.
         raise HTTPException(
@@ -231,9 +255,7 @@ def change_password(
         )
 
     hashed = security.get_password_hash(body.new_password)
-    if not crud.set_user_password(
-        db, current_user, hashed, token_version=current_user.token_version
-    ):
+    if not crud.set_user_password(db, current_user, hashed, token_version=version):
         # Something else ended this session in the meantime.
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -241,7 +263,7 @@ def change_password(
             headers={"WWW-Authenticate": "Bearer"},
         )
     logger.info("Password changed by user %d", current_user.id)
-    return _new_tokens(current_user)
+    return _start_session(db, current_user, version + 1)  # as just set
 
 
 @router.post("/sign-out-everywhere", status_code=status.HTTP_204_NO_CONTENT)

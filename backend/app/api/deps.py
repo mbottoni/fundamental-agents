@@ -39,6 +39,10 @@ def get_current_user(
     user = crud.get_user_by_email(db, email=token_data.email)
     if user is None or token_version(payload) != user.token_version:
         raise credentials_exception
+    # Tokens from before there were sessions have none, and run out by themselves.
+    session_id = payload.get("sid")
+    if session_id and not crud.session_exists(db, session_id, user.id):
+        raise credentials_exception
 
     # Grant permanent premium access to configured addresses, but only once
     # the address is verified. Registration does not prove ownership, so

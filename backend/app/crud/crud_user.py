@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..core.config import logger
 from ..core.security import get_password_hash
+from ..models.sign_in_session import SignInSession
 from ..models.user import User, normalise_email
 from ..models.analysis_job import AnalysisJob
 from ..schemas.user import UserCreate
@@ -75,9 +76,18 @@ def set_user_password(
             synchronize_session=False,
         )
     )
+    if changed:
+        _delete_sessions(db, user.id)
     db.commit()
     db.refresh(user)
     return bool(changed)
+
+
+def _delete_sessions(db: Session, user_id: int) -> None:
+    """The version has already ended them. This does not leave their rows behind."""
+    db.query(SignInSession).filter(SignInSession.user_id == user_id).delete(
+        synchronize_session=False
+    )
 
 
 def reset_user_password(
@@ -98,6 +108,7 @@ def end_user_sessions(db: Session, user: User) -> None:
     db.query(User).filter(User.id == user.id).update(
         {User.token_version: User.token_version + 1}, synchronize_session=False
     )
+    _delete_sessions(db, user.id)
     db.commit()
     db.refresh(user)
     logger.info("Every session ended for user %d", user.id)

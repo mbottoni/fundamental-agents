@@ -11,3 +11,4 @@ from ..models.worker_heartbeat import WorkerHeartbeat
 from ..models.provider_usage import ProviderUsage
 from ..models.entered_price import EnteredPrice
 from ..models.holding import Holding
+from ..models.sign_in_session import SignInSession
