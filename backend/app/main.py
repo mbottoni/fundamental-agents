@@ -164,6 +164,10 @@ async def lifespan(app: FastAPI):
         logger.info("Database schema is at revision %s.", head_revision())
     _recover_interrupted_jobs()
 
+    from .services import deletion_record
+
+    deletion_record.prepare()
+
     import asyncio
 
     sweep_task = asyncio.create_task(_watchlist_sweep())

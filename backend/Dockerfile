@@ -38,6 +38,8 @@ FROM base AS prod
 # The server is shared: the deploy's image clean-up removes only this label.
 LABEL app=fundamental-agents
 RUN useradd --create-home --uid 10001 app
+# New storage mounted here gets this owner, or the app could not write to it.
+RUN install -d -o app -g app -m 700 /records
 # Only what runs: the app, and the migrations it applies at start-up.
 COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app alembic ./alembic

@@ -4,7 +4,8 @@ Deleting an account, and everything stored about it. This cannot be undone.
 The order is what makes it safe:
 1. Lock the account, so that nothing can be added to it meanwhile.
 2. Close its checkout pages and cancel its subscriptions, and make sure of each.
-3. Only then delete anything, all together or not at all.
+3. Only then delete anything, all together or not at all. Just before that is
+   saved, write it in the record outside the database (`deletion_record`).
 
 Nothing is deleted unless Stripe confirms every cancellation, or someone could
 be charged for an account that is gone. Cancelling cannot be undone, so one
@@ -29,7 +30,7 @@ from ..models.stripe_event import StripeEvent
 from ..models.stripe_subscription import StripeSubscription
 from ..models.user import User
 from ..models.watchlist import WatchlistItem
-from . import subscriptions
+from . import deletion_record, subscriptions
 
 # Every table that belongs to a user, in an order the database allows. Not left
 # to its own rules: some of these have none, and the account would be refused.
@@ -70,8 +71,9 @@ def delete_account(db: Session, user_id: int, hashed_password: str, token_versio
     """
     Delete an account whose password has just been checked, against these.
 
-    Raises `AccountChanged`, or what `subscriptions.end_everything` raises, and
-    then nothing has been deleted. Commits only at the very end.
+    Raises `AccountChanged`, `deletion_record.RecordUnavailable`, or what
+    `subscriptions.end_everything` raises, and then nothing has been deleted.
+    Commits only at the very end.
     """
     user = _lock(db, user_id)
     if user is None:
@@ -80,6 +82,7 @@ def delete_account(db: Session, user_id: int, hashed_password: str, token_versio
         raise AccountChanged()
 
     subscriptions.end_everything(db, user)
+    account_key = user.account_key
 
     customers = select(StripeSubscription.customer_id).where(
         StripeSubscription.user_id == user_id
@@ -111,5 +114,7 @@ def delete_account(db: Session, user_id: int, hashed_password: str, token_versio
         delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
     )
     db.expunge_all()  # what it still holds is gone
+    deletion_record.start(db, account_key)
     db.commit()
+    deletion_record.finish(db, account_key)
     logger.info("Account deleted: user %d", user_id)
