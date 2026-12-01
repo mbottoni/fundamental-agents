@@ -271,6 +271,13 @@ $C start api worker
 
 CI takes a dump and restores it on every run, as part of the smoke test.
 
+**Restoring a backup brings back accounts that were deleted after it was made**, and their data with them. Accounts made after the backup are missing, though their owners may still be paying. Before letting anyone in after a restore:
+
+1. Save the API's log from before the restore. Find the lines `Account deleted: user <id>` from after the backup was made, and delete those accounts again. **Do not rely on finding them all:** the log is the only record, and each deploy replaces the container and its log. It has only ids.
+2. Compare the subscriptions in Stripe with the accounts. The app never cancels one only because its account is missing.
+
+The site tells people that copies in backups are deleted as newer ones replace them, normally within 60 days. Change that text (`DeleteAccount.tsx` and `account-deleted/page.tsx`) if backups are kept for longer. Both limits only apply when new backups are made: if backups stop, old copies stay.
+
 ## Running the production stack locally
 
 ```bash

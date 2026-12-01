@@ -16,6 +16,7 @@ type Schemas = components['schemas'];
 export type User = Schemas['User'];
 export type PasswordChange = Schemas['PasswordChange'];
 export type Token = Schemas['Token'];
+export type AccountDeletion = Schemas['AccountDeletion'];
 export type AccountSubscription = Schemas['AccountSubscription'];
 export type BillingPage = Schemas['BillingPage'];
 export type SubscriptionView = Schemas['SubscriptionView'];

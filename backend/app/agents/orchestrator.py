@@ -46,6 +46,10 @@ logger = logging.getLogger("stock_analyzer.orchestrator")
 CHART_PRICE_LIMIT = 120
 
 
+class JobDeleted(Exception):
+    """The job's account, and the job with it, was deleted."""
+
+
 class DataUnavailableError(Exception):
     """
     Raised when the inputs an analysis needs could not be retrieved.
@@ -327,35 +331,46 @@ class Orchestrator:
         Returns True when the job failed for a reason another attempt cannot
         change, so the worker does not spend two more on it.
         """
-        logger.info("Starting analysis for %s (job %d)", self.ticker, job.id)
+        # Kept, because the job can be deleted with its account at any time.
+        job_id = job.id
+        logger.info("Starting analysis for %s (job %d)", self.ticker, job_id)
 
         try:
-            crud.update_job_status(db, job_id=job.id, status="gathering_data")
+            if crud.update_job_status(db, job_id=job_id, status="gathering_data") is None:
+                raise JobDeleted()
             statements = self._statements()
 
-            crud.update_job_status(db, job_id=job.id, status="analyzing")
+            if crud.update_job_status(db, job_id=job_id, status="analyzing") is None:
+                raise JobDeleted()
             today = datetime.now(timezone.utc).date()
             # The ratings page's spelling, because the report links to it.
             made = sec_report.build(normalise_ticker(self.ticker), statements, today)
 
-            crud.update_job_status(db, job_id=job.id, status="generating_report")
-            report = crud.create_report(
-                db, content=made.content, job_id=job.id, chart_data=made.chart_data,
-            )
-            crud.update_job_status(db, job_id=job.id, status="complete")
+            if crud.update_job_status(db, job_id=job_id, status="generating_report") is None:
+                raise JobDeleted()
+            report_id = crud.create_report(
+                db, content=made.content, job_id=job_id, chart_data=made.chart_data,
+            ).id
+            crud.update_job_status(db, job_id=job_id, status="complete")
 
             logger.info(
-                "Analysis complete for %s (job %d, report %d)", self.ticker, job.id, report.id,
+                "Analysis complete for %s (job %d, report %d)", self.ticker, job_id, report_id,
             )
 
         except Exception as e:
+            # A failed write has to be undone before anything else can be read.
+            # The database refuses a report whose job has been deleted.
+            db.rollback()
+            if crud.get_analysis_job(db, job_id) is None:
+                logger.info("Job %d was deleted with its account, so it was stopped", job_id)
+                return True
             logger.error(
                 "Analysis pipeline failed for %s (job %d): %s",
-                self.ticker, job.id, e,
+                self.ticker, job_id, e,
                 exc_info=True,
             )
             crud.update_job_status(
-                db, job_id=job.id, status="failed", error_message=self._failure_message(e),
+                db, job_id=job_id, status="failed", error_message=self._failure_message(e),
             )
             return isinstance(e, DataUnavailableError) and e.permanent
 

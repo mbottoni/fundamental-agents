@@ -106,7 +106,9 @@ class TestASecondSubscription:
 
         def create(**kwargs):
             # Not something the request can choose: see the body sent below.
-            assert kwargs["subscription_data"] == {"metadata": {"user_id": str(user.id)}}
+            metadata = kwargs["subscription_data"]["metadata"]
+            assert set(metadata) == {"user_id", "checkout"}
+            assert metadata["user_id"] == str(user.id)
             assert kwargs["client_reference_id"] == str(user.id)
             return session
 

@@ -171,10 +171,15 @@ api.interceptors.response.use(
   }
 );
 
+/** Forgets the sign-in, in every tab. */
+export function clearTokens() {
+  localStorage.removeItem('token');
+  localStorage.removeItem('refresh_token');
+}
+
 function _forceLogout() {
   if (typeof window !== 'undefined') {
-    localStorage.removeItem('token');
-    localStorage.removeItem('refresh_token');
+    clearTokens();
     if (!window.location.pathname.includes('/login')) {
       window.location.href = '/login';
     }

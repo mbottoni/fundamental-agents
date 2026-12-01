@@ -35,6 +35,8 @@ def create_checkout_session(
             detail="You already have a subscription that has not ended.",
         )
 
+    checkout = subscriptions.start_checkout(db, current_user)
+    checkout_id, reference, user_id = checkout.id, checkout.reference, current_user.id
     try:
         checkout_session = stripe.checkout.Session.create(
             line_items=[{"price": settings.STRIPE_PREMIUM_PRICE_ID, "quantity": 1}],
@@ -44,16 +46,28 @@ def create_checkout_session(
             customer_email=current_user.email,
             client_reference_id=str(current_user.id),
             # On the subscription itself, so that its events find the account
-            # whichever customer it has. Only this code sets it.
-            subscription_data={"metadata": {"user_id": str(current_user.id)}},
+            # whichever customer it has, and show if it has been deleted. Only
+            # this code sets them.
+            subscription_data={"metadata": {"user_id": str(user_id), "checkout": reference}},
         )
+        if not subscriptions.finish_checkout(db, checkout_id, checkout_session.id):
+            # Deleted meanwhile. Nobody has the page's address, so nobody can
+            # pay on it, even if it cannot be closed here.
+            try:
+                stripe.checkout.Session.expire(checkout_session.id)
+            except stripe.StripeError as e:
+                logger.error("Unused checkout not closed: %s", subscriptions.describe(e))
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Could not validate credentials.",
+            )
         # `url` is Stripe's hosted checkout page. The frontend navigates to it,
         # so it needs neither stripe.js nor a publishable key baked into its
         # build. `sessionId` stays for anything still calling the old way.
         return {"sessionId": checkout_session.id, "url": checkout_session.url}
     except stripe.error.StripeError as e:
         logger.error(
-            "Stripe checkout error for user %d: %s", current_user.id, subscriptions.describe(e)
+            "Stripe checkout error for user %d: %s", user_id, subscriptions.describe(e)
         )
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
@@ -187,6 +201,11 @@ async def stripe_webhook(
     # on its event loop nobody else's requests would be answered meanwhile.
     try:
         result = await run_in_threadpool(subscriptions.handle_event, db, event)
+    except subscriptions.NotConfirmed:
+        logger.error("Stripe event %s not finished: a cancellation not confirmed", event["id"])
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Please send this again."
+        ) from None
     except stripe.StripeError as e:
         # Not a 200, so that Stripe sends it again.
         logger.error("Stripe event %s not finished: %s", event["id"], subscriptions.describe(e))

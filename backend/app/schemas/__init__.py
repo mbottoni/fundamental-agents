@@ -1,4 +1,5 @@
 from .user import (
+    AccountDeletion,
     EmailVerifyRequest,
     PasswordChange,
     PasswordResetConfirm,

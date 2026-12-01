@@ -45,7 +45,16 @@ const PAGES: {
     },
   },
   { path: '/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
-  { path: '/account', ready: 'text=See what Premium has', signedIn: true },
+  {
+    path: '/account',
+    ready: 'text=See what Premium has',
+    signedIn: true,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Delete my account' }).click();
+      await page.getByLabel('Your password, to confirm').waitFor();
+    },
+  },
+  { path: '/account-deleted', ready: 'h1' },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',

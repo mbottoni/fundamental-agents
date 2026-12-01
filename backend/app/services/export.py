@@ -23,6 +23,7 @@ from ..models.entered_price import EnteredPrice
 from ..models.holding import Holding
 from ..models.report import Report
 from ..models.sign_in_session import SignInSession
+from ..models.stripe_checkout import StripeCheckout
 from ..models.stripe_event import StripeEvent
 from ..models.stripe_subscription import StripeSubscription
 from ..models.user import User
@@ -105,7 +106,10 @@ SECTIONS = (
 )  # fmt: skip
 
 # Tables that belong to a user, with nothing in the file.
-LEFT_OUT = (SignInSession,)  # what its tokens are checked against
+LEFT_OUT = (
+    SignInSession,  # what its tokens are checked against
+    StripeCheckout,  # only references to Stripe's pages
+)
 
 
 def _rows(section: Section, user_id: int):
