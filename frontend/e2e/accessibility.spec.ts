@@ -60,6 +60,7 @@ const PAGES: {
     },
   },
   { path: '/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
+  { path: '/account', ready: 'form', signedIn: true },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',
@@ -114,7 +115,7 @@ for (const { path, ready, signedIn, open } of PAGES) {
   });
 }
 
-for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts']) {
+for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account']) {
   test(`${path} shows where the keyboard is`, async ({ page }) => {
     const api = await FakeApi.start(page);
     if (path !== '/login') await api.signIn(page);
