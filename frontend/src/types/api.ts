@@ -259,7 +259,10 @@ export interface paths {
         put?: never;
         /**
          * Refresh Token
-         * @description Exchange a valid refresh token for a new access + refresh token pair.
+         * @description Exchange a refresh token for a new access and refresh token.
+         *
+         *     Each works once, apart from a repeat soon after. One used again later ends
+         *     its session.
          */
         post: operations["refresh_token_api_v1_auth_refresh_post"];
         delete?: never;
