@@ -119,6 +119,22 @@ jobs:
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
 
+      # On the build from the step above, with a made-up API.
+      - name: Install the browser for the tests
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Keep the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-traces
+          path: frontend/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ── Generated Types Drift Check ────────────────────────────
   # The report chart payload and every API shape are declared once, in the
   # backend. `frontend/src/types/api.ts` is generated from the OpenAPI document
