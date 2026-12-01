@@ -2,6 +2,7 @@
 
 import React, { useId, useState } from 'react';
 import api, { replaceTokens } from '@/lib/api';
+import { localToday } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/hooks/useAuth';
 import AppNav from '@/components/AppNav';
@@ -103,6 +104,68 @@ function PasswordForm() {
   );
 }
 
+// A large file can take longer than the usual 30 seconds.
+const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000;
+
+function DownloadData() {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+
+  const download = async () => {
+    setWorking(true);
+    setError('');
+    setDone(false);
+    try {
+      // Not a plain link, which could not send the sign-in token.
+      const { data } = await api.get<Blob>('/auth/export', {
+        responseType: 'blob',
+        timeout: DOWNLOAD_TIMEOUT_MS,
+      });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `stockanalyzer-data-${localToday()}.json`;
+      link.click();
+      // Not at once: the browser may not have started reading it.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setDone(true);
+    } catch {
+      // Its message would be inside a file, not text that can be shown.
+      setError('Your data could not be downloaded. Please try again.');
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <>
+      <p className="text-gray-400 text-sm mb-4">
+        One file with your account details, portfolio, the prices you entered and their calls,
+        analyses, reports, watchlist and alerts. Passwords are never in it. It is a JSON file, which
+        other programs can read. Keep it somewhere private, because it shows what you own.
+      </p>
+      {error && (
+        <p role="alert" className="text-red-300 text-sm mb-4">
+          {error}
+        </p>
+      )}
+      {done && (
+        <p role="status" className="text-emerald-300 text-sm mb-4">
+          Your data is ready. Your browser is saving the file.
+        </p>
+      )}
+      <button
+        onClick={download}
+        disabled={working}
+        className="border border-white/10 hover:bg-white/5 disabled:opacity-50 text-gray-200 px-5 py-3 rounded-xl transition"
+      >
+        {working ? 'Preparing…' : 'Download my data'}
+      </button>
+    </>
+  );
+}
+
 function SignOutEverywhere() {
   const { forget } = useAuth();
   const [working, setWorking] = useState(false);
@@ -160,6 +223,10 @@ function AccountContent() {
         <section className="glass-card p-6">
           <h2 className="text-xl font-semibold mb-2">Sign out of all devices</h2>
           <SignOutEverywhere />
+        </section>
+        <section className="glass-card p-6">
+          <h2 className="text-xl font-semibold mb-2">Download your data</h2>
+          <DownloadData />
         </section>
       </main>
     </div>

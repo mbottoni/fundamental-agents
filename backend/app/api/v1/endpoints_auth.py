@@ -1,6 +1,10 @@
 import logging
+import tempfile
+from collections.abc import Iterator
+from typing import IO
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi.responses import StreamingResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError
 from sqlalchemy.orm import Session
@@ -10,6 +14,7 @@ from app.core import security, email as email_service
 from app.core.config import settings
 from app.core.db import get_db
 from app.api.deps import get_current_user
+from app.services import export
 
 logger = logging.getLogger("stock_analyzer.api.auth")
 
@@ -294,3 +299,43 @@ def sign_out_everywhere(
 ):
     """End every session, including this one, and cancel every reset link."""
     crud.end_user_sessions(db, current_user)
+
+
+def _send(file: IO[bytes]) -> Iterator[bytes]:
+    with file:  # closing it deletes it
+        while chunk := file.read(64 * 1024):
+            yield chunk
+
+
+@router.get("/export", response_class=StreamingResponse)
+def export_data(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """
+    Everything stored about the user, as a JSON file.
+
+    It is written to a temporary file first. So it needs little memory, a slow
+    download holds no database connection, and an error is a 500 rather than a
+    file that stops part of the way through.
+    """
+    user_id = current_user.id
+    file = tempfile.TemporaryFile()
+    try:
+        export.write(db, user_id, file)
+        db.close()
+        size = file.tell()
+        file.seek(0)
+    except BaseException:
+        file.close()
+        raise
+    logger.info("Data exported by user %d (%d bytes)", user_id, size)
+    return StreamingResponse(
+        _send(file),
+        media_type="application/json",
+        headers={
+            "Content-Length": str(size),
+            "Content-Disposition": 'attachment; filename="stockanalyzer-data.json"',
+            "Cache-Control": "no-store",
+        },
+    )

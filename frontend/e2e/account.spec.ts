@@ -1,4 +1,5 @@
 /** Changing a password, signing out everywhere, and reaching the page. */
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { EMAIL, FakeApi, PASSWORD } from './api';
 
@@ -158,6 +159,40 @@ test('a password can be changed after the access token has run out', async ({ pa
   await changePassword(page, PASSWORD);
   await expect(page.getByRole('status')).toContainText('Your password has been changed.');
   expect(count(api, 'POST /auth/refresh')).toBe(1);
+  api.expectNothingUnexpected();
+});
+
+test('the data can be downloaded, after a refresh if it needs one', async ({ page }) => {
+  const api = await openAccount(page);
+  api.expireAccessToken();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download my data' }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^stockanalyzer-data-\d{4}-\d{2}-\d{2}\.json$/);
+  const saved = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(saved).toEqual({ account: { email: EMAIL }, holdings: [{ ticker: 'AAPL' }] });
+  await expect(page.getByRole('status')).toContainText('Your data is ready.');
+  expect(count(api, 'POST /auth/refresh')).toBe(1);
+  api.expectNothingUnexpected();
+});
+
+test('a failed download saves no file, says so, and can be tried again', async ({ page }) => {
+  const api = await openAccount(page);
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  api.failing.set('GET /auth/export', 500);
+  const button = page.getByRole('button', { name: 'Download my data' });
+  await button.click();
+  await expect(page.locator('section').getByRole('alert')).toHaveText(
+    'Your data could not be downloaded. Please try again.'
+  );
+  await expect(page.getByRole('status')).toHaveCount(0);
+  expect(downloads).toBe(0);
+
+  api.failing.delete('GET /auth/export');
+  await Promise.all([page.waitForEvent('download'), button.click()]);
+  await expect(page.locator('section').getByRole('alert')).toHaveCount(0);
   api.expectNothingUnexpected();
 });
 
