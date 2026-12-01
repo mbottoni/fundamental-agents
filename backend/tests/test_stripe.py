@@ -107,9 +107,11 @@ class TestASecondSubscription:
         def create(**kwargs):
             # Not something the request can choose: see the body sent below.
             metadata = kwargs["subscription_data"]["metadata"]
-            assert set(metadata) == {"user_id", "checkout"}
-            assert metadata["user_id"] == str(user.id)
-            assert kwargs["client_reference_id"] == str(user.id)
+            # Never the account's number, which someone else can get later.
+            assert set(metadata) == {"account", "checkout"}
+            assert metadata["account"] == user.account_key
+            assert kwargs["client_reference_id"] == user.account_key
+            assert len(user.account_key) == 32
             return session
 
         monkeypatch.setattr(endpoints_stripe.stripe.checkout.Session, "create", create)
@@ -120,7 +122,7 @@ class TestASecondSubscription:
             return client.post(
                 "/api/v1/stripe/create-checkout-session",
                 headers=auth_headers,
-                json={"user_id": 999, "metadata": {"user_id": "999"}},
+                json={"account": "someone", "metadata": {"account": "someone"}},
             ).status_code
 
         return start

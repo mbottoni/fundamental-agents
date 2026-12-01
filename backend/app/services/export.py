@@ -50,7 +50,10 @@ ACCOUNT = Section(
     User,
     ("email", "is_verified", "subscription_status", "subscription_period_end", *_DATES),
     # Secrets, and Stripe's ids.
-    ("id", "hashed_password", "token_version", "stripe_customer_id", "stripe_subscription_id"),
+    (
+        "id", "account_key", "hashed_password", "token_version", "stripe_customer_id",
+        "stripe_subscription_id",
+    ),  # fmt: skip
 )
 
 # `id` and `job_id` are kept where they connect a report or a snapshot to its

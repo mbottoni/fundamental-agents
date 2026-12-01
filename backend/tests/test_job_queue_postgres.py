@@ -22,6 +22,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.db.base_class import Base
 from app.models.analysis_job import AnalysisJob
+from app.models.user import User
 from app.services import job_queue
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
@@ -61,13 +62,8 @@ def pg_sessions():
 def _seed(Session, count: int) -> None:
     db = Session()
     try:
-        db.execute(
-            text(
-                "INSERT INTO users (email, hashed_password, is_verified, "
-                "subscription_status, created_at, updated_at) "
-                "VALUES ('pg@example.com', 'x', false, 'free', now(), now())"
-            )
-        )
+        # Through the model, so that it gets its key as any account does.
+        db.add(User(email="pg@example.com", hashed_password="x"))
         db.commit()
         user_id = db.execute(text("SELECT id FROM users LIMIT 1")).scalar()
         for i in range(count):

@@ -496,7 +496,7 @@ class TestAPaymentAfterTheAccountIsDeleted:
     def gone(self, db, ask, made_up, user):
         has_opened(db, user, "cs_1", "a-reference")
         made_up.has_page("cs_1", "expired")
-        user_id = user.id
+        user_id, key = user.id, user.account_key
         assert ask().status_code == 204
         db.expire_all()
         (kept,) = db.query(StripeCheckout).all()
@@ -504,13 +504,14 @@ class TestAPaymentAfterTheAccountIsDeleted:
 
         class Gone:
             id = user_id
+            account_key = key
 
         return Gone
 
     @pytest.mark.parametrize("kind", ["checkout", "invoice", "subscription"])
     def test_it_is_cancelled_and_reported(self, deliver, db, made_up, gone, caplog, kind):
         made_up.has(
-            "sub_1", "active", metadata={"user_id": str(gone.id), "checkout": "a-reference"}
+            "sub_1", "active", metadata={"account": gone.account_key, "checkout": "a-reference"}
         )
         what = {
             "checkout": checkout(gone), "invoice": invoice("paid"),
@@ -530,8 +531,8 @@ class TestAPaymentAfterTheAccountIsDeleted:
         "metadata",
         [
             {}, None, {"checkout": "another-reference"}, {"checkout": ""}, {"checkout": None},
-            {"user_id": "SAME"}, {"user_id": "SAME", "checkout": "another-reference"},
-            {"user_id": "999999"},
+            {"account": "SAME"}, {"account": "SAME", "checkout": "another-reference"},
+            {"account": "no-such-key"}, {"user_id": "1"},
         ],
     )  # fmt: skip
     def test_an_account_we_cannot_find_is_not_proof(
@@ -542,7 +543,7 @@ class TestAPaymentAfterTheAccountIsDeleted:
         may be paying. Other copies of the app can use the same numbers.
         """
         metadata = {
-            k: str(gone.id) if v == "SAME" else v for k, v in (metadata or {}).items()
+            k: gone.account_key if v == "SAME" else v for k, v in (metadata or {}).items()
         } or metadata
         made_up.has("sub_1", "active", metadata=metadata)
         for each in (checkout(gone), invoice("paid"), change("created")):
@@ -562,12 +563,12 @@ class TestAPaymentAfterTheAccountIsDeleted:
         has_opened(db, other, "cs_9", "their-reference")
         made_up.has(
             "sub_9", "active", customer="cus_9",
-            metadata={"user_id": str(other.id), "checkout": "their-reference"},
+            metadata={"account": other.account_key, "checkout": "their-reference"},
         )  # fmt: skip
         deliver(*checkout(other, "sub_9", "cus_9"))
         # Nor an event that cannot be matched to them.
         event_type, thing = checkout(other, "sub_9", "cus_other")
-        deliver(event_type, {**thing, "client_reference_id": "999999"})
+        deliver(event_type, {**thing, "client_reference_id": "no-such-key"})
         assert made_up.cancelled == []
         db.refresh(other)
         assert other.subscription_status == "active"
@@ -630,7 +631,7 @@ class TestStartingACheckout:
         response, (first,) = start()
         assert response.status_code == 200
         reference = first["metadata"]["checkout"]
-        assert first["metadata"] == {"user_id": str(user.id), "checkout": reference}
+        assert first["metadata"] == {"account": user.account_key, "checkout": reference}
         assert first["saved"] == [(reference, None)]
         assert len(reference) == 32
         (row,) = db.query(StripeCheckout).all()
