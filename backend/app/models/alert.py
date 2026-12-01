@@ -5,7 +5,7 @@ from ..db.base_class import Base, TimestampMixin
 
 # What triggered an alert. Kept as plain strings so adding a kind needs no
 # migration.
-KIND_PRICE_TARGET = "price_target"
+KIND_PRICE_TARGET = "price_target"  # no longer raised, but saved ones are still shown
 KIND_RECOMMENDATION_CHANGE = "recommendation_change"
 KIND_SCORE_MOVE = "score_move"
 
@@ -15,9 +15,7 @@ class Alert(Base, TimestampMixin):
     Something on a user's watchlist that is worth their attention.
 
     The watchlist stored tickers and did nothing with them. An alert is the
-    smallest useful thing it can do: notice when a price target is reached or
-    when the model changes its mind, without the user re-running analyses by
-    hand to find out.
+    smallest useful thing it can do: notice when the call on one changes.
     """
 
     __tablename__ = "alerts"

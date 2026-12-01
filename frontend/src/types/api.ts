@@ -55,7 +55,7 @@ export interface paths {
          * @description Evaluate this user's watchlist immediately.
          *
          *     The periodic task covers everyone on a schedule; this exists so a user does
-         *     not have to wait for the next sweep after setting a target.
+         *     not have to wait for the next sweep.
          */
         post: operations["check_now_api_v1_alerts_check_post"];
         delete?: never;
@@ -959,7 +959,7 @@ export interface paths {
         head?: never;
         /**
          * Update Watchlist Item
-         * @description Update notes or the price target on a watchlist item.
+         * @description Update the notes on a watchlist item.
          */
         patch: operations["update_watchlist_item_api_v1_watchlist__item_id__patch"];
         trace?: never;
@@ -1792,10 +1792,6 @@ export interface components {
             id: number;
             /** Notes */
             notes?: string | null;
-            /** Target Direction */
-            target_direction?: string | null;
-            /** Target Price */
-            target_price?: number | null;
             /** Ticker */
             ticker: string;
             /** User Id */
@@ -1805,10 +1801,6 @@ export interface components {
         WatchlistItemCreate: {
             /** Notes */
             notes?: string | null;
-            /** Target Direction */
-            target_direction?: string | null;
-            /** Target Price */
-            target_price?: number | null;
             /** Ticker */
             ticker: string;
         };
@@ -1816,10 +1808,6 @@ export interface components {
         WatchlistItemUpdate: {
             /** Notes */
             notes?: string | null;
-            /** Target Direction */
-            target_direction?: string | null;
-            /** Target Price */
-            target_price?: number | null;
         };
         /**
          * YearFigures

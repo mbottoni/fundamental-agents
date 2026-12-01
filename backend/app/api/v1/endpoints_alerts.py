@@ -62,7 +62,7 @@ def check_now(
     Evaluate this user's watchlist immediately.
 
     The periodic task covers everyone on a schedule; this exists so a user does
-    not have to wait for the next sweep after setting a target.
+    not have to wait for the next sweep.
     """
     created = evaluate_alerts(db, user_id=current_user.id)
     return {"created": len(created), "alerts": [_serialise(a) for a in created]}

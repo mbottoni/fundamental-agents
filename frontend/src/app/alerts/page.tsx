@@ -19,6 +19,7 @@ interface Alert {
   created_at: string;
 }
 
+// Price-target alerts are no longer raised, but saved ones are still shown.
 const KIND_LABELS: Record<string, string> = {
   price_target: 'Price target',
   recommendation_change: 'Rating change',
@@ -45,8 +46,7 @@ function AlertsPageContent() {
   // With the number in the menu, which is loaded separately.
   const reloadAlerts = () => reloadPaths('/alerts/');
 
-  // The sweep runs on a timer; this exists so a target set a minute ago can be
-  // checked without waiting for it.
+  // The sweep runs on a timer; this checks without waiting for it.
   const checkNow = async () => {
     setChecking(true);
     setChangeError('');
@@ -120,7 +120,7 @@ function AlertsPageContent() {
           loading={loading}
           error={error}
           isEmpty={alerts.length === 0}
-          emptyMessage="No alerts yet. Set a price target on a watchlist item to get one."
+          emptyMessage="You have no alerts."
           onRetry={reload}
         >
           <div className="space-y-3">

@@ -12,8 +12,8 @@ class WatchlistItem(Base, TableNameMixin, TimestampMixin):
     ticker = Column(String(10), nullable=False)
     notes = Column(String(500), nullable=True)
 
-    # Optional price alert. `target_direction` says which crossing matters, so
-    # a target below the current price is a stop rather than an ambition.
+    # Not used since price-target alerts were removed (#128). Kept so that no
+    # saved target is deleted and a rollback still works.
     target_price = Column(Float, nullable=True)
     target_direction = Column(String(5), nullable=True)  # "above" | "below"
 

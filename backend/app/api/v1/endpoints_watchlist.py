@@ -40,7 +40,7 @@ def update_watchlist_item(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    """Update notes or the price target on a watchlist item."""
+    """Update the notes on a watchlist item."""
     db_item = crud.get_watchlist_item(db, item_id)
     if not db_item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Item not found.")

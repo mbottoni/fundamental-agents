@@ -230,10 +230,10 @@ This prints how many requests went to FMP over the last 24 hours, across the API
 
 Part of the quota is kept for premium accounts (`PROVIDER_PREMIUM_RESERVE`). Once the last 24 hours' total reaches the rest:
 
-- free accounts, and the alert sweep for everyone, get cached data only. A page that needs a new request says the shared allowance is used up;
+- free accounts get cached data only. A page that needs a new request says the shared allowance is used up;
 - premium accounts carry on, and are never refused here, so they can use up the whole quota.
 
-Analyses use SEC filings, not FMP, so this never refuses one. They need `SEC_CONTACT_EMAIL`: without it, every new analysis fails and says that company filings are not set up.
+Analyses use SEC filings, and the alert sweep needs no market data, so neither is limited by this. Analyses need `SEC_CONTACT_EMAIL`: without it, every new analysis fails and says that company filings are not set up.
 
 ## Backups
 

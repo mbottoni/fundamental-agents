@@ -282,6 +282,8 @@ type Check = AnalysisJob['status'] | number;
 export class FakeApi {
   /** Who is signed in. Only the first user has holdings. */
   userId = 1;
+  /** What the user's watchlist has noticed. */
+  alerts = alerts;
   /** Analyses from before the test. */
   earlier: AnalysisJob[] = [];
   /** Requests to answer with this error, such as "GET /ratings/AAPL". */
@@ -389,7 +391,10 @@ export class FakeApi {
       case 'GET /auth/me':
         return [200, user];
       case 'GET /alerts/':
-        return [200, { unread_count: 1, alerts }];
+        return [200, {
+          unread_count: this.alerts.filter((alert) => !alert.read).length,
+          alerts: this.alerts,
+        }];
       case 'GET /dashboard/stats':
         return [
           200,

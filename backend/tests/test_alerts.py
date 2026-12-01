@@ -1,6 +1,6 @@
 """
-Tests for watchlist alerts: price targets, recommendation changes, and the
-deduplication that keeps a hovering price from spamming.
+Tests for watchlist alerts: a changed call is told once, and no market price
+is asked for.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -11,28 +11,28 @@ from fastapi.testclient import TestClient
 
 from app import crud
 from app.core import market_data
-from app.models.alert import Alert
+from app.models.alert import KIND_PRICE_TARGET, Alert
+from app.models.watchlist import WatchlistItem
 from app.schemas.analysis_job import AnalysisJobCreate
 from app.services.alerts import evaluate_alerts
 
-PRICE = {"value": 150.0}
-
 
 @pytest.fixture(autouse=True)
-def stub_quotes(monkeypatch):
-    """Quote every ticker at PRICE['value'], adjustable per test."""
+def provider(monkeypatch):
+    """Answers every quote, and lists what was asked for: it should be nothing."""
     market_data.CACHE.clear()
+    asked = []
 
     def stub(url, params=None, timeout=None):
+        asked.append(url)
         return httpx.Response(
             200,
-            json=[{"symbol": (params or {}).get("symbol", "AAPL"), "price": PRICE["value"]}],
+            json=[{"symbol": (params or {}).get("symbol", "AAPL"), "price": 150.0}],
             request=httpx.Request("GET", url),
         )
 
     monkeypatch.setattr(market_data.httpx, "get", stub)
-    PRICE["value"] = 150.0
-    yield
+    yield asked
     market_data.CACHE.clear()
 
 
@@ -41,11 +41,10 @@ def user(db, test_user):
     return crud.get_user_by_email(db, test_user["email"])
 
 
-def watch(client, auth_headers, ticker="AAPL", target=None, direction=None):
-    payload = {"ticker": ticker}
-    if target is not None:
-        payload |= {"target_price": target, "target_direction": direction}
-    return client.post("/api/v1/watchlist/", json=payload, headers=auth_headers).json()
+def watch(client, auth_headers, ticker="AAPL"):
+    return client.post(
+        "/api/v1/watchlist/", json={"ticker": ticker}, headers=auth_headers
+    ).json()
 
 
 def snapshot(db, user_id, ticker, recommendation, *, score=0.2, age_days=1):
@@ -66,39 +65,50 @@ def snapshot(db, user_id, ticker, recommendation, *, score=0.2, age_days=1):
     return row
 
 
-class TestPriceTargets:
-    def test_an_upward_target_fires_when_reached(self, client, auth_headers, db, user):
-        watch(client, auth_headers, target=140.0, direction="above")
-        PRICE["value"] = 150.0
+def changed_call(client, auth_headers, db, user, ticker="AAPL"):
+    """A watched ticker whose last two analyses disagree."""
+    watch(client, auth_headers, ticker=ticker)
+    snapshot(db, user.id, ticker, "hold", age_days=10)
+    snapshot(db, user.id, ticker, "buy", age_days=1)
 
-        alerts = evaluate_alerts(db, user_id=user.id)
-        assert len(alerts) == 1
-        assert "at or above" in alerts[0].message
 
-    def test_an_upward_target_stays_quiet_below_it(self, client, auth_headers, db, user):
-        watch(client, auth_headers, target=200.0, direction="above")
-        PRICE["value"] = 150.0
-        assert evaluate_alerts(db, user_id=user.id) == []
+class TestNoMarketData:
+    def test_a_target_saved_earlier_raises_nothing_and_asks_for_no_price(
+        self, client, auth_headers, db, user, provider
+    ):
+        """Targets are no longer used, but the ones people saved are kept."""
+        item = db.get(WatchlistItem, watch(client, auth_headers)["id"])
+        item.target_price, item.target_direction = 140.0, "above"
+        db.commit()
 
-    def test_a_downward_target_fires_when_price_falls(self, client, auth_headers, db, user):
-        watch(client, auth_headers, target=160.0, direction="below")
-        PRICE["value"] = 150.0
+        assert evaluate_alerts(db) == []
+        assert client.post("/api/v1/alerts/check", headers=auth_headers).json()["created"] == 0
+        assert provider == []
+        db.refresh(item)
+        assert (item.target_price, item.target_direction) == (140.0, "above")
 
-        alerts = evaluate_alerts(db, user_id=user.id)
-        assert len(alerts) == 1
-        assert "at or below" in alerts[0].message
+    def test_a_changed_call_asks_for_no_price(self, client, auth_headers, db, user, provider):
+        changed_call(client, auth_headers, db, user)
+        assert len(evaluate_alerts(db)) == 1
+        assert provider == []
 
-    def test_items_without_a_target_never_fire(self, client, auth_headers, db, user):
-        watch(client, auth_headers)
-        assert evaluate_alerts(db, user_id=user.id) == []
+    def test_a_price_target_alert_saved_earlier_is_still_listed(
+        self, client, auth_headers, db, user
+    ):
+        db.add(
+            Alert(
+                user_id=user.id,
+                ticker="AAPL",
+                kind=KIND_PRICE_TARGET,
+                triggered_value=150.0,
+                message="AAPL is at $150.00, at or above your $140.00 target.",
+            )
+        )
+        db.commit()
 
-    def test_repeated_sweeps_do_not_duplicate(self, client, auth_headers, db, user):
-        """A price sitting on a target must not produce an alert every sweep."""
-        watch(client, auth_headers, target=140.0, direction="above")
-
-        assert len(evaluate_alerts(db, user_id=user.id)) == 1
-        assert evaluate_alerts(db, user_id=user.id) == []
-        assert evaluate_alerts(db, user_id=user.id) == []
+        (listed,) = client.get("/api/v1/alerts/", headers=auth_headers).json()["alerts"]
+        assert listed["kind"] == "price_target"
+        assert listed["triggered_value"] == 150.0
 
 
 class TestRecommendationChanges:
@@ -189,8 +199,8 @@ class TestAlertsApi:
         assert client.get("/api/v1/alerts/").status_code == 401
         assert client.post("/api/v1/alerts/check").status_code == 401
 
-    def test_check_creates_and_lists_alerts(self, client, auth_headers):
-        watch(client, auth_headers, target=140.0, direction="above")
+    def test_check_creates_and_lists_alerts(self, client, auth_headers, db, user):
+        changed_call(client, auth_headers, db, user)
 
         created = client.post("/api/v1/alerts/check", headers=auth_headers).json()
         assert created["created"] == 1
@@ -199,25 +209,25 @@ class TestAlertsApi:
         assert listed["unread_count"] == 1
         assert listed["alerts"][0]["ticker"] == "AAPL"
 
-    def test_marking_read_clears_the_badge(self, client, auth_headers):
-        watch(client, auth_headers, target=140.0, direction="above")
+    def test_marking_read_clears_the_badge(self, client, auth_headers, db, user):
+        changed_call(client, auth_headers, db, user)
         client.post("/api/v1/alerts/check", headers=auth_headers)
 
         alert_id = client.get("/api/v1/alerts/", headers=auth_headers).json()["alerts"][0]["id"]
         assert client.post(f"/api/v1/alerts/{alert_id}/read", headers=auth_headers).status_code == 200
         assert client.get("/api/v1/alerts/", headers=auth_headers).json()["unread_count"] == 0
 
-    def test_read_all(self, client, auth_headers):
-        watch(client, auth_headers, ticker="AAPL", target=140.0, direction="above")
-        watch(client, auth_headers, ticker="MSFT", target=140.0, direction="above")
+    def test_read_all(self, client, auth_headers, db, user):
+        changed_call(client, auth_headers, db, user, ticker="AAPL")
+        changed_call(client, auth_headers, db, user, ticker="MSFT")
         client.post("/api/v1/alerts/check", headers=auth_headers)
 
         marked = client.post("/api/v1/alerts/read-all", headers=auth_headers).json()
         assert marked["marked_read"] == 2
         assert client.get("/api/v1/alerts/", headers=auth_headers).json()["unread_count"] == 0
 
-    def test_unread_filter(self, client, auth_headers):
-        watch(client, auth_headers, target=140.0, direction="above")
+    def test_unread_filter(self, client, auth_headers, db, user):
+        changed_call(client, auth_headers, db, user)
         client.post("/api/v1/alerts/check", headers=auth_headers)
         client.post("/api/v1/alerts/read-all", headers=auth_headers)
 
@@ -225,7 +235,7 @@ class TestAlertsApi:
         assert unread["alerts"] == []
 
     def test_another_users_alert_cannot_be_read(self, client, auth_headers, db, user):
-        watch(client, auth_headers, target=140.0, direction="above")
+        changed_call(client, auth_headers, db, user)
         client.post("/api/v1/alerts/check", headers=auth_headers)
         alert_id = db.query(Alert).first().id
 
@@ -246,34 +256,26 @@ class TestAlertsApi:
 
 
 class TestWatchlistTargets:
-    def test_target_is_stored_and_returned(self, client, auth_headers):
-        item = watch(client, auth_headers, target=140.0, direction="above")
-        assert item["target_price"] == 140.0
-        assert item["target_direction"] == "above"
-
-    def test_an_unknown_direction_is_rejected(self, client, auth_headers):
-        response = client.post(
+    def test_the_api_neither_takes_nor_shows_a_target(self, client, auth_headers, db):
+        item = client.post(
             "/api/v1/watchlist/",
-            json={"ticker": "AAPL", "target_price": 100.0, "target_direction": "sideways"},
+            json={"ticker": "AAPL", "target_price": 140.0, "target_direction": "above"},
             headers=auth_headers,
-        )
-        assert response.status_code == 422
+        ).json()
+        assert not {"target_price", "target_direction"} & item.keys()
+        assert db.get(WatchlistItem, item["id"]).target_price is None
 
-    def test_a_negative_target_is_rejected(self, client, auth_headers):
-        response = client.post(
-            "/api/v1/watchlist/",
-            json={"ticker": "AAPL", "target_price": -5.0, "target_direction": "above"},
-            headers=auth_headers,
-        )
-        assert response.status_code == 422
-
-    def test_updating_notes_leaves_the_target_alone(self, client, auth_headers):
-        """A partial update must not silently clear a price target."""
-        item = watch(client, auth_headers, target=140.0, direction="above")
+    def test_updating_notes_leaves_a_saved_target_alone(self, client, auth_headers, db):
+        item_id = watch(client, auth_headers)["id"]
+        item = db.get(WatchlistItem, item_id)
+        item.target_price, item.target_direction = 140.0, "above"
+        db.commit()
 
         updated = client.patch(
-            f"/api/v1/watchlist/{item['id']}", json={"notes": "still watching"},
+            f"/api/v1/watchlist/{item_id}",
+            json={"notes": "still watching", "target_price": 5.0},
             headers=auth_headers,
         ).json()
         assert updated["notes"] == "still watching"
-        assert updated["target_price"] == 140.0
+        db.refresh(item)
+        assert (item.target_price, item.target_direction) == (140.0, "above")
