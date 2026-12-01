@@ -1,0 +1,34 @@
+[
+  {
+    "pieces": [
+      "character:front",
+      "character:records",
+      "character:business",
+      "character:value",
+      "character:numbers",
+      "character:writer",
+      "character:body",
+      "drawPerson",
+      "drawWall",
+      "drawFloor",
+      "drawRunner",
+      "drawWindow",
+      "drawCabinet",
+      "drawBoard",
+      "drawDoor",
+      "drawClock",
+      "drawPlant",
+      "drawLounge",
+      "drawChair",
+      "drawDesk",
+      "drawTools",
+      "drawLight",
+      "drawBubble",
+      "drawCart",
+      "letters"
+    ],
+    "made_by": "Claude, an AI model made by Anthropic, at the request of this project's owner",
+    "source": "Drawn in code for this project (#147, #149). No other game, artwork or font was used as a source.",
+    "licence": "The same as this repository. It has none yet (#51)."
+  }
+]

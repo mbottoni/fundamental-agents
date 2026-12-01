@@ -55,6 +55,7 @@ const PAGES: {
     },
   },
   { path: '/account-deleted', ready: 'h1' },
+  { path: '/office/art', ready: 'h1' },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',
