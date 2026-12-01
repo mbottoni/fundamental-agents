@@ -6,7 +6,7 @@ A multi-agent AI platform for fundamental stock analysis. Input a ticker, get an
 
 ```
                          +-----------+
-                         |  Frontend |  Next.js 13 (App Router)
+                         |  Frontend |  Next.js 15 (App Router)
                          |  :3000    |  TypeScript, Tailwind CSS
                          +-----+-----+
                                |
@@ -63,7 +63,7 @@ how much of the model had data behind it and how much the factors agree.
 
 | Layer | Technology |
 |-------|-----------|
-| Frontend | Next.js 13, React 18, TypeScript, Tailwind CSS, Axios |
+| Frontend | Next.js 15, React 19, TypeScript, Tailwind CSS, Axios |
 | Backend | FastAPI, SQLAlchemy, Pydantic v2, Python 3.11 |
 | Database | PostgreSQL 13 |
 | Auth | JWT (python-jose), bcrypt (passlib) |

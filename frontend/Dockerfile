@@ -41,10 +41,9 @@ ENV NODE_ENV=production \
 COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=builder --chown=node:node /app/.next/standalone ./
 COPY --from=builder --chown=node:node /app/.next/static ./.next/static
-# next/image resizes with sharp. The standalone trace includes the package;
-# Next still has to be told where it is, or it serves originals unresized
-# (the hero image is 2.4 MB) and logs an error on every request.
-ENV NEXT_SHARP_PATH=/app/node_modules/sharp
+# next/image resizes with sharp, which Next finds in the standalone output by
+# itself. Without it the hero image is served at its full 2.4 MB. CI's smoke
+# test checks this image.
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

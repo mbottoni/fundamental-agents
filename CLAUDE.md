@@ -66,7 +66,7 @@ make prod-logs / prod-down
 
 ## Architecture
 
-**Stack:** FastAPI + SQLAlchemy 2 + Pydantic v2 (Python 3.11) / Next.js 13 App Router + TypeScript + Tailwind / PostgreSQL. Data comes from Financial Modeling Prep (FMP) and NewsAPI.
+**Stack:** FastAPI + SQLAlchemy 2 + Pydantic v2 (Python 3.11) / Next.js 15 App Router + TypeScript + Tailwind / PostgreSQL. Data comes from Financial Modeling Prep (FMP) and NewsAPI.
 
 ### The analysis pipeline
 
@@ -122,7 +122,7 @@ When adding an agent: write the class with `run()`, instantiate it in `Orchestra
 - **Nothing the frontend needs may be a `NEXT_PUBLIC_*` runtime variable.** Next.js writes those into the bundle at build time; setting them on the container does nothing. The API base is the relative path `/api/v1` (a build argument in `frontend/Dockerfile`), and checkout navigates to the URL the backend returns rather than loading Stripe with a publishable key. Both were bugs of exactly this kind.
 - **One API process.** No gunicorn, no worker count: analyses run in the `worker` service, and the in-process cache, the alert sweep and the start-up migration each need to exist once.
 - **Both Dockerfiles have a `dev` and a `prod` stage**; `prod` is last, so a plain `docker build` gives the deployable image, and `docker-compose.yml` asks for `dev`. Both production images run as an unprivileged user.
-- `next/image` needs `sharp` **and** `NEXT_SHARP_PATH` in the standalone image, or it silently serves originals. Next 13.5 works with sharp 0.32; 0.33 moved its binaries to packages the standalone trace does not copy.
+- `next/image` needs `sharp`, or it silently serves originals. Next 15 finds it by itself and ignores `NEXT_SHARP_PATH`, which 13.5 needed. Keep our version the same as the one Next installs, so that there is one copy. Only the smoke test checks that the image can resize.
 
 ### Deploying
 
@@ -198,6 +198,9 @@ Revisions 0001–0004 are idempotent (they skip what already exists) because the
 
 - Never call `axios` directly — import the configured singleton from `@/lib/api`. It attaches the bearer token from `localStorage` and, on 401, refreshes the token once while queueing concurrent failures; a failed refresh forces logout and redirect to `/login`.
 - Surface API errors with `getErrorMessage` from `@/lib/errors` (it flattens both FastAPI `detail` strings and Pydantic validation arrays).
+- **The site runs React 19, but the unit tests run React 18.** Next 15's App Router has its own React, and the installed one is still 18, because `@headlessui/react` (unused) does not accept 19. So a difference between the two can only show in the browser tests.
+- **To compare pages before and after a change, make the window tall enough and take a normal screenshot.** A full-page one changes the window's size. The Chart page's charts are animated, and it caught them part of the way through being drawn, so lines, areas and bars looked missing. Compare pixels too, and take the "before" picture twice to see what varies by itself.
+- A page that calls `useSearchParams` needs a `<Suspense>` around the part that does, or the build fails.
 - **Load a page's data with `useApi`** (`hooks/useApi.ts`, on SWR), and make changes with `api`. What it loads stays in memory after a sign-out, so **every key starts with the user's id**. Without it, the next person on the same tab sees the last one's portfolio: never call `useSWR` directly. If loading again fails, what is on the page stays, so **after a delete, take the data off the page with `setData` before reloading**. `setData` also cancels a load in progress, so do not use it to add to a list that may still be loading. Only an outage (no answer, a 502 or a 504) is tried again: a 429 or 503 is sent on purpose. Use `fixed` for what never changes, such as a report. Market, Screener, Compare, Lists and Chart still load their own data, because they are due to be rebuilt or removed (#67).
 - **Only a 401 or 403 signs a user out** (`isSignInRefused`), both when checking who is signed in and when refreshing the token. Any failure used to, so a deploy's brief 502 deleted the login of anyone loading a page. Other failures are retried, then `isUnavailable` makes `RequireAuth` show a message with "Try again". Use `RequireAuth` on signed-in pages rather than checking `isAuthenticated`: it is also false when the check failed.
 - The report's charts are in `src/components/charts/`, one per file. Their shared colours, grid and axis text are in `chartTheme.ts`, and their number formats in `format.ts`. To check that a change there does not alter the report, compare its HTML and a screenshot before and after in a browser.

@@ -176,6 +176,9 @@ const portfolio: Portfolio = {
 
 const noHoldings: Portfolio = { holdings: [], summary: { counted: 0, left_out: 0 } };
 
+/** The only token in an emailed link that works. */
+export const LINK_TOKEN = 'good.link-token';
+
 type Check = AnalysisJob['status'] | number;
 
 export class FakeApi {
@@ -275,6 +278,16 @@ export class FakeApi {
           ? [200, { access_token: 'good', refresh_token: 'refresh', token_type: 'bearer' }]
           : [401, { detail: 'Incorrect email or password.' }];
       }
+      case 'POST /auth/reset-password': {
+        const { token, new_password: password } = JSON.parse(body);
+        if (token !== LINK_TOKEN) return [400, { detail: 'Invalid or expired reset link.' }];
+        this.registered = { email: EMAIL, password };
+        return [200, { message: 'Password reset.' }];
+      }
+      case 'POST /auth/verify-email':
+        return JSON.parse(body).token === LINK_TOKEN
+          ? [200, { message: 'Email verified.' }]
+          : [400, { detail: 'Invalid or expired verification link.' }];
       case 'GET /auth/me':
         return [200, user];
       case 'GET /alerts/':
