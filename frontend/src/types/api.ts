@@ -149,6 +149,10 @@ export interface paths {
         /**
          * Get Job Status
          * @description Get the current status of an analysis job.
+         *
+         *     With `wait_while`, a change is answered soon after it happens, so a page
+         *     can follow a job with few requests. `async`, so that waiting does not use
+         *     one of the threads other requests need.
          */
         get: operations["get_job_status_api_v1_analysis__job_id__get"];
         put?: never;
@@ -1986,7 +1990,10 @@ export interface operations {
     };
     get_job_status_api_v1_analysis__job_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A status. While the job still has it, wait a few seconds for it to change before answering. A finished job is always answered straight away. */
+                wait_while?: string | null;
+            };
             header?: never;
             path: {
                 job_id: number;

@@ -5,7 +5,6 @@ import { EMAIL, FakeApi, PASSWORD } from './api';
 async function analyse(page: Page) {
   await page.getByPlaceholder('e.g., AAPL or BRK.B').fill('aapl');
   await page.getByRole('button', { name: 'Analyze' }).click();
-  await expect(page.getByText('Analysis in progress')).toBeVisible();
 }
 
 test('from signing up to reading a report', async ({ page }) => {
@@ -27,8 +26,12 @@ test('from signing up to reading a report', async ({ page }) => {
   await page.waitForURL('**/dashboard');
   await expect(page.getByText('0/3 analyses used today')).toBeVisible();
   await analyse(page);
+  const progress = page.getByRole('status');
+  await expect(progress).toContainText('gathering data');
+  await expect(page.getByPlaceholder('e.g., AAPL or BRK.B')).toBeDisabled();
+  await expect(progress).toContainText('writing the report', { timeout: 20_000 });
 
-  await page.waitForURL('**/report/7', { timeout: 40_000 });
+  await page.waitForURL('**/report/7', { timeout: 20_000 });
   await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
   // A Markdown table, which showed as rows of pipes before remark-gfm.
   await expect(page.getByRole('cell', { name: '30.1' }).first()).toBeVisible();
@@ -43,7 +46,9 @@ test('from signing up to reading a report', async ({ page }) => {
   await expect(products.getByRole('row', { name: /^Other/ })).toContainText('$200K');
 
   expect(api.requests.filter((name) => name === 'POST /analysis/')).toHaveLength(1);
-  expect(api.requests.filter((name) => name === 'GET /analysis/5')).toHaveLength(4);
+  expect(api.waits).toEqual([
+    'pending', 'gathering_data', 'gathering_data', 'generating_report',
+  ]);
   api.expectNothingUnexpected();
 });
 
@@ -71,4 +76,40 @@ test('an analysis that no longer exists is not checked over and over', async ({ 
   });
   await page.waitForTimeout(6_000); // longer than the wait between checks
   expect(api.requests.filter((name) => name === 'GET /analysis/5')).toHaveLength(1);
+});
+
+test('an analysis is still followed after a reload, without getting in the way', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  api.checks = ['analyzing'];
+  await page.goto('/dashboard');
+  await analyse(page);
+  const progress = page.getByRole('status');
+  await expect(progress).toContainText('analysing the figures');
+
+  await page.reload();
+  await expect(progress).toContainText('AAPL: analysing the figures');
+  // A stuck analysis must not stop someone starting another.
+  await expect(page.getByPlaceholder('e.g., AAPL or BRK.B')).toBeEnabled();
+
+  api.checks = ['complete'];
+  await expect(page.getByRole('link', { name: 'View Report' })).toBeVisible({ timeout: 15_000 });
+  await expect(progress).toBeEmpty();
+  // It finished, but nobody asked to leave the page.
+  expect(new URL(page.url()).pathname).toBe('/dashboard');
+  api.expectNothingUnexpected();
+});
+
+test('leaving the dashboard stops the checks', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  api.checks = ['analyzing'];
+  await page.goto('/dashboard');
+  await analyse(page);
+  await expect(page.getByRole('status')).toContainText('AAPL: analysing the figures');
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  await page.waitForURL('**/portfolio');
+  const checks = api.waits.length;
+  await page.waitForTimeout(6_000); // longer than the wait between checks
+  expect(api.waits).toHaveLength(checks);
 });

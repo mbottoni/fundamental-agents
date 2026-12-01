@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
-import { getErrorMessage, isTemporary } from '@/lib/errors';
+import { getErrorMessage } from '@/lib/errors';
+import { followAnalysis } from '@/lib/followAnalysis';
 import type { AnalysisJob, JobStatus } from '@/types';
 import AppNav from '@/components/AppNav';
 import RequireAuth from '@/components/RequireAuth';
@@ -28,43 +29,46 @@ const STATUS_COLORS: Record<JobStatus, string> = {
   failed: 'bg-red-500/20 text-red-400',
 };
 
-// Polling starts responsive and eases off, so a slow analysis does not hold a
-// request open every few seconds for minutes on end.
-const POLL_INITIAL_MS = 3000;
-const POLL_MAX_MS = 15000;
-const POLL_BACKOFF = 1.4;
-// An analysis that has not finished by now is not going to; the backend fails
-// interrupted jobs on restart, but nothing rescues a hung one mid-flight.
-const POLL_TIMEOUT_MS = 5 * 60 * 1000;
+/** What is happening now. */
+const PROGRESS: Record<JobStatus, string> = {
+  pending: 'waiting to start',
+  gathering_data: 'gathering data',
+  analyzing: 'analysing the figures',
+  generating_report: 'writing the report',
+  complete: 'done',
+  failed: 'stopped',
+};
+
+const isRunning = (job: AnalysisJob) => job.status !== 'complete' && job.status !== 'failed';
 
 function DashboardPageContent() {
   const { isAuthenticated, isLoading, user, logout } = useAuth();
   const router = useRouter();
   const [ticker, setTicker] = useState('');
   const [jobs, setJobs] = useState<AnalysisJob[]>([]);
-  const [activeJobId, setActiveJobId] = useState<number | null>(null);
+  // The analysis being followed, if any. One started on this visit opens its
+  // report when it is done, and no other can be started until then. One that
+  // was already running does neither, or a stuck one would block every visit.
+  const [active, setActive] = useState<AnalysisJob | null>(null);
+  const [startedHere, setStartedHere] = useState(false);
   const [error, setError] = useState('');
   const [limits, setLimits] = useState<{ used: number; limit: number | null }>({
     used: 0,
     limit: null,
   });
-  const pollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const following = useRef<AbortController | null>(null);
 
   // Fetch jobs on mount
   const fetchJobs = useCallback(async () => {
     try {
       const response = await api.get<AnalysisJob[]>('/analysis/');
       setJobs(response.data);
+      return response.data;
     } catch {
       console.error('Failed to fetch jobs');
+      return [];
     }
   }, []);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchJobs();
-    }
-  }, [isAuthenticated, fetchJobs]);
 
   // The daily cap is a server setting; duplicating it here meant the two could
   // disagree after a config change.
@@ -85,15 +89,6 @@ function DashboardPageContent() {
     if (isAuthenticated) fetchLimits();
   }, [isAuthenticated, fetchLimits]);
 
-  // Cleanup polling on unmount
-  useEffect(() => {
-    return () => {
-      if (pollTimeoutRef.current) {
-        clearTimeout(pollTimeoutRef.current);
-      }
-    };
-  }, []);
-
   const canRunAnalysis = useMemo(() => {
     if (!user) return false;
     if (user.subscription_status === 'active') return true;
@@ -101,84 +96,69 @@ function DashboardPageContent() {
     return limits.used < limits.limit;
   }, [user, limits]);
 
-  const isAnalyzing = activeJobId !== null;
+  const isAnalyzing = active !== null && startedHere;
 
-  const pollJobStatus = useCallback(
-    (jobId: number) => {
-      setActiveJobId(jobId);
+  const follow = useCallback(
+    async (job: AnalysisJob, isNew: boolean) => {
+      following.current?.abort();
+      const stop = new AbortController();
+      following.current = stop;
+      setStartedHere(isNew);
 
-      const startedAt = Date.now();
-      let delay = POLL_INITIAL_MS;
-
-      const stop = () => {
-        if (pollTimeoutRef.current) {
-          clearTimeout(pollTimeoutRef.current);
-          pollTimeoutRef.current = null;
-        }
-        setActiveJobId(null);
+      const show = (found: AnalysisJob) => {
+        setActive(found);
+        setJobs((all) => [found, ...all.filter((other) => other.id !== found.id)]
+          .sort((a, b) => b.id - a.id));
       };
+      show(job);
+      const outcome = await followAnalysis(job, stop.signal, show);
+      // Another analysis is being followed instead, or the page has gone.
+      if (outcome.kind === 'stopped') return;
 
-      // Stops when the analysis has run for too long, however its checks went.
-      const checkAgain = async () => {
-        if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
-          stop();
-          await fetchJobs();
-          setError(
-            'This analysis is taking longer than expected. It will keep running — ' +
-              'check the history below in a few minutes.'
-          );
-          return;
+      await Promise.all([fetchJobs(), fetchLimits()]);
+      if (stop.signal.aborted) return;
+      following.current = null;
+      setActive(null);
+      // The history already shows how an earlier one ended.
+      if (!isNew) return;
+
+      if (outcome.kind === 'complete') {
+        if (outcome.job.report_id) {
+          router.push(`/report/${outcome.job.report_id}`);
+        } else {
+          setError('Analysis complete, but the report is not available yet.');
         }
-        // Ease off as the wait grows rather than asking every few seconds
-        // for the whole run.
-        delay = Math.min(delay * POLL_BACKOFF, POLL_MAX_MS);
-        pollTimeoutRef.current = setTimeout(tick, delay);
-      };
-
-      const tick = async () => {
-        try {
-          const { data: job } = await api.get<AnalysisJob>(`/analysis/${jobId}`);
-
-          if (job.status === 'complete') {
-            stop();
-            await fetchJobs();
-            await fetchLimits();
-            if (job.report_id) {
-              router.push(`/report/${job.report_id}`);
-            } else {
-              setError('Analysis complete, but the report is not available yet.');
-            }
-            return;
-          }
-
-          if (job.status === 'failed') {
-            stop();
-            await fetchJobs();
-            await fetchLimits();
-            setError(
-              job.error_message ||
-                'Analysis failed. Please try again with a valid ticker.'
-            );
-            return;
-          }
-
-          await checkAgain();
-        } catch (err) {
-          // The analysis runs on the server, so a check that could not be
-          // made says nothing about it.
-          if (isTemporary(err)) {
-            await checkAgain();
-            return;
-          }
-          stop();
-          setError('An error occurred while checking analysis status.');
-        }
-      };
-
-      pollTimeoutRef.current = setTimeout(tick, delay);
+      } else if (outcome.kind === 'failed') {
+        setError(
+          outcome.job.error_message || 'Analysis failed. Please try again with a valid ticker.'
+        );
+      } else if (outcome.kind === 'timeout') {
+        setError(
+          'This analysis is taking longer than expected. It will keep running — ' +
+            'check the history below in a few minutes.'
+        );
+      } else {
+        setError('An error occurred while checking analysis status.');
+      }
     },
     [fetchJobs, fetchLimits, router]
   );
+
+  // Load the history, and pick up an analysis that is still running, such as
+  // after a reload.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let left = false;
+    fetchJobs().then((found) => {
+      const running = found.find(isRunning);
+      if (running && !left && !following.current) follow(running, false);
+    });
+    return () => {
+      left = true;
+      following.current?.abort();
+      following.current = null;
+    };
+  }, [isAuthenticated, fetchJobs, follow]);
 
   const handleAnalysis = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,7 +173,7 @@ function DashboardPageContent() {
 
     try {
       const response = await api.post<AnalysisJob>('/analysis/', { ticker });
-      pollJobStatus(response.data.id);
+      follow(response.data, true);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to start analysis. Please try again.'));
     }
@@ -253,12 +233,19 @@ function DashboardPageContent() {
           {error && (
             <p className="text-red-400 mt-3 text-sm">{error}</p>
           )}
-          {isAnalyzing && (
-            <div className="mt-3 flex items-center gap-2 text-blue-400 text-sm">
-              <div className="animate-spin h-4 w-4 border-2 border-blue-400 border-t-transparent rounded-full" />
-              Analysis in progress. This may take a minute...
-            </div>
-          )}
+          {/* Always here, so that screen readers announce what is put in it. */}
+          <div role="status" className="text-blue-400 text-sm">
+            {active && (
+              <div className="mt-3 flex items-center gap-2">
+                <div
+                  aria-hidden="true"
+                  className="animate-spin h-4 w-4 border-2 border-blue-400 border-t-transparent rounded-full"
+                />
+                {active.ticker}: {PROGRESS[active.status] ?? 'in progress'}…
+                {isAnalyzing && ' This may take a minute.'}
+              </div>
+            )}
+          </div>
         </form>
       </div>
 

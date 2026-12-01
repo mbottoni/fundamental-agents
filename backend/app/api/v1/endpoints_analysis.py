@@ -1,17 +1,28 @@
+import asyncio
 import logging
+import time
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
 from app import crud, models, schemas
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.core.db import get_db
+from app.core.shutdown import is_stopping
+from app.models.analysis_job import IN_PROGRESS_STATUSES
 from app.services import provider_budget
 
 logger = logging.getLogger("stock_analyzer.api.analysis")
 
 router = APIRouter()
+
+# How long a status request may wait for a change, and how often it looks.
+# Less than the 10 seconds Docker gives the API to stop.
+MAX_WAIT_SECONDS = 8.0
+CHECK_SECONDS = 1.0
 
 
 def _reuse_existing_analysis(
@@ -136,19 +147,60 @@ def start_analysis(
     return job
 
 
+def _own_job(db: Session, job_id: int, user_id: int) -> schemas.AnalysisJob:
+    """
+    The user's job as it is now, as plain data.
+
+    Closing the session gives its connection back to the pool, so that a
+    request that is waiting does not hold one. It can still be used again.
+    """
+    try:
+        job = crud.get_analysis_job(db, job_id=job_id)
+        if not job:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
+        if job.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not authorized to access this job.",
+            )
+        return schemas.AnalysisJob.model_validate(job)
+    finally:
+        db.close()
+
+
 @router.get("/{job_id}", response_model=schemas.AnalysisJob)
-def get_job_status(
+async def get_job_status(
     job_id: int,
+    wait_while: Optional[str] = Query(
+        None,
+        max_length=32,
+        description=(
+            "A status. While the job still has it, wait a few seconds for it to change "
+            "before answering. A finished job is always answered straight away."
+        ),
+    ),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    """Get the current status of an analysis job."""
-    job = crud.get_analysis_job(db, job_id=job_id)
-    if not job:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Job not found.")
-    if job.user_id != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized to access this job.")
-    return job
+    """
+    Get the current status of an analysis job.
+
+    With `wait_while`, a change is answered soon after it happens, so a page
+    can follow a job with few requests. `async`, so that waiting does not use
+    one of the threads other requests need.
+    """
+    user_id = current_user.id  # before the session is closed
+    deadline = time.monotonic() + MAX_WAIT_SECONDS
+    while True:
+        job = await run_in_threadpool(_own_job, db, job_id, user_id)
+        if (
+            job.status != wait_while
+            or job.status not in IN_PROGRESS_STATUSES
+            or time.monotonic() >= deadline
+            or is_stopping()
+        ):
+            return job
+        await asyncio.sleep(CHECK_SECONDS)
 
 
 @router.get("/", response_model=list[schemas.AnalysisJob])

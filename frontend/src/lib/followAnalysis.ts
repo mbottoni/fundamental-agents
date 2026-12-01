@@ -1,0 +1,81 @@
+import api from '@/lib/api';
+import { isTemporary } from '@/lib/errors';
+import type { AnalysisJob } from '@/types';
+
+/**
+ * The shortest time between the starts of two checks. The server usually waits
+ * longer before it answers. Without this, a quick answer every time would use
+ * up the 30 requests a minute that the whole site shares.
+ */
+export const MIN_GAP_MS = 4_000;
+
+/** When to stop following. The analysis itself carries on. */
+export const TIMEOUT_MS = 5 * 60_000;
+
+export type Outcome =
+  | { kind: 'complete' | 'failed'; job: AnalysisJob }
+  /** It is taking too long to keep following. */
+  | { kind: 'timeout' }
+  /** Its status cannot be read, and asking again would not help. */
+  | { kind: 'error' }
+  /** The page asked to stop, such as when someone leaves it. */
+  | { kind: 'stopped' };
+
+/** Waits, or stops early when told to. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted || ms <= 0) return resolve();
+    const finish = () => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', finish);
+      resolve();
+    };
+    const timer = setTimeout(finish, ms);
+    signal.addEventListener('abort', finish);
+  });
+}
+
+/**
+ * Follow an analysis until it finishes.
+ *
+ * Each check tells the server which status the page has, and the server
+ * answers when that changes or after a few seconds. So a change shows soon
+ * after it happens, with few requests and no connection left open.
+ *
+ * A check that fails for now, such as a 502 during a deploy, says nothing
+ * about the analysis, so it keeps going.
+ */
+export async function followAnalysis(
+  started: AnalysisJob,
+  signal: AbortSignal,
+  onChange: (job: AnalysisJob) => void
+): Promise<Outcome> {
+  const giveUpAt = Date.now() + TIMEOUT_MS;
+  let known = started;
+
+  while (!signal.aborted) {
+    if (known.status === 'complete' || known.status === 'failed') {
+      return { kind: known.status, job: known };
+    }
+    if (Date.now() >= giveUpAt) return { kind: 'timeout' };
+
+    const asked = Date.now();
+    try {
+      const { data } = await api.get<AnalysisJob>(`/analysis/${known.id}`, {
+        params: { wait_while: known.status },
+        signal,
+      });
+      if (signal.aborted) break;
+      const changed = data.status !== known.status;
+      known = data;
+      if (changed) onChange(data);
+      // Straight back to the top, so a finished analysis is not held up.
+      if (data.status === 'complete' || data.status === 'failed') continue;
+    } catch (err) {
+      if (signal.aborted) break;
+      if (!isTemporary(err)) return { kind: 'error' };
+    }
+    await pause(MIN_GAP_MS - (Date.now() - asked), signal);
+  }
+  return { kind: 'stopped' };
+}

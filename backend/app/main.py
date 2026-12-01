@@ -36,6 +36,7 @@ from .core.budget import BudgetExhausted
 from .core.config import logger, settings
 from .core.db import engine, get_db
 from .core.rate_limit import RateLimitMiddleware
+from .core.shutdown import watch_for_stop
 from .db import base as _models  # noqa: F401 - registers every model
 from .services import health
 from .db.migrate import current_revision, head_revision, upgrade_to_head
@@ -148,6 +149,7 @@ async def _watchlist_sweep() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting Stock Analyzer AI...")
+    watch_for_stop()
     # Alembic is the only thing that changes the schema; a deploy migrates
     # itself here. A failure is fatal on purpose: serving requests against a
     # schema the code was not written for corrupts data quietly.

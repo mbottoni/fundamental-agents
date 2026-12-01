@@ -181,6 +181,8 @@ export class FakeApi {
   checks: Check[] = ['complete'];
   /** Every request, such as "POST /analysis/". */
   readonly requests: string[] = [];
+  /** The status each check of the analysis said the page already had. */
+  readonly waits: (string | null)[] = [];
   private readonly unexpected: string[] = [];
   private job: AnalysisJob | null = null;
   private registered: { email: string; password: string } | null = null;
@@ -213,9 +215,11 @@ export class FakeApi {
     };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
 
-    const path = new URL(request.url()).pathname.replace(/^.*\/api\/v1/, '');
+    const url = new URL(request.url());
+    const path = url.pathname.replace(/^.*\/api\/v1/, '');
     const name = `${request.method()} ${path}`;
     this.requests.push(name);
+    if (name === 'GET /analysis/5') this.waits.push(url.searchParams.get('wait_while'));
     const isPublic = name.startsWith('POST /auth/') || name === 'GET /auth/registration';
     const signedIn = request.headers().authorization === 'Bearer good';
     const [status, json] =
