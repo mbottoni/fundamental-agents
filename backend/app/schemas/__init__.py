@@ -8,7 +8,7 @@ from .user import (
     UserCreate,
 )
 from .token import Token, TokenData, RefreshTokenRequest
-from .analysis_job import AnalysisJob, AnalysisJobCreate
+from .analysis_job import AnalysisJob, AnalysisJobCreate, AnalysisJobProgress
 from .chart_data import ChartData
 from .portfolio import (
     HoldingCreate,

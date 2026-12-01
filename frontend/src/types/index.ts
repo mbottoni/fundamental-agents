@@ -60,6 +60,12 @@ export type AnalysisJob = Omit<Schemas['AnalysisJob'], 'status'> & {
   status: JobStatus;
 };
 
+/** One job, with the steps that really ran. Only following a job gives these. */
+export type AnalysisJobProgress = Omit<Schemas['AnalysisJobProgress'], 'status'> & {
+  status: JobStatus;
+};
+export type AnalysisStep = Schemas['AnalysisStep'];
+
 // --- Reports ---
 export type Report = Schemas['Report'];
 

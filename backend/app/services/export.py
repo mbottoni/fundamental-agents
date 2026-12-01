@@ -81,7 +81,7 @@ SECTIONS = (
     Section(
         "analyses",
         AnalysisJob,
-        ("id", "ticker", "status", "error_message", *_DATES),
+        ("id", "ticker", "status", "error_message", "step_log", *_DATES),
         # How the queue keeps track of the work.
         ("user_id", "attempts", "locked_at", "locked_by"),
     ),

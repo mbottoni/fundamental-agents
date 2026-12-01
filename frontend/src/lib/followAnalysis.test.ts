@@ -51,6 +51,31 @@ describe('followAnalysis', () => {
     expect(outcome).toEqual({ kind: 'complete', job: job('complete') });
   });
 
+  it('reports each change of step, and says which it has seen', async () => {
+    const at = (progress: string) => ({ data: { ...job('analyzing'), steps: [], progress } });
+    get
+      .mockResolvedValueOnce(at('1.1'))
+      .mockResolvedValueOnce(at('1.3'))
+      .mockResolvedValueOnce(at('1.3'))
+      .mockRejectedValueOnce(failure(502))
+      .mockResolvedValue(answer('complete'));
+    follow('analyzing');
+    await wait(MIN_GAP_MS * 4);
+    const seen = get.mock.calls.map((call) => call[1].params.seen);
+    expect(seen).toEqual([undefined, '1.1', '1.3', '1.3', '1.3']);
+    expect(changes).toEqual(['analyzing', 'analyzing', 'complete']);
+  });
+
+  it('asks no faster when a step changes every time', async () => {
+    let n = 0;
+    get.mockImplementation(async () => ({
+      data: { ...job('analyzing'), steps: [], progress: `1.${(n += 1)}` },
+    }));
+    follow('analyzing');
+    await wait(60_000 - 1);
+    expect(get).toHaveBeenCalledTimes(15);
+  });
+
   it.each(['complete', 'failed'] as const)('says %s as soon as it is told', async (status) => {
     get.mockResolvedValue(answer(status));
     follow();

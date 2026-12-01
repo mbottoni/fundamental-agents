@@ -1,8 +1,8 @@
 import re
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class AnalysisJobBase(BaseModel):
@@ -35,3 +35,28 @@ class AnalysisJob(AnalysisJobBase):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class AnalysisStep(BaseModel):
+    """Something an analysis really did, or is doing now."""
+
+    name: Literal["filings", "business", "value", "figures", "report"]
+    state: Literal["working", "done", "failed"]
+    started_at: datetime
+    ended_at: Optional[datetime] = Field(
+        None, description="Empty while it runs, and when its worker stopped without saying so."
+    )
+
+    model_config = {"from_attributes": True}
+
+
+class AnalysisJobProgress(AnalysisJob):
+    """One job, with what its newest try has really done so far."""
+
+    steps: list[AnalysisStep] = Field(
+        description=(
+            "In the order they ran. Empty while the job waits, for a report that was already "
+            "on file, and for older jobs."
+        )
+    )
+    progress: str = Field(description="Changes when a step does. Send it back as `seen`.")

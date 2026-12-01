@@ -138,7 +138,7 @@ def start_analysis(
     return job
 
 
-def _own_job(db: Session, job_id: int, user_id: int) -> schemas.AnalysisJob:
+def _own_job(db: Session, job_id: int, user_id: int) -> schemas.AnalysisJobProgress:
     """
     The user's job as it is now, as plain data.
 
@@ -154,12 +154,12 @@ def _own_job(db: Session, job_id: int, user_id: int) -> schemas.AnalysisJob:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not authorized to access this job.",
             )
-        return schemas.AnalysisJob.model_validate(job)
+        return schemas.AnalysisJobProgress.model_validate(job)
     finally:
         db.close()
 
 
-@router.get("/{job_id}", response_model=schemas.AnalysisJob)
+@router.get("/{job_id}", response_model=schemas.AnalysisJobProgress)
 async def get_job_status(
     job_id: int,
     wait_while: Optional[str] = Query(
@@ -170,11 +170,19 @@ async def get_job_status(
             "before answering. A finished job is always answered straight away."
         ),
     ),
+    seen: Optional[str] = Query(
+        None,
+        max_length=32,
+        description=(
+            "Only with `wait_while`: the `progress` of the last answer. A change to the "
+            "job's steps then ends the wait too."
+        ),
+    ),
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
     """
-    Get the current status of an analysis job.
+    Get the current status of an analysis job, and its steps.
 
     With `wait_while`, a change is answered soon after it happens, so a page
     can follow a job with few requests. `async`, so that waiting does not use
@@ -186,6 +194,7 @@ async def get_job_status(
         job = await run_in_threadpool(_own_job, db, job_id, user_id)
         if (
             job.status != wait_while
+            or (seen is not None and job.progress != seen)
             or job.status not in IN_PROGRESS_STATUSES
             or time.monotonic() >= deadline
             or is_stopping()
