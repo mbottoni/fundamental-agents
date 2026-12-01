@@ -129,12 +129,12 @@ export default function PricingPage() {
                 </span>
               )}
               <h2 className="text-xl font-bold mb-1">{plan.name}</h2>
-              <p className={`text-sm mb-4 ${plan.highlight ? 'text-blue-100' : 'text-gray-400'}`}>
+              <p className={`text-sm mb-4 ${plan.highlight ? 'text-white' : 'text-gray-500'}`}>
                 {plan.analyses}
               </p>
               <p className="text-4xl font-bold mb-6">
                 {plan.price}
-                <span className={`text-sm font-normal ml-1 ${plan.highlight ? 'text-blue-200' : 'text-gray-400'}`}>
+                <span className={`text-sm font-normal ml-1 ${plan.highlight ? 'text-white' : 'text-gray-500'}`}>
                   {plan.period}
                 </span>
               </p>
@@ -180,7 +180,7 @@ export default function PricingPage() {
           <div key={section.title} className="mb-8">
             <div className="py-4 border-b border-gray-100">
               <h3 className="font-bold text-lg">{section.title}</h3>
-              <p className="text-sm text-gray-400">{section.subtitle}</p>
+              <p className="text-sm text-gray-500">{section.subtitle}</p>
             </div>
             {section.features.map((feature) => (
               <div
@@ -202,7 +202,7 @@ export default function PricingPage() {
         {/* Bottom CTA */}
         <div className="grid md:grid-cols-2 gap-6 mt-12">
           <div className="text-center">
-            <p className="text-gray-400 text-sm mb-3">Free version</p>
+            <p className="text-gray-500 text-sm mb-3">Free version</p>
             <Link href="/register" className="btn-secondary inline-block w-full md:w-auto">
               Get started
             </Link>

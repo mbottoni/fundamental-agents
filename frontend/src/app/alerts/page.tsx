@@ -157,7 +157,7 @@ function AlertsPageContent() {
                       )}
                     </div>
                     <p className={alert.read ? 'text-gray-400' : 'text-white'}>{alert.message}</p>
-                    <p className="text-xs text-gray-600 mt-1.5">
+                    <p className="text-xs text-gray-400 mt-1.5">
                       {new Date(alert.created_at).toLocaleString()}
                     </p>
                   </div>

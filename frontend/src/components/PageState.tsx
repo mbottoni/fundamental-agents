@@ -23,7 +23,7 @@ export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
   return (
     <div className="flex flex-col items-center justify-center py-12 gap-3">
       <Spinner />
-      <p className="text-sm text-gray-500">{label}</p>
+      <p className="text-sm text-gray-400">{label}</p>
     </div>
   );
 }
@@ -51,7 +51,7 @@ export function ErrorBlock({
 }
 
 export function EmptyBlock({ message }: { message: string }) {
-  return <p className="text-gray-500 text-center py-8">{message}</p>;
+  return <p className="text-gray-400 text-center py-8">{message}</p>;
 }
 
 /**

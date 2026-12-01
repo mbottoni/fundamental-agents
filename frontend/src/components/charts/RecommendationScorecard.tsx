@@ -56,14 +56,14 @@ function FactorRow({ factor }: { factor: RecommendationFactor }) {
       <div className="flex items-baseline justify-between gap-4 mb-2">
         <div className="flex items-baseline gap-2 min-w-0">
           <span className="font-medium text-white truncate">{factor.label}</span>
-          <span className="text-xs text-gray-500 shrink-0">
+          <span className="text-xs text-gray-400 shrink-0">
             {((factor.weight ?? 0) * 100).toFixed(0)}% weight
           </span>
         </div>
         <span
           className={`font-mono text-sm shrink-0 ${
             unavailable
-              ? 'text-gray-600'
+              ? 'text-gray-400'
               : factor.score! > 0
               ? 'text-emerald-400'
               : factor.score! < 0
@@ -78,7 +78,7 @@ function FactorRow({ factor }: { factor: RecommendationFactor }) {
       {!unavailable && <ScoreBar score={factor.score!} />}
 
       {factor.drivers.length > 0 && (
-        <p className="mt-2 text-xs text-gray-500 leading-relaxed">
+        <p className="mt-2 text-xs text-gray-400 leading-relaxed">
           {factor.drivers.join(' · ')}
         </p>
       )}
@@ -118,7 +118,7 @@ export default function RecommendationScorecard({
             </span>
           </div>
           <ScoreBar score={score} />
-          <div className="flex justify-between text-[10px] text-gray-600 mt-1">
+          <div className="flex justify-between text-[10px] text-gray-400 mt-1">
             <span>−1.0</span>
             <span>0</span>
             <span>+1.0</span>
@@ -137,7 +137,7 @@ export default function RecommendationScorecard({
       </div>
 
       {recommendation.coverage != null && recommendation.coverage < 1 && (
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-gray-400">
           {(recommendation.coverage * 100).toFixed(0)}% of the scoring model had data
           available; missing factors had their weight redistributed across the rest.
         </p>
