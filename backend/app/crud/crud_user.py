@@ -54,13 +54,33 @@ def verify_user_email(db: Session, email: str) -> Optional[User]:
     return user
 
 
-def reset_user_password(db: Session, email: str, new_hashed_password: str) -> Optional[User]:
-    """Reset a user's password."""
+def reset_user_password(
+    db: Session, email: str, new_hashed_password: str, *, token_version: int
+) -> Optional[User]:
+    """
+    Reset a user's password, if the link's `token_version` is still the account's.
+
+    Raising the version ends every session and every other reset link. The
+    database compares and raises it in one step, so that of two requests with
+    the same link, only one can work.
+    """
     user = get_user_by_email(db, email)
     if not user:
         return None
-    user.hashed_password = new_hashed_password
+    changed = (
+        db.query(User)
+        .filter(User.id == user.id, User.token_version == token_version)
+        .update(
+            {
+                User.hashed_password: new_hashed_password,
+                User.token_version: User.token_version + 1,
+            },
+            synchronize_session=False,
+        )
+    )
     db.commit()
+    if not changed:
+        return None
     db.refresh(user)
     logger.info("Password reset for user %d", user.id)
     return user

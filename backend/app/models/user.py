@@ -14,6 +14,8 @@ class User(Base, TableNameMixin, TimestampMixin):
     email = Column(String, unique=True, index=True, nullable=False)
     hashed_password = Column(String, nullable=False)
     is_verified = Column(Boolean, default=False, nullable=False, server_default="false")
+    # In every sign-in token and reset link. Raising it ends all of them.
+    token_version = Column(Integer, default=0, nullable=False, server_default="0")
     stripe_customer_id = Column(String, unique=True, nullable=True)
     subscription_status = Column(String, default="free", nullable=False)
 

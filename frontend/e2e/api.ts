@@ -380,7 +380,7 @@ export class FakeApi {
       }
       case 'POST /auth/reset-password': {
         const { token, new_password: password } = JSON.parse(body);
-        if (token !== LINK_TOKEN) return [400, { detail: 'Invalid or expired reset link.' }];
+        if (token !== LINK_TOKEN) return [400, { detail: 'This reset link is invalid, has expired or has already been used.' }];
         this.registered = { email: EMAIL, password };
         return [200, { message: 'Password reset.' }];
       }

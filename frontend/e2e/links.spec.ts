@@ -31,7 +31,7 @@ test('a reset link that has expired says so', async ({ page }) => {
   await page.getByLabel('New Password').fill(NEW_PASSWORD);
   await page.getByLabel('Confirm Password').fill(NEW_PASSWORD);
   await page.locator('button[type=submit]').click();
-  await expect(page.getByText('Invalid or expired reset link.')).toBeVisible();
+  await expect(page.getByText('This reset link is invalid, has expired or has already been used.')).toBeVisible();
   api.expectNothingUnexpected();
 });
 

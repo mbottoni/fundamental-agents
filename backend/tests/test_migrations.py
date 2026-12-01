@@ -91,9 +91,10 @@ def test_a_database_built_before_alembic_can_be_adopted(tmp_path):
         bind=engine, tables=[Base.metadata.tables[name] for name in PRE_ALEMBIC_TABLES]
     )
     # The models are today's; a database from back then has none of the indexes
-    # added since (0008).
+    # (0008) and columns (0011) added to its tables since.
     with engine.begin() as connection:
         connection.exec_driver_sql("DROP INDEX uq_users_email_lower")
+        connection.exec_driver_sql("ALTER TABLE users DROP COLUMN token_version")
     try:
         assert migrate.schema_state(engine) == "behind"
         assert migrate.upgrade_to_head(engine) == "current"  # must not raise

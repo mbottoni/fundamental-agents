@@ -318,7 +318,7 @@ export interface paths {
         put?: never;
         /**
          * Reset Password
-         * @description Reset a user's password using a signed token.
+         * @description Reset a user's password with a link that works once, and end every session.
          */
         post: operations["reset_password_api_v1_auth_reset_password_post"];
         delete?: never;
