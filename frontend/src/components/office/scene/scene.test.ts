@@ -3,7 +3,7 @@ import { PEOPLE, PERSON_IDS, POSES } from '../art/people';
 import { DESK, type Pixels } from '../art/pixels';
 import { drawRoom, drawScene, type SceneState } from './draw';
 import { EXAMPLES } from './examples';
-import { buttonFor, cartAt, LAYOUTS, type Layout, type PlaceId } from './layout';
+import { buttonFor, cartAt, fitTo, LAYOUTS, type Layout, type PlaceId } from './layout';
 import { PLACE_IDS, placeName } from './OfficeScene';
 
 /** What is drawn, as text. */
@@ -36,6 +36,31 @@ function painted(layout: Layout, state: SceneState): string[] {
   drawScene(ctx, layout, state, 0);
   return pixels;
 }
+
+describe('fitTo', () => {
+  const DENSITIES = [1, 1.25, 1.5, 2, 2.625, 3];
+
+  it.each(DENSITIES)('is sharp, fits and is large enough to use, at %sx', (density) => {
+    for (let space = 288; space <= 2000; space += 1) {
+      const { layout, width } = fitTo(space, density);
+      const pixels = (width * density) / layout.w;
+      expect(pixels).toBeCloseTo(Math.round(pixels), 6);
+      expect(width).toBeLessThanOrEqual(space);
+      expect(width / layout.w).toBeGreaterThanOrEqual(layout.name === 'wide' ? 1.5 : 1);
+      // Never much smaller than there is room for.
+      if (layout.name === 'phone') expect(width).toBeGreaterThanOrEqual(Math.min(space, 528) / 2);
+    }
+  });
+
+  it('is wide only when that is easy to read', () => {
+    const name = (space: number, density: number) => fitTo(space, density).layout.name;
+    expect([name(639, 3), name(640, 2), name(640, 1), name(767, 1), name(768, 1)]).toEqual([
+      'phone', 'wide', 'phone', 'phone', 'wide',
+    ]);
+    expect(fitTo(767, 1).width).toBe(528);
+    expect(fitTo(3000, 1).width).toBe(1536);
+  });
+});
 
 describe('names', () => {
   const { poses } = EXAMPLES.Quiet;

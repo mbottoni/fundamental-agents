@@ -171,8 +171,8 @@ test('the office is a small download, and other pages do not have it', async ({ 
   expect(size).toBeLessThan(SIZE_LIMIT);
 });
 
-test('everything works when the picture cannot be loaded', async ({ page }) => {
-  // Only the picture's own file has the art in it.
+/** Only the picture's own file has the art in it. Returns how many were blocked. */
+async function blockPicture(page: Page): Promise<() => number> {
   let blocked = 0;
   await page.route('**/_next/static/chunks/*.js', async (route) => {
     const response = await route.fetch();
@@ -180,23 +180,50 @@ test('everything works when the picture cannot be loaded', async ({ page }) => {
     blocked += 1;
     return route.abort();
   });
+  return () => blocked;
+}
+
+test('everything works when the picture cannot be loaded', async ({ page }) => {
+  const blocked = await blockPicture(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/office/scene');
   await expect(page.getByText('The picture could not be loaded.')).toBeVisible();
-  expect(blocked).toBeGreaterThan(0);
+  expect(blocked()).toBeGreaterThan(0);
   await expect(page.locator('canvas')).toHaveCount(0);
 
   await page.getByLabel('A problem').check();
   await page.getByRole('button', { name: 'Records: Records clerk. Has a problem' }).click();
   await expect(page.getByRole('dialog')).toContainText('place: Records');
   await page.keyboard.press('Escape');
-  for (const place of await places(page).all()) {
-    expect(await place.evaluate((one) => getComputedStyle(one).borderTopWidth)).toBe('2px');
-  }
   expect(await problems(page)).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// Real pairs: phones have dense screens, and zooming in raises the density.
+for (const [width, density] of [[1280, 1], [900, 1], [700, 1], [700, 2], [390, 3], [320, 2], [320, 4]]) {
+  test(`without the picture, nothing is covered at ${width} pixels (${density}x)`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 },
+      deviceScaleFactor: density,
+      baseURL: 'http://localhost:3210',
+    });
+    const page = await context.newPage();
+    await blockPicture(page);
+    await page.goto('/office/scene');
+    const message = (await page.getByText('The picture could not be loaded.').boundingBox())!;
+    await expect(places(page)).toHaveCount(LABELS.length);
+    for (const place of await places(page).all()) {
+      expect(await place.evaluate((one) => getComputedStyle(one).borderTopWidth)).toBe('2px');
+      const box = (await place.boundingBox())!;
+      const isApart = box.y + box.height <= message.y || message.y + message.height <= box.y;
+      expect(isApart, await place.innerText()).toBe(true);
+    }
+    await context.close();
+  });
+}
 
 test('everything works when the browser cannot draw', async ({ page }) => {
   await page.addInitScript(() => {
@@ -234,8 +261,12 @@ test('it works with a policy that allows no inline styles and no eval', async ({
   expect(refused).toEqual([]);
 });
 
-const SIZES = [[320, 2], [360, 3], [390, 3], [412, 2.625], [768, 2], [1280, 1.25], [1280, 2], [1920, 1]];
-for (const [width, density] of SIZES) {
+const SIZES: [number, number, string][] = [
+  [320, 2, 'phone'], [360, 3, 'phone'], [390, 3, 'phone'], [412, 2.625, 'phone'],
+  [700, 1, 'phone'], [768, 1, 'phone'], [700, 2, 'wide'], [768, 2, 'wide'],
+  [1024, 1, 'wide'], [1280, 1.25, 'wide'], [1280, 2, 'wide'], [1920, 1, 'wide'],
+];
+for (const [width, density, layout] of SIZES) {
   test(`it fits, with sharp pixels, at ${width} pixels (${density}x)`, async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width, height: 900 },
@@ -246,10 +277,7 @@ for (const [width, density] of SIZES) {
     const wrong = await open(page);
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(pageWidth).toBeLessThanOrEqual(width);
-    await expect(page.locator('[data-layout]')).toHaveAttribute(
-      'data-layout',
-      width < 672 ? 'phone' : 'wide'
-    );
+    await expect(page.locator('[data-layout]')).toHaveAttribute('data-layout', layout);
 
     const canvas = (await page.locator('canvas').boundingBox())!;
     const own = await page

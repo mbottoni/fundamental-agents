@@ -114,6 +114,26 @@ export const LAYOUTS: Record<Layout['name'], Layout> = {
   },
 };
 
+/** Below this, the office is taller than it is wide. */
+const PHONE_BELOW = 640;
+/** The smallest that the wide office is easy to read, for each of its pixels. */
+const WIDE_SCALE = 1.5;
+/** How wide each can be. The phone's would be too tall for a screen otherwise. */
+const WIDEST = { wide: 1536, phone: 528 };
+
+/**
+ * The best layout for this much space, and its width. Each of our pixels is a
+ * whole number of the screen's own, so that they all have the same size and
+ * none is blurred.
+ */
+export function fitTo(space: number, density: number): { layout: Layout; width: number } {
+  const scale = ({ name, w }: Layout) =>
+    Math.max(1, Math.floor((Math.min(space, WIDEST[name]) * density) / w)) / density;
+  const isWide = space >= PHONE_BELOW && scale(LAYOUTS.wide) >= WIDE_SCALE;
+  const layout = isWide ? LAYOUTS.wide : LAYOUTS.phone;
+  return { layout, width: layout.w * scale(layout) };
+}
+
 /** The part of the picture that belongs to a place, for its button. */
 export function buttonFor(layout: Layout, id: PlaceId): Box {
   if (id === 'cabinet' || id === 'board' || id === 'account') return layout.places[id];

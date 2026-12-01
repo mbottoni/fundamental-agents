@@ -26,7 +26,13 @@
 }
 
 /* With no picture, each place needs an edge. */
-.unavailable { position: absolute; inset: 0 0 auto; z-index: 1; padding: 2px 8px; font-weight: 600; text-align: center; background: var(--notice); color: var(--on-notice); }
+/* Between two rows of desks, so that it covers none of them. */
+.unavailable {
+  position: absolute; inset: 58% 0 auto; z-index: 1; padding: 2px 8px; pointer-events: none;
+  font-size: 14px; font-weight: 600; line-height: 1.3; text-align: center;
+  background: var(--notice); color: var(--on-notice);
+}
+.scene[data-layout='phone'] .unavailable { top: 34.5%; }
 .unavailable ~ .place { border: 2px solid var(--edge); }
 
 @media (max-width: 420px) {

@@ -5,13 +5,9 @@ import Link from 'next/link';
 import React, { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { PEOPLE, POSE_NAMES, type PersonId, type Pose } from '../art/people';
-import { buttonFor, LAYOUTS, type Layout, type PlaceId } from './layout';
+import { buttonFor, fitTo, type Layout, type PlaceId } from './layout';
 import type { PictureProps } from './Picture';
 import styles from './scene.module.css';
-
-/** Below this, the office is taller than it is wide. */
-const PHONE_BELOW = 640;
-const WIDEST = 1536;
 
 // A deploy replaces this file. Without the catch, a page that is already open
 // would fail as a whole.
@@ -23,7 +19,7 @@ const Picture = dynamic<PictureProps>(
 function PictureUnavailable() {
   return (
     <p className={styles.unavailable} role="status">
-      The picture could not be loaded. Everything here still works.
+      The picture could not be loaded. Everything still works.
     </p>
   );
 }
@@ -80,14 +76,8 @@ export default function OfficeScene({
   useEffect(() => {
     const element = frame.current;
     if (!element) return;
-    // A whole number of the screen's own pixels for each of ours, so that they
-    // all have the same size and none is blurred.
     const measure = () => {
-      const space = element.clientWidth;
-      const layout = space < PHONE_BELOW ? LAYOUTS.phone : LAYOUTS.wide;
-      const density = window.devicePixelRatio || 1;
-      const scale = Math.max(1, Math.floor((Math.min(space, WIDEST) * density) / layout.w));
-      const width = (layout.w * scale) / density;
+      const { layout, width } = fitTo(element.clientWidth, window.devicePixelRatio || 1);
       setFit((now) => (now?.layout === layout && now.width === width ? now : { layout, width }));
     };
     measure();
