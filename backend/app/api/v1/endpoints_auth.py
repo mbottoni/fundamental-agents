@@ -80,6 +80,14 @@ def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 # ── Login ─────────────────────────────────────────────────────
 
+def _new_tokens(user: models.User) -> schemas.Token:
+    data = {"sub": user.email, "ver": user.token_version}
+    return schemas.Token(
+        access_token=security.create_access_token(data),
+        refresh_token=security.create_refresh_token(data),
+    )
+
+
 @router.post("/login", response_model=schemas.Token)
 def login(
     db: Session = Depends(get_db),
@@ -93,9 +101,7 @@ def login(
             detail="Incorrect email or password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token = security.create_access_token(data={"sub": user.email})
-    refresh_token = security.create_refresh_token(data={"sub": user.email})
-    return schemas.Token(access_token=access_token, refresh_token=refresh_token)
+    return _new_tokens(user)
 
 
 # ── Refresh Token ─────────────────────────────────────────────
@@ -104,9 +110,7 @@ def login(
 def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
     """Exchange a valid refresh token for a new access + refresh token pair."""
     try:
-        payload = security.decode_access_token(body.refresh_token)
-        if payload.get("type") != "refresh":
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token type.")
+        payload = security.decode_refresh_token(body.refresh_token)
         email = payload.get("sub")
         if not email:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token.")
@@ -116,10 +120,10 @@ def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_d
     user = crud.get_user_by_email(db, email=email)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
+    if security.token_version(payload) != user.token_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid.")
 
-    new_access = security.create_access_token(data={"sub": user.email})
-    new_refresh = security.create_refresh_token(data={"sub": user.email})
-    return schemas.Token(access_token=new_access, refresh_token=new_refresh)
+    return _new_tokens(user)
 
 
 # ── Current User ──────────────────────────────────────────────
@@ -135,11 +139,11 @@ def read_current_user(current_user: models.User = Depends(get_current_user)):
 @router.post("/verify-email")
 def verify_email(body: schemas.EmailVerifyRequest, db: Session = Depends(get_db)):
     """Verify a user's email with a signed token."""
-    email = security.verify_timed_token(body.token, "email_verify")
-    if not email:
+    link = security.verify_timed_token(body.token, "email_verify")
+    if not link:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired verification link.")
 
-    user = crud.verify_user_email(db, email)
+    user = crud.verify_user_email(db, link["sub"])
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
 
@@ -176,7 +180,9 @@ def forgot_password(
     _require_email_delivery()
     user = crud.get_user_by_email(db, email=body.email)
     if user:
-        token = security.generate_timed_token(user.email, "password_reset", expires_minutes=60)
+        token = security.generate_timed_token(
+            user.email, "password_reset", expires_minutes=60, version=user.token_version
+        )
         background.add_task(email_service.send_password_reset_email, user.email, token)
         logger.info("Password reset requested for user %d", user.id)
     # Always return success to prevent email enumeration
@@ -185,14 +191,20 @@ def forgot_password(
 
 @router.post("/reset-password")
 def reset_password(body: schemas.PasswordResetConfirm, db: Session = Depends(get_db)):
-    """Reset a user's password using a signed token."""
-    email = security.verify_timed_token(body.token, "password_reset")
-    if not email:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired reset link.")
+    """Reset a user's password with a link that works once, and end every session."""
+    refused = HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="This reset link is invalid, has expired or has already been used.",
+    )
+    link = security.verify_timed_token(body.token, "password_reset")
+    if not link:
+        raise refused
 
     hashed = security.get_password_hash(body.new_password)
-    user = crud.reset_user_password(db, email, hashed)
+    user = crud.reset_user_password(
+        db, link["sub"], hashed, token_version=security.token_version(link)
+    )
     if not user:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+        raise refused
 
     return {"message": "Password reset successfully. You can now log in with your new password."}

@@ -84,10 +84,6 @@ def _bearer_subject(request: Request) -> Optional[str]:
         # unreadable token degrades to address keying instead of propagating.
         return None
 
-    # A refresh token would otherwise open a second bucket for the same person.
-    if payload.get("type") != "access":
-        return None
-
     subject = payload.get("sub")
     return subject if isinstance(subject, str) and subject else None
 

@@ -8,7 +8,7 @@ from app import crud, models, schemas
 from app.core.budget import PREMIUM
 from app.core.config import settings
 from app.core.db import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, token_version
 
 reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -37,7 +37,7 @@ def get_current_user(
         raise credentials_exception
 
     user = crud.get_user_by_email(db, email=token_data.email)
-    if user is None:
+    if user is None or token_version(payload) != user.token_version:
         raise credentials_exception
 
     # Grant permanent premium access to configured addresses, but only once

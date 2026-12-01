@@ -67,11 +67,14 @@ def reset_link(email: str) -> int:
             print(f"No account with the address {email!r}.")
             return 1
         token = security.generate_timed_token(
-            user.email, "password_reset", expires_minutes=RESET_LINK_MINUTES
+            user.email,
+            "password_reset",
+            expires_minutes=RESET_LINK_MINUTES,
+            version=user.token_version,
         )
     finally:
         db.close()
-    print(f"Works for {RESET_LINK_MINUTES} minutes. Give it only to the account's owner:")
+    print(f"Works once, for {RESET_LINK_MINUTES} minutes. Give it only to the account's owner:")
     print(email_service.password_reset_url(token))
     return 0
 

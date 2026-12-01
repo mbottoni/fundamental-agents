@@ -195,7 +195,7 @@ $C exec api python -m app.manage reset-link you@example.com
 $C exec api python -m app.manage users
 ```
 
-`reset-link` prints a link that sets a new password and works for an hour, more than once (#41). Whoever has it can take over the account, so run it in a private terminal and give the link only to the account's owner. Setting a new password does not sign out existing sessions (#41).
+`reset-link` prints a link that sets a new password and works once, within an hour. Whoever has it can take over the account, so run it in a private terminal and give the link only to the account's owner. Setting a new password signs the account out everywhere and cancels its other reset links.
 
 ## Operating it
 
