@@ -18,6 +18,15 @@ export function isSignInRefused(err: unknown): boolean {
 }
 
 /**
+ * Whether asking again later could work: no answer, a 429 or a server error,
+ * such as the 502s during a deploy.
+ */
+export function isTemporary(err: unknown): boolean {
+  const status = (err as AxiosError)?.response?.status;
+  return status === undefined || status === 429 || status >= 500;
+}
+
+/**
  * Extract a human-readable error message from an Axios error.
  *
  * Handles both:

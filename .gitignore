@@ -265,3 +265,7 @@ backend/openapi.json
 /backups/
 /backup.sh
 /.edge-sites/
+
+# Browser tests: traces can hold everything a page showed
+frontend/test-results/
+frontend/playwright-report/

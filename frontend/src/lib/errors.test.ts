@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getErrorMessage, isSignInRefused } from './errors';
+import { getErrorMessage, isSignInRefused, isTemporary } from './errors';
 
 const answer = (status: number, data: unknown = {}) => ({ response: { status, data } });
 
@@ -24,6 +24,20 @@ describe('getErrorMessage', () => {
     ['nothing', undefined],
   ])('uses the fallback for %s', (_name, err) => {
     expect(getErrorMessage(err, 'Fallback.')).toBe('Fallback.');
+  });
+});
+
+describe('isTemporary', () => {
+  it.each([429, 500, 502, 503])('is true for %i', (status) => {
+    expect(isTemporary(answer(status))).toBe(true);
+  });
+
+  it('is true without a response', () => {
+    expect(isTemporary(new Error('Network Error'))).toBe(true);
+  });
+
+  it.each([400, 401, 403, 404, 422])('is false for %i', (status) => {
+    expect(isTemporary(answer(status))).toBe(false);
   });
 });
 

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import api from '@/lib/api';
-import { getErrorMessage } from '@/lib/errors';
+import { getErrorMessage, isTemporary } from '@/lib/errors';
 import type { AnalysisJob, JobStatus } from '@/types';
 import AppNav from '@/components/AppNav';
 import RequireAuth from '@/components/RequireAuth';
@@ -118,6 +118,23 @@ function DashboardPageContent() {
         setActiveJobId(null);
       };
 
+      // Stops when the analysis has run for too long, however its checks went.
+      const checkAgain = async () => {
+        if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
+          stop();
+          await fetchJobs();
+          setError(
+            'This analysis is taking longer than expected. It will keep running — ' +
+              'check the history below in a few minutes.'
+          );
+          return;
+        }
+        // Ease off as the wait grows rather than asking every few seconds
+        // for the whole run.
+        delay = Math.min(delay * POLL_BACKOFF, POLL_MAX_MS);
+        pollTimeoutRef.current = setTimeout(tick, delay);
+      };
+
       const tick = async () => {
         try {
           const { data: job } = await api.get<AnalysisJob>(`/analysis/${jobId}`);
@@ -145,21 +162,14 @@ function DashboardPageContent() {
             return;
           }
 
-          if (Date.now() - startedAt > POLL_TIMEOUT_MS) {
-            stop();
-            await fetchJobs();
-            setError(
-              'This analysis is taking longer than expected. It will keep running — ' +
-                'check the history below in a few minutes.'
-            );
+          await checkAgain();
+        } catch (err) {
+          // The analysis runs on the server, so a check that could not be
+          // made says nothing about it.
+          if (isTemporary(err)) {
+            await checkAgain();
             return;
           }
-
-          // Ease off as the wait grows rather than asking every few seconds
-          // for the whole run.
-          delay = Math.min(delay * POLL_BACKOFF, POLL_MAX_MS);
-          pollTimeoutRef.current = setTimeout(tick, delay);
-        } catch {
           stop();
           setError('An error occurred while checking analysis status.');
         }

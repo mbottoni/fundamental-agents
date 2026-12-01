@@ -41,9 +41,10 @@ Frontend checks (what CI runs — `.github/workflows/ci.yml`):
 ```bash
 cd frontend && npm run lint && npm test && npm run build && npx tsc --noEmit
 cd frontend && npx vitest run src/lib/api.test.ts   # one file
+cd frontend && npm run build && npm run test:e2e    # browser tests, on the production build
 ```
 
-Frontend tests (Vitest and Testing Library) sit beside the code as `*.test.ts(x)`. They cover the token refresh, sign-in checks and error messages; pages are not tested yet (#15). **`next build` ignores type errors in test files**, but CI's `types-check` job does not: run `npx tsc --noEmit` before pushing. If it complains about files in `.next/types`, they are left over from another branch; build again first. The Vitest config is `.mjs` because the project's module settings cannot read its types. A `useRouter` mock must return the same object each time, or effects that depend on it restart for ever.
+Frontend tests (Vitest and Testing Library) sit beside the code as `*.test.ts(x)`. The **browser tests** (`frontend/e2e`, Playwright) test the production build, so build first or they test the old one. They cover signing up through to reading a report, and run axe on ten pages at desktop and phone size: add new pages to that list. `e2e/api.ts` is a made-up API that reports any request it does not know. Give its answers the generated types, so that a renamed field fails the type check. Tests are not retried. To run them locally, first run `npx playwright install --only-shell chromium`. **`next build` ignores type errors in test files**, but CI's `types-check` job does not: run `npx tsc --noEmit` before pushing. If it complains about files in `.next/types`, they are left over from another branch; build again first. The Vitest config is `.mjs` because the project's module settings cannot read its types. A `useRouter` mock must return the same object each time, or effects that depend on it restart for ever.
 
 Database:
 
@@ -199,7 +200,7 @@ Revisions 0001–0004 are idempotent (they skip what already exists) because the
 - **Only a 401 or 403 signs a user out** (`isSignInRefused`), both when checking who is signed in and when refreshing the token. Any failure used to, so a deploy's brief 502 deleted the login of anyone loading a page. Other failures are retried, then `isUnavailable` makes `RequireAuth` show a message with "Try again". Use `RequireAuth` on signed-in pages rather than checking `isAuthenticated`: it is also false when the check failed.
 - The report's charts are in `src/components/charts/`, one per file. Their shared colours, grid and axis text are in `chartTheme.ts`, and their number formats in `format.ts`. To check that a change there does not alter the report, compare its HTML and a screenshot before and after in a browser.
 - **A chart needs its figures as text too.** Use `ChartTable`, unless they are already shown. Pass `isAnimationActive={!reducedMotion}` (`useReducedMotion`) to anything Recharts animates: it does not check the device's setting, and the CSS rule cannot stop JavaScript.
-- For small text, the lightest grey for a white background is `text-gray-500`, and the darkest for a dark one is `text-gray-400`. Coloured text on white needs the 700 shade. `axe-core` is already installed (the lint tools use it): load `node_modules/axe-core/axe.min.js` into a page in a browser to check it.
+- For small text, the lightest grey for a white background is `text-gray-500`, and the darkest for a dark one is `text-gray-400`. Coloured text on white needs the 700 shade. The browser tests run axe.
 - A `page.tsx` may export only the page. `tsc` finds another export only after a build has run, so put components that tests import in `src/components`.
 - The menu's links are in `AppNav` once. After adding one, check it in a browser at 1024 to 1300 pixels as well as on a phone: a seventh link pushed "Log Out" off the screen at 1100, and neither the tests nor the phone check noticed.
 - Auth state lives in the `useAuth` context (`src/hooks/useAuth.tsx`); pages are client components that redirect to `/login` when `!isLoading && !isAuthenticated`.
