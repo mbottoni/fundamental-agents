@@ -1,5 +1,5 @@
 /** What stays on the page, and what must not, as data is loaded again. */
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
 import { EMAIL, FakeApi, PASSWORD } from './api';
 
 async function signIn(page: Page) {
@@ -150,4 +150,46 @@ test('a report stays readable when its charts cannot be loaded', async ({ page }
   await page.getByRole('button', { name: 'Reload the page' }).click();
   await expect(page.locator('#viz-price svg.recharts-surface')).toBeVisible();
   await expect(page.getByText('The charts could not be loaded.')).toHaveCount(0);
+});
+
+test('a report from SEC filings shows losses, gaps and its currency as they are', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  await page.goto('/report/8');
+  const years = page.locator('#viz-years');
+  const chart = (title: string) =>
+    years.locator('div', { has: page.getByRole('heading', { name: title, exact: true }) }).last();
+
+  // Two years end in 2022. A missing figure has no bar, not a bar of 0.
+  await expect(chart('Revenue').locator('.recharts-bar-rectangle path')).toHaveCount(5);
+  await expect(chart('Revenue')).toContainText('Jan 2022');
+  await expect(chart('Revenue')).toContainText('Dec 2022');
+  await expect(chart('Free cash flow').locator('.recharts-bar-rectangle path')).toHaveCount(4);
+  await expect(chart('Free cash flow')).toContainText('Not available: Jan 2022');
+
+  // With only losses, the scale must still include 0, or they look wrong.
+  // The other scale has dates or names, so this can only be the one with numbers.
+  const scale = (box: Locator) =>
+    box.locator('.recharts-cartesian-axis-tick-value').allTextContents();
+  await expect(chart('Net income')).toContainText('-JPY 1.33T');
+  expect(await scale(chart('Net income'))).toContain('0');
+  expect(await scale(page.locator('#viz-profitability'))).toContain('0%');
+  // A line marks 0 as well, because a phone has no room for every number.
+  await expect(page.locator('#viz-profitability .recharts-reference-line')).toHaveCount(1);
+  await expect(page.locator('#viz-growth .recharts-reference-line')).toHaveCount(0);
+
+  await expect(page.locator('#viz-growth')).toContainText('Not available: Net income, one year');
+  await years.getByText('Show as a table').click();
+  await expect(years.getByRole('row', { name: /^2022-01-01/ })).toContainText('Not available');
+  await expect(page.locator('main')).not.toContainText('$');
+
+  // Nothing from the older reports, such as a price or a call.
+  for (const id of ['#viz-price', '#viz-scorecard', '#viz-risk', '#viz-dcf', '#viz-peers']) {
+    await expect(page.locator(id)).toHaveCount(0);
+  }
+  await expect(page.getByText('Current Price')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Ratings page' })).toHaveAttribute(
+    'href', '/rating/LOSS'
+  );
+  api.expectNothingUnexpected();
 });

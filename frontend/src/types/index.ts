@@ -105,6 +105,8 @@ export interface SearchResult {
 // orchestrator; the nested aliases exist because components take the pieces as
 // props.
 export type ChartData = Schemas['ChartData'];
+export type SecReportData = Schemas['SecReportData'];
+export type YearFigures = Schemas['YearFigures'];
 export type PricePoint = Schemas['PricePoint'];
 export type BarDataPoint = Schemas['BarDataPoint'];
 export type SentimentSlice = Schemas['SentimentSlice'];
