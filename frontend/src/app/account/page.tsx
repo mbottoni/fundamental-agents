@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useId, useState } from 'react';
-import api, { storeTokens } from '@/lib/api';
+import api, { replaceTokens } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/hooks/useAuth';
 import AppNav from '@/components/AppNav';
 import RequireAuth from '@/components/RequireAuth';
-import type { PasswordChange, Token } from '@/types';
+import type { PasswordChange } from '@/types';
 
 function PasswordForm() {
   const id = useId();
@@ -28,9 +28,7 @@ function PasswordForm() {
     setSaving(true);
     try {
       const body: PasswordChange = { current_password: current, new_password: password };
-      const { data } = await api.post<Token>('/auth/change-password', body);
-      // The old ones have just stopped working, on this device too.
-      storeTokens(data.access_token, data.refresh_token);
+      await replaceTokens('/auth/change-password', body);
       setCurrent('');
       setPassword('');
       setConfirm('');
