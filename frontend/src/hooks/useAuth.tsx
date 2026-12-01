@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import api from '@/lib/api';
+import api, { endSession } from '@/lib/api';
 import { isSignInRefused } from '@/lib/errors';
 import type { AuthContextType, User } from '@/types';
 
@@ -22,7 +22,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   // one finishing first would end the loading state while it is still running.
   const latestCheck = useRef(0);
 
-  const logout = useCallback(() => {
+  /** Forgets the sign-in in this browser only. */
+  const forget = useCallback(() => {
     latestCheck.current += 1;
     setToken(null);
     setUser(null);
@@ -32,6 +33,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     localStorage.removeItem('refresh_token');
     router.push('/login');
   }, [router]);
+
+  const logout = useCallback(() => {
+    endSession(); // first, because it needs the token that is about to go
+    forget();
+  }, [forget]);
 
   const fetchUser = useCallback(async (authToken: string) => {
     const check = ++latestCheck.current;
@@ -51,7 +57,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (err) {
         if (!isLatest()) return;
         if (isSignInRefused(err)) {
-          logout();
+          forget(); // the server has already refused it
           return;
         }
         if (attempt >= RETRY_DELAYS_MS.length) {
@@ -63,7 +69,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
       }
     }
-  }, [logout]);
+  }, [forget]);
 
   // Restore the session from localStorage, on mount or when asked to try again.
   const restore = useCallback(() => {
@@ -103,6 +109,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         user,
         login,
         logout,
+        forget,
         isAuthenticated,
         isLoading,
         isUnavailable,

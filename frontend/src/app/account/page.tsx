@@ -104,7 +104,7 @@ function PasswordForm() {
 }
 
 function SignOutEverywhere() {
-  const { logout } = useAuth();
+  const { forget } = useAuth();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
 
@@ -114,7 +114,7 @@ function SignOutEverywhere() {
     setError('');
     try {
       await api.post('/auth/sign-out-everywhere');
-      logout();
+      forget();
     } catch (err) {
       setError(getErrorMessage(err, 'You could not be signed out of all devices.'));
       setWorking(false);

@@ -111,6 +111,22 @@ export async function replaceTokens(path: string, body: unknown): Promise<void> 
 }
 
 /**
+ * Asks the server to end this session, without waiting for an answer: logging
+ * out of this browser must not depend on it. `keepalive` lets it be sent even
+ * if the tab is closed straight away.
+ */
+export function endSession(): void {
+  const refreshToken = localStorage.getItem('refresh_token');
+  if (!refreshToken) return;
+  fetch(`${API_BASE_URL}/auth/log-out`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refresh_token: refreshToken }),
+  }).catch(() => {}); // the session then goes on until its tokens run out
+}
+
+/**
  * Request interceptor: attach auth token from localStorage.
  */
 api.interceptors.request.use(

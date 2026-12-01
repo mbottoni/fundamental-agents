@@ -297,6 +297,8 @@ export class FakeApi {
   earlier: AnalysisJob[] = [];
   /** Requests to answer with this error, such as "GET /ratings/AAPL". */
   readonly failing = new Map<string, number>();
+  /** Requests that cannot connect. An error above is still an answer. */
+  readonly unreachable = new Set<string>();
   /** What each check of the analysis finds: its status, or an error's number. */
   checks: Check[] = ['complete'];
   /** Every request, such as "POST /analysis/". */
@@ -326,6 +328,11 @@ export class FakeApi {
       held.delete(name);
       release();
     };
+  }
+
+  /** Whether this refresh token still works. An expired access token does not change that. */
+  canRefresh(refreshToken: string | null): boolean {
+    return refreshToken === this.refreshToken;
   }
 
   /** As if the access token had run out. The refresh token still works. */
@@ -375,6 +382,7 @@ export class FakeApi {
     const path = url.pathname.replace(/^.*\/api\/v1/, '');
     const name = `${request.method()} ${path}`;
     this.requests.push(name);
+    if (this.unreachable.has(name)) return route.abort();
     if (name === 'GET /analysis/5') this.waits.push(url.searchParams.get('wait_while'));
     await this.held.get(name);
     const isPublic =
@@ -436,6 +444,9 @@ export class FakeApi {
         return JSON.parse(body).refresh_token === this.refreshToken
           ? [200, this.newTokens()]
           : [401, { detail: 'Token expired or invalid.' }];
+      case 'POST /auth/log-out':
+        if (JSON.parse(body).refresh_token === this.refreshToken) this.newTokens();
+        return [204, undefined];
       case 'POST /auth/change-password': {
         const { current_password: current, new_password: password } = JSON.parse(body);
         if (current !== this.registered?.password)
