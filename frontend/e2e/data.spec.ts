@@ -1,5 +1,5 @@
 /** What stays on the page, and what must not, as data is loaded again. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { EMAIL, FakeApi, PASSWORD } from './api';
 
 async function signIn(page: Page) {
@@ -90,4 +90,64 @@ test('a history that cannot be loaded says so, and can be tried again', async ({
   api.failing.clear();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('KO', { exact: true })).toBeVisible();
+});
+
+/** Does something else with the JavaScript that draws the charts. */
+async function onCharts(page: Page, act: (route: Route, send: () => Promise<void>) => unknown) {
+  let found = 0;
+  await page.route('**/_next/static/chunks/**', async (route) => {
+    const response = await route.fetch();
+    const send = () => route.fulfill({ response });
+    // By what is in it, because its name changes with every build.
+    if (!(await response.text()).includes('recharts-surface')) return send();
+    found += 1;
+    await act(route, send);
+  });
+  return () => found;
+}
+
+test('a report can be read while its charts are still loading', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  const found = await onCharts(page, (_route, send) => released.then(send));
+
+  await page.goto('/report/7');
+  await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
+  await expect(page.getByText('Loading the charts…')).toBeVisible();
+  expect(found()).toBeGreaterThan(0);
+
+  release();
+  await expect(page.locator('#viz-price svg.recharts-surface')).toBeVisible();
+  await expect(page.getByText('Loading the charts…')).toHaveCount(0);
+  api.expectNothingUnexpected();
+});
+
+test('the charts start loading before the report arrives', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  const found = await onCharts(page, (_route, send) => send());
+  const release = api.hold('GET /reports/7');
+  await page.goto('/report/7');
+  await expect.poll(found).toBeGreaterThan(0);
+  await expect(page.getByRole('heading', { name: 'AAPL report' })).toHaveCount(0);
+  release();
+  await expect(page.locator('#viz-price svg.recharts-surface')).toBeVisible();
+});
+
+test('a report stays readable when its charts cannot be loaded', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  let isGone = true; // as after a deploy that replaced the file
+  await onCharts(page, (route, send) => (isGone ? route.fulfill({ status: 404 }) : send()));
+
+  await page.goto('/report/7');
+  await expect(page.getByText('The charts could not be loaded.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
+
+  isGone = false;
+  await page.getByRole('button', { name: 'Reload the page' }).click();
+  await expect(page.locator('#viz-price svg.recharts-surface')).toBeVisible();
+  await expect(page.getByText('The charts could not be loaded.')).toHaveCount(0);
 });

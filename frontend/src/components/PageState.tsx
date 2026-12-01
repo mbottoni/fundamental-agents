@@ -40,9 +40,11 @@ export function LoadingPage() {
 export function ErrorBlock({
   message,
   onRetry,
+  retryLabel = 'Try again',
 }: {
   message: string;
   onRetry?: () => void;
+  retryLabel?: string;
 }) {
   return (
     <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-6 text-center">
@@ -52,7 +54,7 @@ export function ErrorBlock({
           onClick={onRetry}
           className="text-sm bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/40 rounded-lg px-4 py-2 transition"
         >
-          Try again
+          {retryLabel}
         </button>
       )}
     </div>
