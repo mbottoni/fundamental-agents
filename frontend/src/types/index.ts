@@ -55,6 +55,7 @@ export type Report = Schemas['Report'];
 
 // --- Company ratings ---
 export type CompanyRating = Schemas['CompanyRating'];
+export type Scenario = Schemas['Scenario'];
 
 // --- Watchlist ---
 export type WatchlistItem = Schemas['WatchlistItem'];

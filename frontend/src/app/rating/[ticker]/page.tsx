@@ -4,9 +4,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import api from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
+import { formatAmount } from '@/lib/format';
 import type { CompanyRating } from '@/types';
 import AppNav from '@/components/AppNav';
 import RequireAuth from '@/components/RequireAuth';
+import ScenarioCard from '@/components/ScenarioCard';
 import TickerForm from '@/components/TickerForm';
 import { PanelState } from '@/components/PageState';
 
@@ -85,11 +87,7 @@ const POSITIONS = {
 function EstimatedValueCard({ data }: { data: CompanyRating }) {
   const { low, central, high, reason } = data.estimated_value;
   const warnings = data.estimated_value.warnings ?? [];
-  const amount = (value: number) =>
-    `${data.currency ?? ''} ${value.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`.trim();
+  const amount = (value: number) => formatAmount(value, data.currency);
 
   return (
     <section className="glass-card p-6 space-y-3">
@@ -237,6 +235,11 @@ function RatingContent({ ticker }: { ticker: string }) {
               </div>
               <p className="text-sm text-gray-500">Scores go from -1 (worst) to 1 (best).</p>
               <EstimatedValueCard data={data} />
+              <ScenarioCard
+                ticker={ticker}
+                currency={data.currency}
+                price={data.price_rating.label ? entered?.price : null}
+              />
             </>
           )}
 

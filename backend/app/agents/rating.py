@@ -137,7 +137,7 @@ def _typical_fcf(statements: Statements) -> tuple[Optional[float], bool]:
     return statements.income_statement[0]["revenue"] * median(margins), True
 
 
-def _unusable(statements: Optional[Statements], today: date) -> Optional[str]:
+def unusable(statements: Optional[Statements], today: date) -> Optional[str]:
     """Why these statements cannot be rated at all, or None."""
     if statements is None or not statements.income_statement:
         return NO_STATEMENTS
@@ -160,7 +160,7 @@ def _weigh(
 
 def rate_business(statements: Optional[Statements], today: date) -> Rating:
     """How good the business is, from its statements alone."""
-    reason = _unusable(statements, today)
+    reason = unusable(statements, today)
     if reason:
         return Rating(reason=reason)
 
@@ -194,7 +194,7 @@ def rate_price(
     statements: Optional[Statements], price: Optional[float], today: date
 ) -> Rating:
     """How a price in dollars compares with what the company earns."""
-    reason = _unusable(statements, today)
+    reason = unusable(statements, today)
     if reason:
         return Rating(reason=reason)
     if statements.currency != "USD":
@@ -238,16 +238,21 @@ def rate_price(
     return Rating(label, score, None, parts, drivers)
 
 
-def estimate_value(statements: Optional[Statements], today: date) -> EstimatedValue:
-    """The DCF at fixed discount rates. It needs no price, so it can be shared."""
-    reason = _unusable(statements, today)
-    if reason:
-        return EstimatedValue(reason=reason)
-    raw_data = {"profile": {}, "financials": {
+def dcf_input(statements: Statements) -> dict[str, Any]:
+    """What `ValuationAgent` reads, with no market data."""
+    return {"profile": {}, "financials": {
         "income_statement": statements.income_statement,
         "balance_sheet": statements.balance_sheet,
         "cash_flow": statements.cash_flow,
     }}
+
+
+def estimate_value(statements: Optional[Statements], today: date) -> EstimatedValue:
+    """The DCF at fixed discount rates. It needs no price, so it can be shared."""
+    reason = unusable(statements, today)
+    if reason:
+        return EstimatedValue(reason=reason)
+    raw_data = dcf_input(statements)
     results = [ValuationAgent(discount_rate=rate).run(raw_data) for rate in DISCOUNT_RATES]
     # A range with an end missing would look surer than it is.
     for result in results:
