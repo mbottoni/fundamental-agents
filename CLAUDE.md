@@ -108,7 +108,7 @@ When adding an agent: write the class with `run()`, instantiate it in `Orchestra
 
 **Health:** `GET /healthz` (`app/services/health.py`) is what the deploy gate, the container health check and the uptime check read. It answers 200 with `status` "ok" or "degraded" and says why: database reachable, schema `current` (or `ahead`, a rollback), and a worker alive. A standalone worker writes a `WorkerHeartbeat` row every `WORKER_HEARTBEAT_SECONDS`; an idle queue otherwise looks the same with a worker as without one. It makes no provider call, and must not gain one: it is polled every few seconds against a 250-request daily quota.
 
-**Background work:** a periodic asyncio task in `lifespan` sweeps every watchlist for alerts (`ALERT_SWEEP_MINUTES`, 0 disables). It runs the blocking evaluation in a worker thread and survives its own failures.
+**Background work:** a periodic asyncio task in `lifespan` sweeps every watchlist for alerts (`ALERT_SWEEP_MINUTES`, 0 disables). It runs the blocking evaluation in a worker thread and survives its own failures. A changed call is told once: the last two analyses go on disagreeing until the next one, so the check is for an alert since the latest, as well as the 24-hour limit. An analysis without a call is skipped. One error here stops the sweep for every user.
 
 **Verifying against the live API:** unit tests stub all HTTP, so FMP field names and endpoint paths are only checked by running the pipeline for real. `Orchestrator(...).data_agent.run(ticker)` plus the agents, with no DB, is enough to catch a renamed field — that is how the `dividends` endpoint 404 and the zero-interest-coverage issue were found.
 
