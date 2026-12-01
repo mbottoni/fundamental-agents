@@ -1,10 +1,10 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useApi } from '@/hooks/useApi';
 import { useAuth } from '@/hooks/useAuth';
-import api from '@/lib/api';
 
 /**
  * The application's navigation bar.
@@ -48,23 +48,11 @@ export function Logo() {
 export default function AppNav() {
   const pathname = usePathname();
   const { isAuthenticated, user, logout } = useAuth();
-  const [unread, setUnread] = useState(0);
-
-  const fetchUnread = useCallback(async () => {
-    try {
-      const { data } = await api.get<{ unread_count: number }>('/alerts/?unread_only=true');
-      setUnread(data.unread_count);
-    } catch {
-      // The badge is decoration; a failure here should not disrupt navigation.
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    fetchUnread();
-    const timer = setInterval(fetchUnread, UNREAD_POLL_MS);
-    return () => clearInterval(timer);
-  }, [isAuthenticated, fetchUnread]);
+  // Without it there is no badge, and nothing else in the menu needs it.
+  const { data: alerts } = useApi<{ unread_count: number }>('/alerts/?unread_only=true', {
+    every: UNREAD_POLL_MS,
+  });
+  const unread = alerts?.unread_count ?? 0;
 
   return (
     <nav className="border-b border-gray-800 bg-gray-950/80 backdrop-blur-lg sticky top-0 z-50">

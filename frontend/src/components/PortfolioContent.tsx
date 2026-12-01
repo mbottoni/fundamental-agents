@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import type { AxiosResponse } from 'axios';
+import { useApi } from '@/hooks/useApi';
 import api from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import { formatAmount } from '@/lib/format';
@@ -113,37 +114,13 @@ function HoldingDetails({ holding }: { holding: Holding }) {
 }
 
 export default function PortfolioContent() {
-  const [data, setData] = useState<Portfolio | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { data, error, loading, reload, setData } = useApi<Portfolio>('/portfolio/', {
+    failure: 'Your portfolio could not be loaded.',
+  });
   // The holding being edited, or 'new' for the one being added.
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const latest = useRef(0);
-
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    setLoading(true);
-    setError('');
-    try {
-      const { data: found } = await api.get<Portfolio>('/portfolio/');
-      if (request === latest.current) setData(found);
-    } catch (err) {
-      if (request === latest.current) {
-        setError(getErrorMessage(err, 'Your portfolio could not be loaded.'));
-      }
-    } finally {
-      if (request === latest.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-    return () => {
-      latest.current += 1;
-    };
-  }, [load]);
 
   /** Every change is answered with the whole portfolio. */
   const change = async (send: () => Promise<AxiosResponse<Portfolio>>) => {
@@ -151,7 +128,7 @@ export default function PortfolioContent() {
     setSaveError('');
     try {
       const { data: updated } = await send();
-      setData(updated);
+      await setData(updated);
       setEditing(null);
     } catch (err) {
       setSaveError(getErrorMessage(err, 'The change could not be saved.'));
@@ -182,7 +159,7 @@ export default function PortfolioContent() {
   );
 
   return (
-    <PanelState loading={loading} error={error} onRetry={load}>
+    <PanelState loading={loading} error={error} onRetry={reload}>
       {data && (
         <div className="space-y-6">
           {data.holdings.length > 0 ? (

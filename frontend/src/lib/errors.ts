@@ -27,6 +27,15 @@ export function isTemporary(err: unknown): boolean {
 }
 
 /**
+ * Whether the site itself could not be reached, as during a deploy. Not a 503
+ * or a 429, which the API sends on purpose.
+ */
+export function isOutage(err: unknown): boolean {
+  const status = (err as AxiosError)?.response?.status;
+  return status === undefined || status === 502 || status === 504;
+}
+
+/**
  * Extract a human-readable error message from an Axios error.
  *
  * Handles both:

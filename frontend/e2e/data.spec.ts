@@ -1,0 +1,93 @@
+/** What stays on the page, and what must not, as data is loaded again. */
+import { expect, test, type Page } from '@playwright/test';
+import { EMAIL, FakeApi, PASSWORD } from './api';
+
+async function signIn(page: Page) {
+  await page.getByLabel('Email').fill(EMAIL);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.locator('button[type=submit]').click();
+  await page.waitForURL('**/dashboard');
+}
+
+test('the next user on the same tab never sees the last one\'s holdings', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  api.allowSignIn();
+  await page.goto('/login');
+  await signIn(page);
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  const holding = page.getByRole('heading', { name: 'AAPL' });
+  await expect(holding).toBeVisible();
+  // Lost if the page reloads, which would clear its memory and prove nothing.
+  await page.evaluate(() => Object.assign(window, { sameTab: true }));
+
+  await page.getByRole('button', { name: 'Log Out' }).click();
+  await page.waitForURL(/\/login/); // with where they were, to return to
+  api.userId = 2;
+  const release = api.hold('GET /portfolio/');
+  await signIn(page);
+  await page.getByRole('link', { name: 'Portfolio' }).click();
+  await page.waitForURL('**/portfolio');
+  await expect(page.getByText('Loading…')).toBeVisible();
+  await expect(holding).toHaveCount(0);
+
+  release();
+  await expect(page.getByText('You have no holdings yet')).toBeVisible();
+  await expect(holding).toHaveCount(0);
+  expect(await page.evaluate(() => 'sameTab' in window)).toBe(true);
+  api.expectNothingUnexpected();
+});
+
+test('deleted prices go, even if the rating cannot be loaded again', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  await page.goto('/rating/AAPL');
+  await expect(page.getByText('Your call')).toBeVisible();
+
+  api.failing.set('GET /ratings/AAPL', 500);
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Delete my prices' }).click();
+  await expect(page.getByText('Your call')).toHaveCount(0);
+  await expect(page.getByText('$250')).toHaveCount(0);
+  await expect(page.getByText('could not be deleted')).toHaveCount(0); // they were
+  await expect(page.getByRole('heading', { name: 'Business' })).toBeVisible();
+  expect(api.requests).toContain('DELETE /ratings/AAPL/price');
+  api.expectNothingUnexpected();
+});
+
+test('starting an analysis before the history loads does not lose it', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  api.checks = ['analyzing'];
+  api.earlier = [
+    {
+      id: 2, ticker: 'KO', status: 'complete', user_id: 1, report_id: 7,
+      created_at: '2026-05-01T12:00:00Z',
+    },
+  ];
+  const release = api.hold('GET /analysis/');
+  await page.goto('/dashboard');
+  await page.getByPlaceholder('e.g., AAPL or BRK.B').fill('AAPL');
+  await page.getByRole('button', { name: 'Analyze' }).click();
+  await expect(page.getByRole('status')).toContainText('AAPL: analysing the figures');
+  release();
+  await expect(page.getByText('KO', { exact: true })).toBeVisible();
+  await expect(page.getByText('AAPL', { exact: true })).toHaveCount(1);
+  api.expectNothingUnexpected();
+});
+
+test('a history that cannot be loaded says so, and can be tried again', async ({ page }) => {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  api.earlier = [
+    {
+      id: 2, ticker: 'KO', status: 'complete', user_id: 1, report_id: 7,
+      created_at: '2026-05-01T12:00:00Z',
+    },
+  ];
+  api.failing.set('GET /analysis/', 500);
+  await page.goto('/dashboard');
+  await expect(page.getByText('An error.')).toBeVisible();
+  api.failing.clear();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('KO', { exact: true })).toBeVisible();
+});

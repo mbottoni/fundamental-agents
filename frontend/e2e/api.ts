@@ -174,9 +174,17 @@ const portfolio: Portfolio = {
   },
 };
 
+const noHoldings: Portfolio = { holdings: [], summary: { counted: 0, left_out: 0 } };
+
 type Check = AnalysisJob['status'] | number;
 
 export class FakeApi {
+  /** Who is signed in. Only the first user has holdings. */
+  userId = 1;
+  /** Analyses from before the test. */
+  earlier: AnalysisJob[] = [];
+  /** Requests to answer with this error, such as "GET /ratings/AAPL". */
+  readonly failing = new Map<string, number>();
   /** What each check of the analysis finds: its status, or an error's number. */
   checks: Check[] = ['complete'];
   /** Every request, such as "POST /analysis/". */
@@ -186,6 +194,22 @@ export class FakeApi {
   private readonly unexpected: string[] = [];
   private job: AnalysisJob | null = null;
   private registered: { email: string; password: string } | null = null;
+  private readonly held = new Map<string, Promise<void>>();
+
+  /** Keeps these requests waiting until the function this returns is called. */
+  hold(name: string): () => void {
+    let release!: () => void;
+    this.held.set(name, new Promise((resolve) => (release = resolve)));
+    return () => {
+      this.held.delete(name);
+      release();
+    };
+  }
+
+  /** Lets the sign-in form work without signing up first. */
+  allowSignIn(): void {
+    this.registered = { email: EMAIL, password: PASSWORD };
+  }
 
   static async start(page: Page): Promise<FakeApi> {
     const api = new FakeApi();
@@ -220,6 +244,7 @@ export class FakeApi {
     const name = `${request.method()} ${path}`;
     this.requests.push(name);
     if (name === 'GET /analysis/5') this.waits.push(url.searchParams.get('wait_while'));
+    await this.held.get(name);
     const isPublic = name.startsWith('POST /auth/') || name === 'GET /auth/registration';
     const signedIn = request.headers().authorization === 'Bearer good';
     const [status, json] =
@@ -230,8 +255,10 @@ export class FakeApi {
   }
 
   private answer(name: string, body: string): [number, unknown] {
+    const failure = this.failing.get(name);
+    if (failure) return [failure, { detail: 'An error.' }];
     const user: User = {
-      id: 1, email: EMAIL, is_verified: true, subscription_status: 'free',
+      id: this.userId, email: EMAIL, is_verified: true, subscription_status: 'free',
     };
     switch (name) {
       case 'GET /auth/registration':
@@ -262,7 +289,7 @@ export class FakeApi {
           },
         ];
       case 'GET /analysis/':
-        return [200, this.job ? [this.job] : []];
+        return [200, this.job ? [this.job, ...this.earlier] : this.earlier];
       case 'POST /analysis/':
         this.job = {
           id: 5, ticker: JSON.parse(body).ticker, status: 'pending', user_id: 1,
@@ -288,8 +315,10 @@ export class FakeApi {
         return [200, rating];
       case 'GET /ratings/AAPL/scenario':
         return [200, scenario];
+      case 'DELETE /ratings/AAPL/price':
+        return [204, undefined];
       case 'GET /portfolio/':
-        return [200, portfolio];
+        return [200, this.userId === 1 ? portfolio : noHoldings];
       default:
         this.unexpected.push(name);
         return [404, { detail: `The made-up API has no ${name}.` }];

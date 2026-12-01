@@ -1,9 +1,20 @@
+import React from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import api from '@/lib/api';
 import { localToday } from '@/lib/dates';
 import type { Holding, Portfolio } from '@/types';
 import PortfolioContent from './PortfolioContent';
+
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
+
+/** With nothing remembered from the test before. */
+const page = () => (
+  <SWRConfig value={{ provider: () => new Map() }}>
+    <PortfolioContent />
+  </SWRConfig>
+);
 
 const APPLE: Holding = {
   id: 7, ticker: 'AAPL', quantity: 10, cost_per_share: 100, cost: 1000, price: 150,
@@ -40,7 +51,7 @@ const card = (ticker: string) =>
 
 async function open(answer = portfolio([APPLE])) {
   get.mockResolvedValue(answer);
-  render(<PortfolioContent />);
+  render(page());
   await settle();
 }
 
@@ -93,7 +104,7 @@ describe('showing holdings', () => {
 
   it('can be tried again after a failure, which is not an empty portfolio', async () => {
     get.mockRejectedValueOnce(new Error('Network Error'));
-    render(<PortfolioContent />);
+    render(page());
     await settle();
     expect(screen.getByText('Your portfolio could not be loaded.')).toBeTruthy();
     expect(screen.queryByText(/no holdings yet/)).toBeNull();

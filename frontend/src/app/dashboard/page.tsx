@@ -4,11 +4,13 @@ import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
+import { useApi } from '@/hooks/useApi';
 import api from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import { followAnalysis } from '@/lib/followAnalysis';
 import type { AnalysisJob, JobStatus } from '@/types';
 import AppNav from '@/components/AppNav';
+import { ErrorBlock } from '@/components/PageState';
 import RequireAuth from '@/components/RequireAuth';
 
 const STATUS_LABELS: Record<JobStatus, string> = {
@@ -45,56 +47,47 @@ function DashboardPageContent() {
   const { isAuthenticated, isLoading, user, logout } = useAuth();
   const router = useRouter();
   const [ticker, setTicker] = useState('');
-  const [jobs, setJobs] = useState<AnalysisJob[]>([]);
+  const {
+    data: jobs,
+    error: jobsError,
+    reload: reloadJobs,
+  } = useApi<AnalysisJob[]>('/analysis/', {
+    failure: 'Your analysis history could not be loaded.',
+  });
+  // The daily limit is a server setting. Repeated here, the two could differ.
+  // Without this, the server still decides.
+  const { data: stats, reload: reloadStats } = useApi<{
+    free_tier_daily_limit: number | null;
+    analyses_today: number;
+  }>('/dashboard/stats');
   // The analysis being followed, if any. One started on this visit opens its
   // report when it is done, and no other can be started until then. One that
   // was already running does neither, or a stuck one would block every visit.
   const [active, setActive] = useState<AnalysisJob | null>(null);
   const [startedHere, setStartedHere] = useState(false);
   const [error, setError] = useState('');
-  const [limits, setLimits] = useState<{ used: number; limit: number | null }>({
-    used: 0,
-    limit: null,
-  });
   const following = useRef<AbortController | null>(null);
+  // Those already followed on this visit, so that one that timed out is not
+  // followed again for ever.
+  const followed = useRef(new Set<number>());
 
-  // Fetch jobs on mount
-  const fetchJobs = useCallback(async () => {
-    try {
-      const response = await api.get<AnalysisJob[]>('/analysis/');
-      setJobs(response.data);
-      return response.data;
-    } catch {
-      console.error('Failed to fetch jobs');
-      return [];
-    }
-  }, []);
-
-  // The daily cap is a server setting; duplicating it here meant the two could
-  // disagree after a config change.
-  const fetchLimits = useCallback(async () => {
-    try {
-      const { data } = await api.get<{
-        total_analyses: number;
-        free_tier_daily_limit: number | null;
-        analyses_today: number;
-      }>('/dashboard/stats');
-      setLimits({ used: data.analyses_today, limit: data.free_tier_daily_limit });
-    } catch {
-      // Non-fatal: the banner is hidden rather than showing a wrong number.
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isAuthenticated) fetchLimits();
-  }, [isAuthenticated, fetchLimits]);
+  const limits = {
+    used: stats?.analyses_today ?? 0,
+    limit: stats?.free_tier_daily_limit ?? null,
+  };
+  // The one being followed is newer than the loaded history. It is only added
+  // here: changing the loaded history while it loads would cancel that, and
+  // lose the rest of it.
+  const history = active
+    ? [active, ...(jobs ?? []).filter((job) => job.id !== active.id)].sort((a, b) => b.id - a.id)
+    : jobs ?? [];
 
   const canRunAnalysis = useMemo(() => {
     if (!user) return false;
     if (user.subscription_status === 'active') return true;
     if (limits.limit === null) return true; // unknown limit: let the server decide
     return limits.used < limits.limit;
-  }, [user, limits]);
+  }, [user, limits.used, limits.limit]);
 
   const isAnalyzing = active !== null && startedHere;
 
@@ -103,19 +96,14 @@ function DashboardPageContent() {
       following.current?.abort();
       const stop = new AbortController();
       following.current = stop;
+      followed.current.add(job.id);
       setStartedHere(isNew);
-
-      const show = (found: AnalysisJob) => {
-        setActive(found);
-        setJobs((all) => [found, ...all.filter((other) => other.id !== found.id)]
-          .sort((a, b) => b.id - a.id));
-      };
-      show(job);
-      const outcome = await followAnalysis(job, stop.signal, show);
+      setActive(job);
+      const outcome = await followAnalysis(job, stop.signal, setActive);
       // Another analysis is being followed instead, or the page has gone.
       if (outcome.kind === 'stopped') return;
 
-      await Promise.all([fetchJobs(), fetchLimits()]);
+      await Promise.all([reloadJobs(), reloadStats()]);
       if (stop.signal.aborted) return;
       following.current = null;
       setActive(null);
@@ -141,24 +129,23 @@ function DashboardPageContent() {
         setError('An error occurred while checking analysis status.');
       }
     },
-    [fetchJobs, fetchLimits, router]
+    [reloadJobs, reloadStats, router]
   );
 
-  // Load the history, and pick up an analysis that is still running, such as
-  // after a reload.
+  // Pick up an analysis that is still running, such as after a reload.
   useEffect(() => {
-    if (!isAuthenticated) return;
-    let left = false;
-    fetchJobs().then((found) => {
-      const running = found.find(isRunning);
-      if (running && !left && !following.current) follow(running, false);
-    });
+    const running = jobs?.find((job) => isRunning(job) && !followed.current.has(job.id));
+    if (running && !following.current) follow(running, false);
+  }, [jobs, follow]);
+
+  useEffect(() => {
+    const seen = followed.current;
     return () => {
-      left = true;
       following.current?.abort();
       following.current = null;
+      seen.clear();
     };
-  }, [isAuthenticated, fetchJobs, follow]);
+  }, []);
 
   const handleAnalysis = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -250,11 +237,12 @@ function DashboardPageContent() {
       </div>
 
       {/* Past Jobs */}
-      {jobs.length > 0 && (
+      {jobsError && <ErrorBlock message={jobsError} onRetry={reloadJobs} />}
+      {history.length > 0 && (
         <div className="bg-gray-900 border border-gray-800 p-6 rounded-xl">
           <h2 className="text-xl font-semibold mb-4">Analysis History</h2>
           <div className="space-y-3">
-            {jobs.map((job) => (
+            {history.map((job) => (
               <div
                 key={job.id}
                 className="bg-gray-800/50 border border-gray-800 p-4 rounded-xl"
