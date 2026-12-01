@@ -1,0 +1,169 @@
+/* One place for the colours of each mood. The picture's own are in palette.ts. */
+.cosy {
+  --page: #2f2030; --panel: #fff3d9; --text: #2b1b2e; --soft: #66495a; --edge: #d98a4e;
+  --on-page: #fff3d9; --title: #ffd089; --bar: #8a3f45; --on-bar: #ffffff;
+  --button: #23635f; --on-button: #ffffff; --field: #ffffff; --shade: #d8bd90;
+  --working: #8a4b00; --done: #1f6336; --problem: #a3261f;
+}
+.neon {
+  --page: #0d0a1f; --panel: #1d1740; --text: #f3eeff; --soft: #c5b9ea; --edge: #f0479b;
+  --on-page: #f3eeff; --title: #46e6ea; --bar: #5a2a8c; --on-bar: #ffffff;
+  --button: #46e6ea; --on-button: #0d0a1f; --field: #0d0a1f; --shade: #35296b;
+  --working: #ffd866; --done: #5ff0b4; --problem: #ff9c9c;
+}
+.nineties {
+  --page: #2c5a66; --panel: #e6e0cf; --text: #22253a; --soft: #4c5066; --edge: #183842;
+  --on-page: #ffffff; --title: #ffe1a6; --bar: #4b3a72; --on-bar: #ffffff;
+  --button: #4b3a72; --on-button: #ffffff; --field: #ffffff; --shade: #b8b09a;
+  --working: #7a4300; --done: #1c5c35; --problem: #a3261f;
+}
+
+.page { min-height: 100vh; background: var(--page); color: var(--on-page); line-height: 1.5; }
+.page button, .page summary { cursor: pointer; }
+.page button:disabled { cursor: default; }
+
+/* Clear on every colour: dark next to light. */
+.page :focus-visible, .window :focus-visible {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #000000, 0 0 0 7px #000000 !important;
+}
+
+.banner { margin: 0; padding: 6px 16px; background: #ffe04f; color: #22180a; text-align: center; font-size: 14px; }
+
+.header {
+  max-width: 1184px; margin: 0 auto; padding: 12px 16px 14px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+}
+.header h1 { color: var(--title); }
+.main { max-width: 1584px; margin: 0 auto; padding: 0 16px 48px; }
+
+/* Stepped corners, drawn with four shadows. */
+.panel, .ask, .primary, .secondary, .menu summary, .menu ul, .windowInside {
+  border: 0; border-radius: 0;
+  box-shadow: 0 -4px 0 0 var(--edge), 0 4px 0 0 var(--edge), -4px 0 0 0 var(--edge), 4px 0 0 0 var(--edge);
+}
+
+.menu { position: relative; }
+.menu summary {
+  list-style: none; padding: 10px 18px; min-height: 44px;
+  background: var(--panel); color: var(--text); font-weight: 700;
+}
+.menu summary::-webkit-details-marker { display: none; }
+.menu summary::after { content: ' ▾'; }
+.menu ul {
+  position: absolute; right: 0; top: calc(100% + 12px); z-index: 20; width: 220px;
+  padding: 6px; background: var(--panel); color: var(--text);
+}
+.menu li button { width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; }
+.menu li button:hover { background: var(--shade); }
+
+.ask {
+  flex: 1 1 min(380px, 100%); min-width: 0; max-width: 560px; padding: 10px 16px 14px;
+  background: var(--panel); color: var(--text);
+}
+.ask label { display: block; margin-bottom: 6px; font-weight: 700; }
+.askRow { display: flex; gap: 14px; }
+.askRow input {
+  flex: 1; min-width: 0; min-height: 48px; padding: 8px 12px; font-size: 18px;
+  background: var(--field); color: var(--text); border: 3px solid var(--soft); border-radius: 0;
+}
+.askRow input::placeholder { color: var(--soft); opacity: 1; }
+.problem { margin-top: 10px; color: var(--problem); font-weight: 600; }
+
+.primary, .secondary { min-height: 44px; padding: 8px 22px; font-weight: 700; }
+.primary { background: var(--button); color: var(--on-button); }
+.secondary { background: var(--panel); color: var(--text); }
+.primary:active:not(:disabled), .secondary:active { transform: translateY(2px); }
+.primary:disabled { background: var(--shade); color: var(--text); }
+
+.controls {
+  max-width: 1152px; margin: 0 auto 20px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 14px 32px;
+}
+
+/* Room for every state, so that the office does not jump. */
+.status {
+  flex: 1 1 min(320px, 100%); min-width: 0; min-height: 100px;
+  display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 10px 18px;
+}
+.sentence { flex-basis: 100%; font-size: 18px; font-weight: 600; }
+.replay { padding: 2px 10px; background: #ffe04f; color: #22180a; font-size: 14px; font-weight: 600; }
+
+.frame { width: 100%; }
+.scene { position: relative; margin: 0 auto; max-width: 100%; background: var(--page); outline: 4px solid var(--edge); }
+.canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+.place { position: absolute; display: flex; align-items: flex-end; justify-content: center; padding: 0; background: none; border: 0; }
+.place:hover .label, .place:focus-visible .label { background: #ffe04f; color: #22180a; }
+.label {
+  margin-bottom: 1.5%; padding: 1px 7px; background: #1b1426; color: #ffffff;
+  font-size: clamp(11px, 1.15vw, 15px); font-weight: 700; line-height: 1.45; white-space: nowrap;
+}
+
+.below { max-width: 1152px; margin: 28px auto 0; display: grid; gap: 28px; grid-template-columns: 3fr 2fr; }
+.panel { padding: 18px 20px; background: var(--panel); color: var(--text); }
+.panel h2 { margin-bottom: 12px; }
+.panel fieldset { margin-top: 14px; }
+.panel legend { font-weight: 700; }
+.panel p { font-size: 14px; }
+.choices { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.choices label, .check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.choices input, .check input { width: 18px; height: 18px; accent-color: var(--button); }
+.check { margin-top: 8px; }
+
+.steps { display: grid; gap: 4px; }
+.steps li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 10px; border-left: 6px solid var(--shade);
+}
+.steps li[data-state='working'] { border-left-color: var(--working); }
+.steps li[data-state='done'] { border-left-color: var(--done); }
+.steps li[data-state='problem'] { border-left-color: var(--problem); }
+.stepState { flex: none; font-size: 14px; font-weight: 700; color: var(--soft); }
+li[data-state='working'] .stepState { color: var(--working); }
+li[data-state='done'] .stepState { color: var(--done); }
+li[data-state='problem'] .stepState { color: var(--problem); }
+
+.window {
+  width: min(520px, 100vw); max-width: 100vw; max-height: 100dvh; margin: auto; padding: 20px;
+  background: transparent; border: 0; overflow: visible; color: var(--text); line-height: 1.55;
+}
+.windowWide { width: min(800px, 100vw); }
+.window::backdrop { background: rgb(10 6 20 / 0.78); }
+.windowInside { display: flex; flex-direction: column; max-height: calc(100dvh - 40px); background: var(--panel); }
+.titleBar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 6px 6px 16px; background: var(--bar); color: var(--on-bar);
+}
+.windowTitle { min-width: 0; }
+.close { flex: none; width: 44px; height: 44px; background: var(--panel); color: var(--text); font-weight: 800; }
+.windowBody { padding: 18px 20px 22px; overflow-y: auto; }
+.windowBody > p + p { margin-top: 12px; }
+
+.report { font-size: 17px; }
+.report section { margin-top: 26px; }
+.report h4 { font-size: 20px; font-weight: 700; }
+.reportName { margin: 18px 0 6px; font-size: 26px; font-weight: 800; line-height: 1.25; }
+.notice { padding: 10px 14px; background: #ffe04f; color: #22180a; font-size: 15px; }
+.by { margin-bottom: 8px; font-size: 14px; color: var(--soft); }
+.tableScroll { overflow-x: auto; }
+.report table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.report caption { padding-bottom: 6px; text-align: left; font-size: 14px; color: var(--soft); }
+.report th, .report td { padding: 8px 10px; text-align: right; border-bottom: 2px solid var(--shade); }
+.report th:first-child { text-align: left; }
+.report thead th { font-size: 14px; }
+.measures > div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 10px; border-bottom: 2px solid var(--shade); }
+.measures dd { font-weight: 700; font-variant-numeric: tabular-nums; }
+.small { margin-top: 26px; font-size: 15px; color: var(--soft); }
+
+@media (max-width: 800px) {
+  .below { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .main { padding-inline: 12px; }
+  .label { padding-inline: 5px; }
+  .window { padding: 10px; }
+  .windowInside { max-height: calc(100dvh - 20px); }
+  .primary, .secondary { padding-inline: 16px; }
+}
