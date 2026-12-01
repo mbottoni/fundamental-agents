@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import api from '@/lib/api';
+import { LoadingPage } from '@/components/PageState';
 
-export default function VerifyEmailPage() {
+function VerifyEmail() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
@@ -73,5 +74,15 @@ export default function VerifyEmailPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function VerifyEmailPage() {
+  return (
+    // The link's token is only known in the browser, so Next.js cannot build
+    // this part of the page in advance.
+    <Suspense fallback={<LoadingPage />}>
+      <VerifyEmail />
+    </Suspense>
   );
 }

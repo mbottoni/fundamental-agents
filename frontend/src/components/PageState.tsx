@@ -28,6 +28,15 @@ export function LoadingBlock({ label = 'Loading…' }: { label?: string }) {
   );
 }
 
+/** While a whole page is loading. */
+export function LoadingPage() {
+  return (
+    <div className="bg-gray-950 text-white min-h-screen flex items-center justify-center">
+      <LoadingBlock />
+    </div>
+  );
+}
+
 export function ErrorBlock({
   message,
   onRetry,

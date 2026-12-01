@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import type { AxeResults } from 'axe-core';
-import { FakeApi } from './api';
+import { FakeApi, LINK_TOKEN } from './api';
 
 const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 
@@ -35,6 +35,9 @@ const PAGES: {
   { path: '/login', ready: 'form' },
   { path: '/register', ready: 'form' },
   { path: '/forgot-password', ready: 'form' },
+  { path: `/reset-password?token=${LINK_TOKEN}`, ready: 'form' },
+  { path: '/reset-password', ready: 'text=Request a new reset link' },
+  { path: `/verify-email?token=${LINK_TOKEN}`, ready: 'text=Email Verified!' },
   { path: '/pricing', ready: 'h1' },
   { path: '/dashboard', ready: 'form', signedIn: true },
   { path: '/rating', ready: 'form', signedIn: true },

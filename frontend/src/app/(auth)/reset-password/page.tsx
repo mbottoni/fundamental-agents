@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import api from '@/lib/api';
+import { LoadingPage } from '@/components/PageState';
 import { getErrorMessage } from '@/lib/errors';
 
-export default function ResetPasswordPage() {
+function ResetPassword() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token') || '';
   const [password, setPassword] = useState('');
@@ -83,5 +84,15 @@ export default function ResetPasswordPage() {
         )}
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    // The link's token is only known in the browser, so Next.js cannot build
+    // this part of the page in advance.
+    <Suspense fallback={<LoadingPage />}>
+      <ResetPassword />
+    </Suspense>
   );
 }
