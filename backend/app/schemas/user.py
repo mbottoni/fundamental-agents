@@ -52,5 +52,9 @@ class PasswordChange(BaseModel):
     new_password: NewPassword
 
 
+class AccountDeletion(BaseModel):
+    password: str
+
+
 class EmailVerifyRequest(BaseModel):
     token: str

@@ -6,6 +6,7 @@ import { localToday } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/hooks/useAuth';
 import AppNav from '@/components/AppNav';
+import DeleteAccount from '@/components/DeleteAccount';
 import RequireAuth from '@/components/RequireAuth';
 import SubscriptionCard from '@/components/SubscriptionCard';
 import type { PasswordChange } from '@/types';
@@ -232,6 +233,10 @@ function AccountContent() {
         <section className="glass-card p-6">
           <h2 className="text-xl font-semibold mb-2">Download your data</h2>
           <DownloadData />
+        </section>
+        <section className="glass-card p-6">
+          <h2 className="text-xl font-semibold mb-2">Delete your account</h2>
+          <DeleteAccount />
         </section>
       </main>
     </div>

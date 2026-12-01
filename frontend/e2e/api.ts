@@ -282,7 +282,11 @@ const oldPages: Record<string, unknown> = {
 type Check = AnalysisJob['status'] | number;
 
 /** Unlike the rest of `POST /auth/`, these need a sign-in. */
-const ACCOUNT_CHANGES = ['POST /auth/change-password', 'POST /auth/sign-out-everywhere'];
+const ACCOUNT_CHANGES = [
+  'POST /auth/change-password',
+  'POST /auth/sign-out-everywhere',
+  'POST /auth/delete-account',
+];
 
 export class FakeApi {
   /** Who is signed in. Only the first user has holdings. */
@@ -302,6 +306,8 @@ export class FakeApi {
   earlier: AnalysisJob[] = [];
   /** Requests to answer with this error, such as "GET /ratings/AAPL". */
   readonly failing = new Map<string, number>();
+  /** Failing ones with no message, as from the proxy and not the API. */
+  readonly withoutMessage = new Set<string>();
   /** Requests that cannot connect. An error above is still an answer. */
   readonly unreachable = new Set<string>();
   /** What each check of the analysis finds: its status, or an error's number. */
@@ -422,7 +428,7 @@ export class FakeApi {
 
   private answer(name: string, body: string): [number, unknown] {
     const failure = this.failing.get(name);
-    if (failure) return [failure, { detail: 'An error.' }];
+    if (failure) return [failure, this.withoutMessage.has(name) ? undefined : { detail: 'An error.' }];
     const user: User = {
       id: this.userId, email: EMAIL, is_verified: true, subscription_status: 'free',
     };
@@ -462,6 +468,12 @@ export class FakeApi {
         return [200, this.newTokens()];
       }
       case 'POST /auth/sign-out-everywhere':
+        this.newTokens();
+        return [204, undefined];
+      case 'POST /auth/delete-account':
+        if (JSON.parse(body).password !== this.registered?.password)
+          return [400, { detail: 'Your password is not correct.' }];
+        this.registered = null;
         this.newTokens();
         return [204, undefined];
       case 'POST /auth/verify-email':

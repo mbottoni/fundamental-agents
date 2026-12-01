@@ -9,7 +9,8 @@ An account can have several, with different customers. All are kept, and the
 best one decides what the account gets, so one ending does not end the others.
 """
 
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
 import stripe
@@ -17,6 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.config import logger
+from ..models.stripe_checkout import StripeCheckout
 from ..models.stripe_event import StripeEvent
 from ..models.stripe_subscription import StripeSubscription
 from ..models.user import User
@@ -82,6 +84,120 @@ def unfinished(db: Session, user: User) -> list[str]:
         ended = user.subscription_status == "cancelled"
         saved[user.stripe_subscription_id] = "canceled" if ended else "unknown"
     return [stripe_id for stripe_id, status in saved.items() if status not in ENDED]
+
+
+class NotConfirmed(Exception):
+    """Stripe did not confirm that something has ended."""
+
+
+# Stripe closes a checkout page after 24 hours, unless it is told otherwise.
+CHECKOUT_LIFETIME = timedelta(hours=25)
+# Long enough for a late event about a payment on one.
+CHECKOUT_KEPT = timedelta(days=30)
+
+
+def start_checkout(db: Session, user: User) -> StripeCheckout:
+    """
+    Record a checkout page before Stripe makes it, so that none is unknown.
+
+    Commits, and clears out old ones, which nobody can pay on any more.
+    """
+    db.query(StripeCheckout).filter(
+        StripeCheckout.created_at < datetime.now(timezone.utc) - CHECKOUT_KEPT
+    ).delete(synchronize_session=False)
+    checkout = StripeCheckout(reference=uuid.uuid4().hex, user_id=user.id)
+    db.add(checkout)
+    db.commit()
+    db.refresh(checkout)
+    return checkout
+
+
+def finish_checkout(db: Session, checkout_id: int, session_id: str) -> bool:
+    """
+    Save which page Stripe made. False if the account has been deleted since,
+    and then nobody may be given the page's address.
+    """
+    saved = (
+        db.query(StripeCheckout)
+        .filter(StripeCheckout.id == checkout_id, StripeCheckout.user_id.isnot(None))
+        .update({StripeCheckout.session_id: session_id}, synchronize_session=False)
+    )
+    db.commit()
+    return bool(saved)
+
+
+def _cancel(subscription_id: str) -> bool:
+    """End a subscription now, and make sure. False if it had already ended."""
+    if stripe.Subscription.retrieve(subscription_id)["status"] in ENDED:
+        return False
+    if stripe.Subscription.cancel(subscription_id)["status"] not in ENDED:
+        raise NotConfirmed()
+    return True
+
+
+def _close(session_id: str) -> Optional[str]:
+    """Close a checkout page, and make sure. Returns what was bought on it."""
+    page = stripe.checkout.Session.retrieve(session_id)
+    if page["status"] == "open":
+        page = stripe.checkout.Session.expire(session_id)
+    if page["status"] == "complete":
+        bought = _id(page.get("subscription"))
+        if bought is None:
+            raise NotConfirmed()
+        return bought
+    if page["status"] != "expired":
+        raise NotConfirmed()
+    return None
+
+
+def end_everything(db: Session, user: User) -> None:
+    """
+    Make sure that an account can never be charged again, to delete it.
+
+    Call it with the account locked. Raises `NotConfirmed` or a `StripeError`
+    unless Stripe confirms every part, even for something Stripe says it does
+    not have: with the wrong key, it would say that about all of them.
+    """
+    to_cancel = dict.fromkeys(unfinished(db, user))
+    open_pages = (
+        db.query(StripeCheckout.session_id)
+        .filter(
+            StripeCheckout.user_id == user.id,
+            StripeCheckout.session_id.isnot(None),
+            StripeCheckout.created_at > datetime.now(timezone.utc) - CHECKOUT_LIFETIME,
+        )
+        .order_by(StripeCheckout.id)
+    )
+    # Pages first: one may have been paid on, and its event not arrived yet.
+    for (session_id,) in open_pages.all():
+        bought = _close(session_id)
+        if bought:
+            to_cancel[bought] = None
+    for subscription_id in to_cancel:
+        if _cancel(subscription_id):
+            logger.info("Subscription cancelled to delete user %d", user.id)
+
+
+def _cancel_if_deleted(db: Session, event: dict, subscription_id: str) -> bool:
+    """
+    Cancel what was bought for an account that has been deleted here.
+
+    Only with proof of that, which is our own reference, as Stripe has it.
+    """
+    deleted = db.query(StripeCheckout.reference).filter(StripeCheckout.user_id.is_(None))
+    if deleted.first() is None:
+        return False
+    found = stripe.Subscription.retrieve(subscription_id)
+    reference = (found.get("metadata") or {}).get("checkout")
+    if not reference or not deleted.filter(StripeCheckout.reference == reference).first():
+        return False
+    if _cancel(subscription_id):
+        logger.error(
+            "Stripe event %s: subscription %s was for a deleted account, so it was cancelled. "
+            "Check in Stripe whether to refund it.",
+            event["id"], subscription_id,
+        )  # fmt: skip
+    return True
 
 
 def billing_pages(db: Session, user: User) -> list[BillingPage]:
@@ -204,8 +320,10 @@ def _find_user(db: Session, event: dict, customer: str, subscription_id: str) ->
         # the account is not locked yet.
         found = stripe.Subscription.retrieve(subscription_id)
         claimed = (found.get("metadata") or {}).get("user_id")
-        if claimed is None:
-            return None  # nothing to do with this site
+        if claimed is None or found["status"] in ENDED:
+            # Nothing to do with this site, or nothing left to do, such as one
+            # that was cancelled to delete its account.
+            return None
 
     if claimed is not None or not owners:
         try:
@@ -238,9 +356,10 @@ def _save(db: Session, user_id: int, found: dict) -> None:
     row.period_end = _period_end(found)
 
 
-def _update(db: Session, user_id: int, subscription_id: str) -> str:
+def _update(db: Session, user_id: int, subscription_id: str) -> Optional[str]:
     """
-    Save what Stripe says now. Returns the status that was saved.
+    Save what Stripe says now. Returns the status that was saved, or None if
+    the account has just been deleted.
 
     The account is locked before Stripe is asked, so an answer can never be
     saved after a newer one. The lock must allow rows that point to the
@@ -251,8 +370,10 @@ def _update(db: Session, user_id: int, subscription_id: str) -> str:
         .filter(User.id == user_id)
         .populate_existing()
         .with_for_update(key_share=True)
-        .one()
+        .one_or_none()
     )
+    if user is None:
+        return None
     others = [stripe_id for stripe_id in unfinished(db, user) if stripe_id != subscription_id]
     # This one first. Its answer shows that the key is for the right Stripe
     # account, so if another is missing, that is not because of the key.
@@ -307,15 +428,19 @@ def handle_event(db: Session, event: dict) -> str:
     user = None
     if customer and subscription_id:
         user = _find_user(db, event, customer, subscription_id)
-    if user is None:
-        row.result = "ignored"
-    else:
-        row_id, user_id = row.id, user.id
-        result = _update(db, user_id, subscription_id)
-        row = db.get(StripeEvent, row_id)
-        row.user_id, row.result = user_id, result
+    row_id, user_id = row.id, user.id if user else None
+    result = _update(db, user_id, subscription_id) if user_id else None
+    if result is None:
+        user_id, result = None, "ignored"
+        if subscription_id and _cancel_if_deleted(db, event, subscription_id):
+            result = "deleted account"
+
+    row = db.get(StripeEvent, row_id, populate_existing=True)
+    if row is None:  # it was about an account that has just been deleted
+        db.commit()
+        return "ignored"
+    row.user_id, row.result = user_id, result
     row.processed_at = datetime.now(timezone.utc)
-    result = row.result
     db.commit()  # the subscription and the event together, which ends the lock
     logger.info("Stripe event %s (%s): %s", event["id"], event_type, result)
     return "ignored" if result == "ignored" else "success"

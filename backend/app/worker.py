@@ -76,7 +76,12 @@ def _run_one(job_id: int, ticker: str) -> None:
 
         permanent = Orchestrator(ticker).run_analysis(db=db, job=job) is True
 
-        db.refresh(job)
+        # It may have been deleted with its account, and then there is nothing
+        # to finish.
+        db.expire_all()
+        job = crud.get_analysis_job(db, job_id)
+        if job is None:
+            return
         if job.status == "failed":
             # The orchestrator records a user-facing reason and stops. Retrying
             # is still worthwhile for most of its failures, which are provider

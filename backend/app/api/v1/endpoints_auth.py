@@ -3,6 +3,7 @@ import tempfile
 from collections.abc import Iterator
 from typing import IO
 
+import stripe
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import OAuth2PasswordRequestForm
@@ -14,7 +15,7 @@ from app.core import security, email as email_service
 from app.core.config import settings
 from app.core.db import get_db
 from app.api.deps import get_current_user
-from app.services import export
+from app.services import deletion, export, subscriptions
 
 logger = logging.getLogger("stock_analyzer.api.auth")
 
@@ -339,3 +340,46 @@ def export_data(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(
+    body: schemas.AccountDeletion,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """
+    Cancel the user's subscriptions, then delete everything stored about them.
+
+    Nothing is deleted unless Stripe confirms every cancellation.
+    """
+    user_id, version = current_user.id, current_user.token_version
+    hashed = current_user.hashed_password
+    if not security.verify_password(body.password, hashed):
+        # Not a 401 or 403: the website would take those as being signed out.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Your password is not correct."
+        )
+    try:
+        deletion.delete_account(db, user_id, hashed, version)
+    except deletion.AccountChanged:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Could not validate credentials.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from None
+    except (stripe.StripeError, subscriptions.NotConfirmed) as e:
+        db.rollback()
+        reason = (
+            subscriptions.describe(e) if isinstance(e, stripe.StripeError) else "not confirmed"
+        )
+        logger.error("Account of user %d not deleted: %s", user_id, reason)
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=(
+                "Stripe did not confirm that nothing more can be charged, so your account was "
+                "not deleted. Any subscription that was already cancelled stays cancelled. "
+                "Please try again. If it keeps happening, contact the person who runs this site."
+            ),
+        ) from None
