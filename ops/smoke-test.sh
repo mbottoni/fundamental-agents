@@ -164,6 +164,32 @@ code="$(status_of -X POST "$BASE/api/v1/auth/register" -H 'Content-Type: applica
 code="$(status_of -X POST "$BASE/api/v1/auth/login" -d "username=$email&password=SmokeTest123")"
 [ "$code" = "200" ] && pass "and can sign in" || fail "login returned $code, expected 200"
 
+# A deploy replaces the containers one by one. What is asked for in between has
+# to wait for the new one and then work, not get a 502. Both of these are sent
+# while the container is stopped.
+gap() { # service, then the curl arguments of each request, separated by --
+  local service="$1" n=0 args=(); shift
+  compose stop "$service" >/dev/null 2>&1
+  rm -f "$WORK"/gap.*
+  for arg in "$@" --; do
+    if [ "$arg" != "--" ]; then args+=("$arg"); continue; fi
+    n=$((n + 1))
+    curl -s -o /dev/null -m 30 -w '%{http_code} after %{time_total}s' "${args[@]}" > "$WORK/gap.$n" &
+    args=()
+  done
+  sleep 1
+  compose start "$service" >/dev/null 2>&1
+  wait
+}
+gap api "$BASE/api/v1/auth/me" -- -X POST "$BASE/api/v1/auth/login" -d "username=$email&password=SmokeTest123"
+case "$(cat "$WORK/gap.1")" in "401 "*) pass "a read waits while the API is replaced ($(cat "$WORK/gap.1"))" ;;
+  *) fail "a read while the API is replaced got $(cat "$WORK/gap.1"), expected 401" ;; esac
+case "$(cat "$WORK/gap.2")" in "200 "*) pass "a sign-in waits while the API is replaced ($(cat "$WORK/gap.2"))" ;;
+  *) fail "a sign-in while the API is replaced got $(cat "$WORK/gap.2"), expected 200" ;; esac
+gap web "$BASE/login"
+case "$(cat "$WORK/gap.1")" in "200 "*) pass "a page waits while the frontend is replaced ($(cat "$WORK/gap.1"))" ;;
+  *) fail "a page while the frontend is replaced got $(cat "$WORK/gap.1"), expected 200" ;; esac
+
 # A backup nobody has restored is a hope, not a backup. Take a dump of the
 # database that now holds that account, restore it into a scratch database
 # and compare every table with the live one.
