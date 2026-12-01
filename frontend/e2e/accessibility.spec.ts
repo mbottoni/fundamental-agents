@@ -56,6 +56,7 @@ const PAGES: {
   },
   { path: '/account-deleted', ready: 'h1' },
   { path: '/office/art', ready: 'h1' },
+  { path: '/office/kit', ready: 'h1' },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',
@@ -102,18 +103,19 @@ for (const { path, ready, signedIn, open } of PAGES) {
     await open?.(page);
 
     expect(await problems(page)).toEqual([]);
-    const isTooWide = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth
+    // Not `innerWidth`, which a phone's browser makes larger to fit the page.
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, 'the whole page scrolls sideways').toBeLessThanOrEqual(
+      page.viewportSize()!.width
     );
-    expect(isTooWide, 'the whole page scrolls sideways').toBe(false);
     api.expectNothingUnexpected();
   });
 }
 
-for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account']) {
+for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account', '/office/kit']) {
   test(`${path} shows where the keyboard is`, async ({ page }) => {
     const api = await FakeApi.start(page);
-    if (path !== '/login') await api.signIn(page);
+    if (path !== '/login' && !path.startsWith('/office')) await api.signIn(page);
     await page.goto(path);
     await page.locator('main, form, h1').first().waitFor();
 

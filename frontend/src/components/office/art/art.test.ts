@@ -57,6 +57,7 @@ describe('where the art came from', () => {
       'drawPerson',
       ...Object.keys(furniture).filter((name) => name.startsWith('draw')),
       'letters',
+      'font:Inter', // what everything else is written in, from app/layout.tsx
       ...media.map((path) => relative('.', path)),
     ];
     const listed = credits.flatMap((credit) => credit.pieces);

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
+import { Kit, Menu, Panel } from '../kit';
 import { PALETTE } from './palette';
 import { PIECES, type Piece } from './pieces';
 import PixelText from './PixelText';
@@ -55,14 +56,22 @@ export default function ArtSheet() {
   }, [runs]);
 
   return (
-    <main
-      className="min-h-screen px-4 py-8"
-      style={{ background: PALETTE.paper, color: PALETTE.ink }}
-    >
-      <div className="mx-auto max-w-6xl">
-        <h1>
-          <PixelText text="Office art" size={4} />
-        </h1>
+    <Kit>
+      <main className="mx-auto max-w-6xl px-5 py-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1>
+            <PixelText text="Office art" size={4} />
+          </h1>
+          <Menu
+            label="Menu"
+            align="right"
+            current="/office/art"
+            links={[
+              { href: '/office/kit', label: 'Office kit' },
+              { href: '/office/art', label: 'Office art' },
+            ]}
+          />
+        </div>
         <p className="mt-4 max-w-2xl">
           Every piece of the office’s art, in every state. This page is only for checking it.
           Nobody here is doing any real work.
@@ -77,23 +86,23 @@ export default function ArtSheet() {
           Show movement, unless this device asks for less
         </label>
         {PIECES.map((piece) => (
-          <section key={piece.name} className="mb-8">
+          <Panel key={piece.name} className="mb-8">
             <h2 className="mb-2 text-lg font-bold">{piece.name}</h2>
             <div className="flex flex-wrap gap-4">
               {piece.states.map((state) => (
                 <Picture key={state.name} piece={piece} state={state} frame={frame} />
               ))}
             </div>
-          </section>
+          </Panel>
         ))}
-        <section>
+        <Panel>
           <h2 className="mb-2 text-lg font-bold">Letters</h2>
           <div className="space-y-3">
             <PixelText text="Abcdefghijklm" />
             <PixelText text="Nopqrstuvwxyz'" />
           </div>
-        </section>
-      </div>
-    </main>
+        </Panel>
+      </main>
+    </Kit>
   );
 }
