@@ -76,6 +76,62 @@ test('if signing out everywhere fails, the page says so and stays', async ({ pag
   api.expectNothingUnexpected();
 });
 
+/** A second tab of the same browser, which shares the first one's tokens. */
+async function secondTab(page: Page, api: FakeApi): Promise<Page> {
+  const other = await page.context().newPage();
+  await api.alsoAnswer(other);
+  await other.goto('/account');
+  await expect(other.getByText(`Signed in as ${EMAIL}`)).toBeVisible();
+  return other;
+}
+
+const count = (api: FakeApi, name: string) => api.requests.filter((r) => r === name).length;
+
+test('two tabs that need a refresh at once share one, and both stay signed in', async ({ page }) => {
+  const api = await openAccount(page);
+  const tabs = [page, await secondTab(page, api)];
+  api.expireAccessToken();
+  const release = api.hold('POST /auth/refresh');
+  const checked = count(api, 'GET /auth/me');
+  await Promise.all(tabs.map((tab) => tab.reload()));
+  await expect.poll(() => count(api, 'GET /auth/me')).toBeGreaterThanOrEqual(checked + 2);
+  await expect.poll(() => count(api, 'POST /auth/refresh')).toBeGreaterThan(0);
+  await page.waitForTimeout(500); // time for the other tab to send one too
+  release();
+
+  for (const tab of tabs) await expect(tab.getByText(`Signed in as ${EMAIL}`)).toBeVisible();
+  expect(count(api, 'POST /auth/refresh')).toBe(1);
+  api.expectNothingUnexpected();
+});
+
+test('changing a password does not sign out another tab that loads meanwhile', async ({ page }) => {
+  const api = await openAccount(page);
+  const other = await secondTab(page, api);
+  // The old tokens have stopped working, and nobody has the new ones yet.
+  const release = api.holdAnswer('POST /auth/change-password');
+  await changePassword(page, PASSWORD);
+  await expect.poll(() => count(api, 'POST /auth/change-password')).toBe(1);
+  const checked = count(api, 'GET /auth/me');
+  await other.reload();
+  await expect.poll(() => count(api, 'GET /auth/me')).toBeGreaterThan(checked);
+  await page.waitForTimeout(500); // time for it to try a refresh
+  release();
+
+  await expect(page.getByRole('status')).toContainText('Your password has been changed.');
+  await expect(other.getByText(`Signed in as ${EMAIL}`)).toBeVisible();
+  expect(count(api, 'POST /auth/refresh')).toBe(0);
+  api.expectNothingUnexpected();
+});
+
+test('a password can be changed after the access token has run out', async ({ page }) => {
+  const api = await openAccount(page);
+  api.expireAccessToken();
+  await changePassword(page, PASSWORD);
+  await expect(page.getByRole('status')).toContainText('Your password has been changed.');
+  expect(count(api, 'POST /auth/refresh')).toBe(1);
+  api.expectNothingUnexpected();
+});
+
 for (const width of [360, 390, 768, 1024, 1100, 1279, 1280, 1300, 1440]) {
   test(`the whole menu can be reached at ${width} pixels`, async ({ page }) => {
     const api = await FakeApi.start(page);

@@ -1,39 +1,113 @@
-import axios, { AxiosError, InternalAxiosRequestConfig, AxiosResponse } from 'axios';
+import axios, {
+  AxiosError,
+  AxiosRequestConfig,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from 'axios';
+import type { Token } from '@/types';
 import { isSignInRefused } from './errors';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
+const TIMEOUT_MS = 30000;
+
+/** `_retry` means: if this is refused, do not refresh and send it again. */
+type Retry = { _retry?: boolean };
+const NO_REFRESH: AxiosRequestConfig & Retry = { _retry: true };
+
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 30000,
+  timeout: TIMEOUT_MS,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
 /** Keeps the tokens that every later request, in any tab, will use. */
-export function storeTokens(access: string, refresh: string) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('token', access);
-    localStorage.setItem('refresh_token', refresh);
+function storeTokens({ access_token, refresh_token }: Token) {
+  localStorage.setItem('token', access_token);
+  localStorage.setItem('refresh_token', refresh_token);
+}
+
+/**
+ * Runs `work` when no other tab, or other work here, is replacing the tokens.
+ *
+ * Without this, two tabs could send the same refresh token, and the second
+ * could be refused and sign both out. Older browsers have no locks, so `work`
+ * also has to check what changed while it waited for an answer.
+ *
+ * Never ask for it again inside `work`: that would wait for ever.
+ */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  return navigator.locks ? navigator.locks.request('tokens', work) : work();
+}
+
+/** See `newToken`. Only call this in turn. */
+async function newTokenInTurn(refused: string | null): Promise<string | null> {
+  const saved = localStorage.getItem('token');
+  if (saved && saved !== refused) return saved; // replaced since the request was sent
+
+  const refreshToken = localStorage.getItem('refresh_token');
+  if (!refreshToken) {
+    _forceLogout();
+    return null;
+  }
+
+  const wasReplaced = () => localStorage.getItem('refresh_token') !== refreshToken;
+  try {
+    const { data } = await axios.post<Token>(
+      `${API_BASE_URL}/auth/refresh`,
+      { refresh_token: refreshToken },
+      { timeout: TIMEOUT_MS } // or every tab could wait for ever
+    );
+    // Someone signed out, or in again, meanwhile. Saving these would undo it.
+    if (wasReplaced()) return localStorage.getItem('token');
+    storeTokens(data);
+    return data.access_token;
+  } catch (error) {
+    if (!isSignInRefused(error)) throw error;
+    if (wasReplaced()) return localStorage.getItem('token');
+    _forceLogout();
+    throw error;
   }
 }
 
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value: unknown) => void;
-  reject: (reason?: unknown) => void;
-}> = [];
+let renewing: Promise<string | null> | null = null;
 
-function processQueue(error: unknown, token: string | null = null) {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
+/**
+ * An access token to use instead of the one that was `refused`, or null if
+ * nobody is signed in now. Requests refused at the same time share one.
+ */
+function newToken(refused: string | null): Promise<string | null> {
+  renewing ??= inTurn(() => newTokenInTurn(refused)).finally(() => {
+    renewing = null;
   });
-  failedQueue = [];
+  return renewing;
+}
+
+/**
+ * Sends a request that ends this session and answers with new tokens, such as
+ * a password change, and keeps them.
+ *
+ * It holds the turn until they are saved. Otherwise another request could be
+ * refused in between, fail to refresh, and sign this browser out.
+ */
+export async function replaceTokens(path: string, body: unknown): Promise<void> {
+  const send = () =>
+    inTurn(async () => {
+      // Refreshing inside this turn would wait for itself, so it is done below.
+      const { data } = await api.post<Token>(path, body, NO_REFRESH);
+      storeTokens(data);
+    });
+
+  const token = localStorage.getItem('token');
+  try {
+    await send();
+  } catch (error) {
+    const refused = (error as AxiosError)?.response?.status === 401;
+    if (!refused || !(await newToken(token))) throw error;
+    await send();
+  }
 }
 
 /**
@@ -53,73 +127,31 @@ api.interceptors.request.use(
 );
 
 /**
- * Response interceptor: handle 401 by attempting a token refresh.
- * If the refresh token is refused too, redirect to login. If refreshing fails
- * for another reason, keep the tokens so that a later request can try again.
+ * Response interceptor: after a 401, get a new token and send the request once
+ * more. If the refresh token is refused too, redirect to login. If refreshing
+ * fails for another reason, keep the tokens so that a later request can try
+ * again.
  */
 api.interceptors.response.use(
   (response: AxiosResponse) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-
-    // If 401 and we haven't already retried this request
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      // Don't try to refresh on the login/refresh endpoints themselves
-      if (
-        originalRequest.url?.includes('/auth/login') ||
-        originalRequest.url?.includes('/auth/refresh')
-      ) {
-        return Promise.reject(error);
-      }
-
-      if (isRefreshing) {
-        // Queue this request until the refresh completes
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        }).then((token) => {
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-          }
-          return api(originalRequest);
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null;
-
-      if (!refreshToken) {
-        isRefreshing = false;
-        _forceLogout();
-        return Promise.reject(error);
-      }
-
-      try {
-        const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-          refresh_token: refreshToken,
-        });
-        const newAccessToken = data.access_token;
-        const newRefreshToken = data.refresh_token;
-
-        storeTokens(newAccessToken, newRefreshToken);
-
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        }
-
-        processQueue(null, newAccessToken);
-        return api(originalRequest);
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-        if (isSignInRefused(refreshError)) _forceLogout();
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
+    const request = error.config as (InternalAxiosRequestConfig & Retry) | undefined;
+    const url = request?.url ?? '';
+    if (
+      !request ||
+      error.response?.status !== 401 ||
+      request._retry ||
+      // A 401 from these says nothing about the access token.
+      url.includes('/auth/login') ||
+      url.includes('/auth/refresh')
+    ) {
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    const sent = String(request.headers.Authorization ?? '').replace(/^Bearer /, '');
+    if (!(await newToken(sent || null))) return Promise.reject(error);
+    request._retry = true;
+    return api(request); // the request interceptor adds the new token
   }
 );
 

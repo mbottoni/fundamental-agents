@@ -286,8 +286,11 @@ const ACCOUNT_CHANGES = ['POST /auth/change-password', 'POST /auth/sign-out-ever
 export class FakeApi {
   /** Who is signed in. Only the first user has holdings. */
   userId = 1;
-  /** The only access token that works. Some changes to an account replace it. */
-  accessToken = 'good';
+  /** The only access token that works. */
+  private accessToken = 'good';
+  /** The only refresh token that works. Each works once. */
+  private refreshToken = 'good-refresh';
+  private issued = 0;
   /** What the user's watchlist has noticed. */
   alerts = alerts;
   /** Analyses from before the test. */
@@ -304,15 +307,30 @@ export class FakeApi {
   private job: AnalysisJob | null = null;
   private registered: { email: string; password: string } | null = null;
   private readonly held = new Map<string, Promise<void>>();
+  private readonly heldAnswers = new Map<string, Promise<void>>();
 
   /** Keeps these requests waiting until the function this returns is called. */
   hold(name: string): () => void {
+    return FakeApi.holdIn(this.held, name);
+  }
+
+  /** Acts on these requests at once, but keeps their answers waiting. */
+  holdAnswer(name: string): () => void {
+    return FakeApi.holdIn(this.heldAnswers, name);
+  }
+
+  private static holdIn(held: Map<string, Promise<void>>, name: string): () => void {
     let release!: () => void;
-    this.held.set(name, new Promise((resolve) => (release = resolve)));
+    held.set(name, new Promise((resolve) => (release = resolve)));
     return () => {
-      this.held.delete(name);
+      held.delete(name);
       release();
     };
+  }
+
+  /** As if the access token had run out. The refresh token still works. */
+  expireAccessToken(): void {
+    this.accessToken = 'none works until the next refresh';
   }
 
   /** Lets the sign-in form work without signing up first. */
@@ -322,9 +340,14 @@ export class FakeApi {
 
   static async start(page: Page): Promise<FakeApi> {
     const api = new FakeApi();
-    page.on('pageerror', (error) => api.unexpected.push(`page error: ${error.message}`));
-    await page.route('**/api/v1/**', (route) => api.handle(route));
+    await api.alsoAnswer(page);
     return api;
+  }
+
+  /** Answers another tab too. */
+  async alsoAnswer(page: Page): Promise<void> {
+    page.on('pageerror', (error) => this.unexpected.push(`page error: ${error.message}`));
+    await page.route('**/api/v1/**', (route) => this.handle(route));
   }
 
   /** Signs the page in without using the form. */
@@ -362,15 +385,24 @@ export class FakeApi {
       isPublic || signedIn
         ? this.answer(name, request.postData() ?? '')
         : [401, { detail: 'Could not validate credentials.' }];
+    await this.heldAnswers.get(name);
     return route.fulfill({ status, headers, json });
   }
 
   private tokens(): Token {
     return {
       access_token: this.accessToken,
-      refresh_token: `refresh-${this.accessToken}`,
+      refresh_token: this.refreshToken,
       token_type: 'bearer',
     };
+  }
+
+  /** New ones, which end the ones before. */
+  private newTokens(): Token {
+    this.issued += 1;
+    this.accessToken = `access-${this.issued}`;
+    this.refreshToken = `refresh-${this.issued}`;
+    return this.tokens();
   }
 
   private answer(name: string, body: string): [number, unknown] {
@@ -401,19 +433,18 @@ export class FakeApi {
         return [200, { message: 'Password reset.' }];
       }
       case 'POST /auth/refresh':
-        return JSON.parse(body).refresh_token === `refresh-${this.accessToken}`
-          ? [200, this.tokens()]
+        return JSON.parse(body).refresh_token === this.refreshToken
+          ? [200, this.newTokens()]
           : [401, { detail: 'Token expired or invalid.' }];
       case 'POST /auth/change-password': {
         const { current_password: current, new_password: password } = JSON.parse(body);
         if (current !== this.registered?.password)
           return [400, { detail: 'Your current password is not correct.' }];
         this.registered = { email: EMAIL, password };
-        this.accessToken = 'after-the-change';
-        return [200, this.tokens()];
+        return [200, this.newTokens()];
       }
       case 'POST /auth/sign-out-everywhere':
-        this.accessToken = 'after-signing-out';
+        this.newTokens();
         return [204, undefined];
       case 'POST /auth/verify-email':
         return JSON.parse(body).token === LINK_TOKEN
