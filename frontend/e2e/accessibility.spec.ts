@@ -112,6 +112,20 @@ for (const { path, ready, signedIn, open } of PAGES) {
   });
 }
 
+// A text box's own width depends on the system's fonts, so one that cannot
+// shrink can fit at phone width here and be too wide on another system.
+test('the Analyze button is not cut off on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  await page.goto('/dashboard');
+  const button = page.getByRole('button', { name: 'Analyze' });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(320);
+  api.expectNothingUnexpected();
+});
+
 for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account', '/office/kit']) {
   test(`${path} shows where the keyboard is`, async ({ page }) => {
     const api = await FakeApi.start(page);
