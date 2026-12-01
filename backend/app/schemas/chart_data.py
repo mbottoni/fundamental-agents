@@ -21,6 +21,8 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .rating import BusinessRating, EstimatedValue
+
 
 class _ChartModel(BaseModel):
     """
@@ -230,6 +232,34 @@ class DividendPoint(_ChartModel):
     dividend: float
 
 
+class YearFigures(_ChartModel):
+    """One year's main figures. A missing one was not found, and is not 0."""
+
+    year_end: str
+    revenue: Optional[float] = None
+    operating_income: Optional[float] = None
+    net_income: Optional[float] = None
+    free_cash_flow: Optional[float] = None
+
+
+class SecReportData(_ChartModel):
+    """
+    What a report from SEC filings has besides its text (`agents/sec_report.py`).
+
+    There must never be a price or a call here: reports are copied between
+    users, and those are private to the user who entered the price.
+    """
+
+    source: str
+    year_end: str
+    currency: Optional[str] = None
+    form: Optional[str] = None
+    business: BusinessRating
+    estimated_value: EstimatedValue
+    # Oldest first.
+    years: list[YearFigures] = Field(default_factory=list)
+
+
 class ChartData(_ChartModel):
     """Everything the report page's charts read. See module docstring."""
 
@@ -238,6 +268,9 @@ class ChartData(_ChartModel):
     # than one with an empty ticker.
     ticker: str = ""
     company_name: str = "Unknown"
+    # Only in reports from SEC filings. The older ones use the fields below,
+    # and still have to open.
+    sec: Optional[SecReportData] = None
     current_price: Optional[float] = None
     price_series: list[PricePoint] = Field(default_factory=list)
 
