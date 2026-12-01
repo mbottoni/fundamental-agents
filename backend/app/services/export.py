@@ -24,6 +24,7 @@ from ..models.holding import Holding
 from ..models.report import Report
 from ..models.sign_in_session import SignInSession
 from ..models.stripe_event import StripeEvent
+from ..models.stripe_subscription import StripeSubscription
 from ..models.user import User
 from ..models.watchlist import WatchlistItem
 
@@ -88,6 +89,12 @@ SECTIONS = (
             "job_id", "ticker", "recommendation", "composite_score", "confidence", "price",
             "dcf_value", "risk_rating", *_DATES,
         ),
+    ),
+    Section(
+        "subscriptions",
+        StripeSubscription,
+        ("status", "started_at", "period_end", *_DATES),
+        ("id", "user_id", "stripe_id", "customer_id"),
     ),
     Section(
         "subscription_events",

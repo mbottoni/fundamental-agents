@@ -17,7 +17,8 @@ class User(Base, TableNameMixin, TimestampMixin):
     # In every sign-in token and reset link. Raising it ends all of them.
     token_version = Column(Integer, default=0, nullable=False, server_default="0")
     stripe_customer_id = Column(String, unique=True, nullable=True)
-    # What Stripe last said. See services/subscriptions.py.
+    # The best of the account's subscriptions (`StripeSubscription`), as Stripe
+    # last said. See services/subscriptions.py.
     stripe_subscription_id = Column(String, nullable=True)
     subscription_status = Column(String, default="free", nullable=False)
     subscription_period_end = Column(DateTime(timezone=True), nullable=True)

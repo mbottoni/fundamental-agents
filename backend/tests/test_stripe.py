@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app import crud
 from app.api.v1 import endpoints_stripe
+from app.models.stripe_subscription import StripeSubscription
 
 
 class TestWebhookSecurity:
@@ -99,16 +100,23 @@ class TestASecondSubscription:
     def checkout(self, client, auth_headers, db, monkeypatch):
         monkeypatch.setattr(endpoints_stripe.settings, "STRIPE_PREMIUM_PRICE_ID", "price_123")
         session = type("S", (), {"id": "cs_1", "url": "https://checkout.stripe.com/1"})()
-        monkeypatch.setattr(
-            endpoints_stripe.stripe.checkout.Session, "create", lambda **kwargs: session
-        )
         user = crud.get_user_by_email(db, "test@example.com")
+
+        def create(**kwargs):
+            # Not something the request can choose: see the body sent below.
+            assert kwargs["subscription_data"] == {"metadata": {"user_id": str(user.id)}}
+            assert kwargs["client_reference_id"] == str(user.id)
+            return session
+
+        monkeypatch.setattr(endpoints_stripe.stripe.checkout.Session, "create", create)
 
         def start(subscription_id, status) -> int:
             user.stripe_subscription_id, user.subscription_status = subscription_id, status
             db.commit()
             return client.post(
-                "/api/v1/stripe/create-checkout-session", headers=auth_headers
+                "/api/v1/stripe/create-checkout-session",
+                headers=auth_headers,
+                json={"user_id": 999, "metadata": {"user_id": "999"}},
             ).status_code
 
         return start
@@ -124,6 +132,27 @@ class TestASecondSubscription:
 
     def test_premium_by_address_is_not_a_subscription(self, checkout):
         assert checkout(None, "active") == 200
+
+    @pytest.mark.parametrize(
+        "statuses, expected",
+        [
+            (["canceled"], 200), (["canceled", "incomplete_expired", "missing"], 200),
+            (["canceled", "past_due"], 409), (["one added later"], 409),
+        ],
+    )  # fmt: skip
+    def test_stripes_own_words_decide_not_the_accounts_status(
+        self, checkout, db, statuses, expected
+    ):
+        """An account that is premium by its address always says "active"."""
+        user = crud.get_user_by_email(db, "test@example.com")
+        for number, status in enumerate(statuses):
+            db.add(
+                StripeSubscription(
+                    stripe_id=f"sub_{number}", customer_id="cus_1", user_id=user.id, status=status
+                )
+            )
+        db.commit()
+        assert checkout("sub_0", "active") == expected
 
 
 class TestPortal:

@@ -28,7 +28,7 @@ def create_checkout_session(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Payment processing is not configured.",
         )
-    if subscriptions.has_unfinished_subscription(current_user):
+    if subscriptions.unfinished(db, current_user):
         # A second one would be charged as well as the first.
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -43,6 +43,9 @@ def create_checkout_session(
             cancel_url=f"{settings.FRONTEND_URL}/pricing",
             customer_email=current_user.email,
             client_reference_id=str(current_user.id),
+            # On the subscription itself, so that its events find the account
+            # whichever customer it has. Only this code sets it.
+            subscription_data={"metadata": {"user_id": str(current_user.id)}},
         )
         # `url` is Stripe's hosted checkout page. The frontend navigates to it,
         # so it needs neither stripe.js nor a publishable key baked into its
