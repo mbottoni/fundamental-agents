@@ -166,9 +166,11 @@ class TestPermanentFailures:
         orchestrator = Orchestrator("MNST")
         monkeypatch.setattr(orchestrator, "_statements", explode)
 
-        assert orchestrator.run_analysis(db=db, job=job) is permanent
+        failure = orchestrator.run_analysis(db=db, job=job)
+        assert failure is not None and failure.permanent is permanent
+        # The worker decides if it is final.
         db.refresh(job)
-        assert job.status == "failed"
+        assert (job.status, job.error_message) == ("gathering_data", None)
 
 
 class TestQuotaAccounting:

@@ -18,6 +18,7 @@ are still here only until they are removed (#67):
 """
 
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -63,6 +64,17 @@ class DataUnavailableError(Exception):
     def __init__(self, message: str, permanent: bool = False) -> None:
         super().__init__(message)
         self.permanent = permanent
+
+
+@dataclass(frozen=True)
+class Failure:
+    """
+    Why a try failed, in words for the user, and whether another cannot help.
+    Only the worker knows if there will be another.
+    """
+
+    message: str
+    permanent: bool
 
 
 class Orchestrator:
@@ -321,7 +333,7 @@ class Orchestrator:
             )
         return statements
 
-    def run_analysis(self, db: Session, job: models.AnalysisJob) -> bool:
+    def run_analysis(self, db: Session, job: models.AnalysisJob) -> Optional[Failure]:
         """
         Make the report from SEC filings, and save it.
 
@@ -329,8 +341,9 @@ class Orchestrator:
         So no snapshot is written either: it would have neither, and alerts and
         history are about calls.
 
-        Returns True when the job failed for a reason another attempt cannot
-        change, so the worker does not spend two more on it.
+        Returns why this try failed, or None if it did not, or if the job was
+        deleted. **It must not save the job as failed.** It may be tried again,
+        and a page that saw that would stop following it.
         """
         # Kept, because the job can be deleted with its account at any time.
         job_id = job.id
@@ -370,19 +383,19 @@ class Orchestrator:
             db.rollback()
             if crud.get_analysis_job(db, job_id) is None:
                 logger.info("Job %d was deleted with its account, so it was stopped", job_id)
-                return True
+                return None
             logger.error(
                 "Analysis pipeline failed for %s (job %d): %s",
                 self.ticker, job_id, e,
                 exc_info=True,
             )
             steps.finish(failed=True)
-            crud.update_job_status(
-                db, job_id=job_id, status="failed", error_message=self._failure_message(e),
+            return Failure(
+                self._failure_message(e),
+                permanent=isinstance(e, DataUnavailableError) and e.permanent,
             )
-            return isinstance(e, DataUnavailableError) and e.permanent
 
-        return False
+        return None
 
     def _failure_message(self, error: Exception) -> str:
         """

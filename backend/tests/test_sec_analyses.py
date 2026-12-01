@@ -16,6 +16,7 @@ from app.agents import sec_report
 from app.agents.orchestrator import Orchestrator
 from app.core import sec
 from app.schemas.analysis_job import AnalysisJobCreate
+from app.services import job_queue
 from tests.sec_samples import reportable
 from tests.test_rating import TODAY
 from tests.test_shared_reuse import _completed_analysis
@@ -56,9 +57,12 @@ def filings(monkeypatch):
 
 def run(db, user, ticker="AAPL"):
     job = crud.create_analysis_job(db, AnalysisJobCreate(ticker=ticker), user_id=user.id)
-    permanent = Orchestrator(ticker).run_analysis(db=db, job=job)
+    failure = Orchestrator(ticker).run_analysis(db=db, job=job)
+    if failure is not None:
+        # As the worker does after the last try.
+        job_queue.requeue_or_fail(db, job.id, failure.message, retry=False)
     db.refresh(job)
-    return job, permanent
+    return job, failure is not None and failure.permanent
 
 
 def start(client, headers, ticker="AAPL"):

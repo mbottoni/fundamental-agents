@@ -74,29 +74,21 @@ def _run_one(job_id: int, ticker: str) -> None:
             logger.error("Claimed job %d vanished before it could run", job_id)
             return
 
-        permanent = Orchestrator(ticker).run_analysis(db=db, job=job) is True
+        failure = Orchestrator(ticker).run_analysis(db=db, job=job)
 
-        # It may have been deleted with its account, and then there is nothing
-        # to finish.
+        # It may have been deleted with its account, and then neither of these
+        # does anything.
         db.expire_all()
-        job = crud.get_analysis_job(db, job_id)
-        if job is None:
-            return
-        if job.status == "failed":
-            # The orchestrator records a user-facing reason and stops. Retrying
-            # is still worthwhile for most of its failures, which are provider
-            # timeouts, and pointless for the ones it marks permanent: a ticker
-            # that does not exist will not exist on the third attempt either.
-            requeued = job_queue.requeue_or_fail(
-                db,
-                job_id,
-                job.error_message or "The analysis could not be completed.",
-                retry=not permanent,
-            )
-            if not requeued:
-                logger.info("Job %d finished as failed", job_id)
-        else:
+        if failure is None:
             job_queue.release(db, job_id)
+        else:
+            # In one commit, so that a try that will be tried again never looks
+            # like a final failure. Most are worth another try, because the provider did not answer.
+            # One that another try cannot change, such as an unknown ticker, is
+            # not.
+            job_queue.requeue_or_fail(
+                db, job_id, failure.message, retry=not failure.permanent
+            )
     except Exception as e:  # noqa: BLE001 - one bad job must not stop the worker
         logger.error("Job %d raised: %s", job_id, e, exc_info=True)
         try:
