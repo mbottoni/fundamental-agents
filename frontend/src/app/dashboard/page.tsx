@@ -209,7 +209,7 @@ function DashboardPageContent() {
               onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9.-]/g, ''))}
               placeholder="e.g., AAPL or BRK.B"
               maxLength={11}
-              className="flex-grow bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500 transition text-white"
+              className="min-w-0 flex-grow bg-gray-800 border border-gray-700 rounded-xl px-4 py-2.5 focus:outline-none focus:border-blue-500 transition text-white"
               required
               disabled={isAnalyzing}
             />

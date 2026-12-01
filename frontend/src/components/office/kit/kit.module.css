@@ -1,0 +1,158 @@
+/* The only place for the interface kit's colours and sizes. The art's own are
+   in ../art/palette.ts. Nothing here may change how a classic page looks. */
+.kit {
+  --page: #2f2030; --on-page: #fff3d9; --title: #ffd089;
+  --panel: #fff3d9; --text: #2b1b2e; --soft: #66495a; --edge: #d98a4e; --shade: #d8bd90;
+  --bar: #8a3f45; --on-bar: #ffffff;
+  --button: #23635f; --on-button: #ffffff; --danger: #a3261f; --on-danger: #ffffff;
+  --field: #ffffff; --notice: #ffe04f; --on-notice: #22180a;
+  --info: #2a4d8f; --good: #1f6336; --warning: #8a4b00; --bad: #a3261f;
+  --step: 4px; --tap: 44px;
+
+  min-height: 100vh;
+  background: var(--page);
+  color: var(--on-page);
+  line-height: 1.5;
+}
+
+/* Clear on every colour here: light next to dark. */
+.kit :focus-visible {
+  outline: 3px solid #ffffff !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 2px #000000, 0 0 0 7px #000000 !important;
+}
+
+/* Stepped corners, drawn with four shadows. */
+.panel, .button, .menu summary, .menuItems, .windowInside {
+  border: 0;
+  border-radius: 0;
+  box-shadow:
+    0 calc(-1 * var(--step)) 0 0 var(--edge), 0 var(--step) 0 0 var(--edge),
+    calc(-1 * var(--step)) 0 0 0 var(--edge), var(--step) 0 0 0 var(--edge);
+}
+.panel { padding: 18px 20px; background: var(--panel); color: var(--text); }
+
+/* Shadows and backgrounds are not drawn in forced colours, so use borders. */
+@media (forced-colors: active) {
+  .panel, .button, .menu summary, .menuItems, .windowInside { border: 2px solid; }
+  .tab[aria-selected='true'] { border: 3px solid Highlight; }
+}
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--tap); padding: 8px 22px; font-weight: 700; text-align: center; cursor: pointer;
+}
+.primary { background: var(--button); color: var(--on-button); }
+.secondary { background: var(--panel); color: var(--text); }
+.danger { background: var(--danger); color: var(--on-danger); }
+.button:active:not(:disabled) { transform: translateY(2px); }
+.button:disabled { background: var(--shade); color: var(--text); cursor: default; }
+
+.field label { display: block; margin-bottom: 6px; font-weight: 700; }
+.field input {
+  width: 100%; min-height: 48px; padding: 8px 12px; font-size: 18px;
+  background: var(--field); color: var(--text); border: 3px solid var(--soft); border-radius: 0;
+}
+.field input::placeholder { color: var(--soft); opacity: 1; }
+.field input[aria-invalid='true'] { border-color: var(--bad); }
+.field input:disabled { background: var(--shade); }
+.hint { margin-top: 6px; font-size: 15px; color: var(--soft); }
+.fieldError { margin-top: 6px; font-weight: 600; color: var(--bad); }
+
+.message {
+  padding: 10px 14px; background: var(--field); color: var(--text);
+  border-left: 8px solid var(--kind);
+}
+.message strong { color: var(--kind); }
+.info { --kind: var(--info); }
+.good { --kind: var(--good); }
+.warning { --kind: var(--warning); }
+.bad { --kind: var(--bad); }
+
+.state { padding: 24px 0; text-align: center; }
+.state .message { margin-bottom: 18px; text-align: left; }
+.dots { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; }
+.dots span { width: 12px; height: 12px; background: var(--button); animation: blink 1.2s steps(1) infinite; }
+.dots span:nth-child(2) { animation-delay: 0.4s; }
+.dots span:nth-child(3) { animation-delay: 0.8s; }
+@keyframes blink { 0%, 66% { opacity: 1; } 67%, 100% { opacity: 0.3; } }
+
+.tableScroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; }
+.table caption { padding-bottom: 6px; text-align: left; color: var(--soft); }
+.table th, .table td { padding: 8px 10px; text-align: left; border-bottom: 2px solid var(--shade); }
+/* Room for a date, which could otherwise be split at its hyphens. */
+.table tbody th { min-width: 8em; }
+.table thead th { border-bottom-color: var(--soft); }
+.table .number { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.tabList { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 4px solid var(--edge); }
+.tab { min-height: var(--tap); padding: 8px 18px; font-weight: 700; background: var(--shade); color: var(--text); cursor: pointer; }
+.tab[aria-selected='true'] { background: var(--bar); color: var(--on-bar); }
+.tabPanel { padding-top: 16px; }
+
+.menu { position: relative; width: fit-content; }
+.menu summary {
+  list-style: none; min-height: var(--tap); padding: 10px 18px; font-weight: 700;
+  background: var(--panel); color: var(--text); cursor: pointer;
+}
+.menu summary::-webkit-details-marker { display: none; }
+/* The second one is not read out. Older browsers only know the first. */
+.menu summary::after { content: ' ▾'; content: ' ▾' / ''; }
+.menuItems {
+  position: absolute; top: calc(100% + 12px); z-index: 20; width: min(220px, calc(100vw - 40px));
+  padding: 6px; background: var(--panel); color: var(--text);
+}
+/* With a dark gap around it, so that it stands out from a panel under it. */
+.menuItems {
+  box-shadow:
+    0 calc(-1 * var(--step)) 0 0 var(--edge), 0 var(--step) 0 0 var(--edge),
+    calc(-1 * var(--step)) 0 0 0 var(--edge), var(--step) 0 0 0 var(--edge),
+    0 0 0 calc(2 * var(--step)) var(--page);
+}
+.left { left: 0; }
+.right { right: 0; }
+.menuItems a { display: flex; align-items: center; min-height: var(--tap); padding: 8px 12px; }
+.menuItems a:hover { background: var(--shade); }
+.menuItems a[aria-current='page'] { font-weight: 700; text-decoration: underline; }
+
+.window {
+  width: min(520px, 100vw); max-width: 100vw; max-height: 100dvh; margin: auto; padding: 20px;
+  overflow: visible; background: transparent; border: 0; color: var(--text);
+}
+.wide { width: min(800px, 100vw); }
+.window::backdrop { background: rgb(10 6 20 / 0.78); }
+.windowInside {
+  display: flex; flex-direction: column; max-height: calc(100dvh - 40px); background: var(--panel);
+}
+.titleBar {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 6px 6px 16px; background: var(--bar); color: var(--on-bar);
+}
+.titleBar h2 { min-width: 0; }
+.close {
+  flex: none; width: var(--tap); height: var(--tap); font-weight: 800;
+  background: var(--panel); color: var(--text); cursor: pointer;
+}
+.windowBody { padding: 18px 20px 22px; overflow-y: auto; overflow-wrap: anywhere; }
+
+/* The menu's button can be anywhere here, and wrap onto a line of its own. So
+   its list goes across the page, and not from one edge of the button. */
+@media (max-width: 480px) {
+  .menu { position: static; }
+  .menuItems { top: auto; left: 20px; right: 20px; width: auto; margin-top: 12px; }
+}
+
+@media (max-width: 420px) {
+  .window { padding: 10px; }
+  .windowInside { max-height: calc(100dvh - 20px); }
+  .button { padding-inline: 16px; }
+  .panel { padding-inline: 14px; }
+}
+
+/* Very short, such as a phone on its side or a page at 400%: the title bar
+   would leave no room, so all of the window scrolls. */
+@media (max-height: 320px) {
+  .windowInside { overflow-y: auto; }
+  .windowBody { overflow-y: visible; }
+}

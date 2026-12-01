@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { panelState, type PanelInput } from '@/lib/panelState';
 
 /**
  * Shared loading, error and empty states.
@@ -65,27 +66,20 @@ export function EmptyBlock({ message }: { message: string }) {
   return <p className="text-gray-400 text-center py-8">{message}</p>;
 }
 
-/**
- * Picks the right state for a panel: an error beats a spinner, and an empty
- * result is only "empty" once the request has actually succeeded.
- */
+/** Shows the state that `panelState` picks, or the panel itself. */
 export function PanelState({
-  loading,
-  error,
-  isEmpty,
   emptyMessage,
   onRetry,
   children,
-}: {
-  loading: boolean;
-  error?: string;
-  isEmpty?: boolean;
+  ...input
+}: PanelInput & {
   emptyMessage?: string;
   onRetry?: () => void;
   children: React.ReactNode;
 }) {
-  if (error) return <ErrorBlock message={error} onRetry={onRetry} />;
-  if (loading) return <LoadingBlock />;
-  if (isEmpty) return <EmptyBlock message={emptyMessage || 'Nothing to show.'} />;
+  const state = panelState(input);
+  if (state === 'error') return <ErrorBlock message={input.error!} onRetry={onRetry} />;
+  if (state === 'loading') return <LoadingBlock />;
+  if (state === 'empty') return <EmptyBlock message={emptyMessage || 'Nothing to show.'} />;
   return <>{children}</>;
 }

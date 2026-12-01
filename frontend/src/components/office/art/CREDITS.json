@@ -30,5 +30,11 @@
     "made_by": "Claude, an AI model made by Anthropic, at the request of this project's owner",
     "source": "Drawn in code for this project (#147, #149). No other game, artwork or font was used as a source.",
     "licence": "The same as this repository. It has none yet (#51)."
+  },
+  {
+    "pieces": ["font:Inter"],
+    "made_by": "The Inter Project Authors (Rasmus Andersson and others)",
+    "source": "Google Fonts. Next.js downloads it when the site is built, and this site serves it.",
+    "licence": "SIL Open Font License, version 1.1"
   }
 ]
