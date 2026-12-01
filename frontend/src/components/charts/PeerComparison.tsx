@@ -25,7 +25,7 @@ function isMargin(key: string): boolean {
  * off `lower_is_better` rather than the sign alone.
  */
 function verdictTone(row: PeerComparisonRow): string {
-  if (row.premium_discount == null) return 'text-gray-500';
+  if (row.premium_discount == null) return 'text-gray-400';
   if (Math.abs(row.premium_discount) < 0.1) return 'text-gray-400';
   const favourable = row.lower_is_better ? row.premium_discount < 0 : row.premium_discount > 0;
   return favourable ? 'text-emerald-400' : 'text-amber-400';
@@ -41,7 +41,7 @@ export default function PeerComparison({ peers }: { peers: Peers }) {
   // can price). The sector benchmarks do not depend on it and still render.
   if (!peers.peer_count && !hasSector) {
     return (
-      <p className="text-gray-500 text-sm">
+      <p className="text-gray-400 text-sm">
         {peers.summary || 'No comparable companies were available for this ticker.'}
       </p>
     );
@@ -71,7 +71,7 @@ export default function PeerComparison({ peers }: { peers: Peers }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-gray-500 border-b border-white/10">
+              <tr className="text-gray-400 border-b border-white/10">
                 <th className="text-left py-2 font-medium">Metric</th>
                 <th className="text-right py-2 font-medium">Company</th>
                 <th className="text-right py-2 font-medium">Peer median</th>
@@ -121,7 +121,7 @@ export default function PeerComparison({ peers }: { peers: Peers }) {
       {peers.summary && <p className="text-sm text-gray-400 leading-relaxed">{peers.summary}</p>}
 
       {sector.as_of && (
-        <p className="text-xs text-gray-600">Sector snapshot as of {sector.as_of}.</p>
+        <p className="text-xs text-gray-400">Sector snapshot as of {sector.as_of}.</p>
       )}
     </div>
   );
@@ -151,7 +151,7 @@ function BenchmarkCard({
     <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3">
       <p className="text-xs text-gray-400 mb-1">{label}</p>
       <p className="text-xl font-bold text-white">{value.toFixed(2)}</p>
-      {phrase && <p className="text-xs text-gray-500 mt-1">{phrase}</p>}
+      {phrase && <p className="text-xs text-gray-400 mt-1">{phrase}</p>}
     </div>
   );
 }

@@ -12,13 +12,16 @@ import {
   ReferenceLine,
   ComposedChart,
 } from 'recharts';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { ChartData, PricePoint } from '@/types';
+import ChartTable from './ChartTable';
 import ChartTooltip from './ChartTooltip';
 import { AXIS_TICK, CHART_MARGINS, COLORS, GRID } from './chartTheme';
 import { fmtCurrency, shortDate } from './format';
 
 export default function PriceChart({ data, ma }: { data: PricePoint[]; ma: ChartData['moving_averages'] }) {
-  if (!data.length) return <p className="text-gray-500">No price data available.</p>;
+  const reducedMotion = useReducedMotion();
+  if (!data.length) return <p className="text-gray-400">No price data available.</p>;
 
   const chartData = data.map(p => ({
     date: p.date ? shortDate(p.date) : '',
@@ -48,16 +51,25 @@ export default function PriceChart({ data, ma }: { data: PricePoint[]; ma: Chart
           <XAxis dataKey="date" tick={AXIS_TICK} interval="preserveStartEnd" />
           <YAxis yAxisId="price" domain={['auto', 'auto']} tick={AXIS_TICK} />
           <YAxis yAxisId="vol" orientation="right" tick={false} />
-          <Tooltip content={<ChartTooltip formatter={fmtCurrency} />} />
+          <Tooltip isAnimationActive={!reducedMotion} content={<ChartTooltip formatter={fmtCurrency} />} />
 
-          <Bar yAxisId="vol" dataKey="volume" fill="rgba(96,165,250,0.08)" barSize={4} />
-          <Area yAxisId="price" type="monotone" dataKey="close" stroke={COLORS.blue} fill="url(#gradPrice)" strokeWidth={2} dot={false} />
+          <Bar yAxisId="vol" dataKey="volume" fill="rgba(96,165,250,0.08)" barSize={4} isAnimationActive={!reducedMotion} />
+          <Area yAxisId="price" type="monotone" dataKey="close" stroke={COLORS.blue} fill="url(#gradPrice)" strokeWidth={2} dot={false} isAnimationActive={!reducedMotion} />
 
           {ma.sma_20 && <ReferenceLine yAxisId="price" y={ma.sma_20} stroke={COLORS.blue} strokeDasharray="4 4" strokeOpacity={0.5} />}
           {ma.sma_50 && <ReferenceLine yAxisId="price" y={ma.sma_50} stroke={COLORS.cyan} strokeDasharray="4 4" strokeOpacity={0.5} />}
           {ma.sma_200 && <ReferenceLine yAxisId="price" y={ma.sma_200} stroke={COLORS.amber} strokeDasharray="4 4" strokeOpacity={0.5} />}
         </ComposedChart>
       </ResponsiveContainer>
+      <ChartTable
+        title="Price history"
+        columns={['Date', 'Closing price', 'Volume']}
+        rows={data.map((p) => [
+          p.date ?? 'N/A',
+          fmtCurrency(p.close),
+          p.volume != null ? p.volume.toLocaleString() : 'N/A',
+        ])}
+      />
     </div>
   );
 }

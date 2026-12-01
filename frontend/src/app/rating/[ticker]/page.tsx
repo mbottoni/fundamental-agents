@@ -109,7 +109,7 @@ function EstimatedValueCard({ data }: { data: CompanyRating }) {
       ) : (
         <p className="text-gray-300">{reason}</p>
       )}
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-gray-400">
         This does not count towards the call. It depends heavily on its assumptions, and nothing
         shows that it is accurate.
       </p>
@@ -227,7 +227,7 @@ function RatingContent({ ticker }: { ticker: string }) {
                 <RatingCard title="Business" rating={data.business} />
                 <RatingCard title="Price" rating={data.price_rating} />
               </div>
-              <p className="text-sm text-gray-500">Scores go from -1 (worst) to 1 (best).</p>
+              <p className="text-sm text-gray-400">Scores go from -1 (worst) to 1 (best).</p>
               <EstimatedValueCard data={data} />
               <ScenarioCard
                 ticker={ticker}

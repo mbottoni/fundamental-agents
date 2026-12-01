@@ -164,7 +164,7 @@ function ComparePageContent() {
             className="bg-gray-900 border border-gray-700 rounded-xl px-5 py-3 text-center text-lg font-bold w-40 focus:outline-none focus:border-blue-500 transition"
             maxLength={6}
           />
-          <span className="text-gray-500 font-bold text-2xl">vs</span>
+          <span className="text-gray-400 font-bold text-2xl">vs</span>
           <input
             type="text"
             value={ticker2}
@@ -211,15 +211,15 @@ function ComparePageContent() {
                   </div>
                   <div className="grid grid-cols-3 gap-4 text-sm">
                     <div>
-                      <p className="text-gray-500 text-xs uppercase">Sector</p>
+                      <p className="text-gray-400 text-xs uppercase">Sector</p>
                       <p className="font-medium">{stock.sector}</p>
                     </div>
                     <div>
-                      <p className="text-gray-500 text-xs uppercase">Market Cap</p>
+                      <p className="text-gray-400 text-xs uppercase">Market Cap</p>
                       <p className="font-medium">{formatMarketCap(stock.market_cap)}</p>
                     </div>
                     <div>
-                      <p className="text-gray-500 text-xs uppercase">Avg Volume</p>
+                      <p className="text-gray-400 text-xs uppercase">Avg Volume</p>
                       <p className="font-medium">{stock.avg_volume ? `${(stock.avg_volume / 1e6).toFixed(1)}M` : 'N/A'}</p>
                     </div>
                   </div>

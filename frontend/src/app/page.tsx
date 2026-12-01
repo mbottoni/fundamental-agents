@@ -98,7 +98,7 @@ export default function Home() {
                 </div>
                 <div>
                   <p className="font-bold text-sm text-gray-900">{stock.ticker}</p>
-                  <p className="text-xs text-gray-400">{stock.name}</p>
+                  <p className="text-xs text-gray-500">{stock.name}</p>
                 </div>
               </div>
             ))}
@@ -113,7 +113,7 @@ export default function Home() {
                 </div>
                 <div>
                   <p className="font-bold text-sm text-gray-900">{stock.ticker}</p>
-                  <p className="text-xs text-gray-400">{stock.name}</p>
+                  <p className="text-xs text-gray-500">{stock.name}</p>
                 </div>
               </div>
             ))}
@@ -208,7 +208,7 @@ export default function Home() {
             {[...POPULAR_STOCKS, ...POPULAR_STOCKS].map((stock, i) => (
               <div key={i} className="flex-shrink-0 bg-white border border-gray-100 rounded-xl px-4 py-2.5 flex items-center gap-3 hover:shadow-sm transition-shadow">
                 <span className="font-bold text-sm text-brand-700">{stock.ticker}</span>
-                <span className="text-xs text-gray-400">{stock.name}</span>
+                <span className="text-xs text-gray-500">{stock.name}</span>
               </div>
             ))}
           </div>
@@ -438,7 +438,7 @@ export default function Home() {
                 </div>
                 <span className="text-lg font-bold tracking-tight">StockAnalyzer</span>
               </Link>
-              <p className="text-sm text-gray-400 max-w-xs">
+              <p className="text-sm text-gray-500 max-w-xs">
                 AI-powered fundamental stock analysis for smarter investment decisions.
               </p>
             </div>
@@ -446,35 +446,35 @@ export default function Home() {
               <div>
                 <h4 className="font-semibold text-sm mb-3">Tools</h4>
                 <div className="flex flex-col gap-2">
-                  <Link href="/screener" className="text-sm text-gray-400 hover:text-gray-700 transition">Stock Screener</Link>
-                  <Link href="/compare" className="text-sm text-gray-400 hover:text-gray-700 transition">Stock Comparison</Link>
-                  <Link href="/chart/AAPL" className="text-sm text-gray-400 hover:text-gray-700 transition">Charts</Link>
-                  <Link href="/market" className="text-sm text-gray-400 hover:text-gray-700 transition">Market Overview</Link>
-                  <Link href="/lists" className="text-sm text-gray-400 hover:text-gray-700 transition">Stock Lists</Link>
+                  <Link href="/screener" className="text-sm text-gray-500 hover:text-gray-700 transition">Stock Screener</Link>
+                  <Link href="/compare" className="text-sm text-gray-500 hover:text-gray-700 transition">Stock Comparison</Link>
+                  <Link href="/chart/AAPL" className="text-sm text-gray-500 hover:text-gray-700 transition">Charts</Link>
+                  <Link href="/market" className="text-sm text-gray-500 hover:text-gray-700 transition">Market Overview</Link>
+                  <Link href="/lists" className="text-sm text-gray-500 hover:text-gray-700 transition">Stock Lists</Link>
                 </div>
               </div>
               <div>
                 <h4 className="font-semibold text-sm mb-3">Product</h4>
                 <div className="flex flex-col gap-2">
-                  <Link href="/register" className="text-sm text-gray-400 hover:text-gray-700 transition">Stock Analysis</Link>
-                  <Link href="/pricing" className="text-sm text-gray-400 hover:text-gray-700 transition">Pricing</Link>
+                  <Link href="/register" className="text-sm text-gray-500 hover:text-gray-700 transition">Stock Analysis</Link>
+                  <Link href="/pricing" className="text-sm text-gray-500 hover:text-gray-700 transition">Pricing</Link>
                 </div>
               </div>
               <div>
                 <h4 className="font-semibold text-sm mb-3">Account</h4>
                 <div className="flex flex-col gap-2">
-                  <Link href="/login" className="text-sm text-gray-400 hover:text-gray-700 transition">Log In</Link>
-                  <Link href="/register" className="text-sm text-gray-400 hover:text-gray-700 transition">Sign Up</Link>
-                  <Link href="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 transition">Dashboard</Link>
+                  <Link href="/login" className="text-sm text-gray-500 hover:text-gray-700 transition">Log In</Link>
+                  <Link href="/register" className="text-sm text-gray-500 hover:text-gray-700 transition">Sign Up</Link>
+                  <Link href="/dashboard" className="text-sm text-gray-500 hover:text-gray-700 transition">Dashboard</Link>
                 </div>
               </div>
             </div>
           </div>
           <div className="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               &copy; {new Date().getFullYear()} StockAnalyzer AI. All rights reserved.
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-500">
               Financial data provided for educational purposes only. Not investment advice.
             </p>
           </div>
@@ -548,30 +548,30 @@ function AnalysisPreview() {
           <div className="w-10 h-10 rounded-lg bg-brand-100 flex items-center justify-center text-brand-700 font-bold">A</div>
           <div>
             <p className="font-bold">Apple Inc</p>
-            <p className="text-xs text-gray-400">AAPL · NASDAQ</p>
+            <p className="text-xs text-gray-500">AAPL · NASDAQ</p>
           </div>
         </div>
         <div className="text-right">
           <p className="font-bold text-lg">$189.84</p>
-          <p className="text-xs text-emerald-600 font-semibold">+1.24%</p>
+          <p className="text-xs text-emerald-700 font-semibold">+1.24%</p>
         </div>
       </div>
       <div className="border-t border-gray-100 pt-4 grid grid-cols-3 gap-4">
-        <div><p className="text-[10px] uppercase text-gray-400 font-medium">P/E Ratio</p><p className="font-bold text-sm">29.8</p></div>
-        <div><p className="text-[10px] uppercase text-gray-400 font-medium">ROE</p><p className="font-bold text-sm">147.3%</p></div>
-        <div><p className="text-[10px] uppercase text-gray-400 font-medium">DCF Value</p><p className="font-bold text-sm text-emerald-600">$201.20</p></div>
+        <div><p className="text-[10px] uppercase text-gray-500 font-medium">P/E Ratio</p><p className="font-bold text-sm">29.8</p></div>
+        <div><p className="text-[10px] uppercase text-gray-500 font-medium">ROE</p><p className="font-bold text-sm">147.3%</p></div>
+        <div><p className="text-[10px] uppercase text-gray-500 font-medium">DCF Value</p><p className="font-bold text-sm text-emerald-700">$201.20</p></div>
       </div>
       <div className="border-t border-gray-100 pt-4 grid grid-cols-3 gap-4">
-        <div><p className="text-[10px] uppercase text-gray-400 font-medium">Revenue Growth</p><p className="font-bold text-sm">+8.2%</p></div>
-        <div><p className="text-[10px] uppercase text-gray-400 font-medium">Net Margin</p><p className="font-bold text-sm">25.3%</p></div>
-        <div><p className="text-[10px] uppercase text-gray-400 font-medium">RSI</p><p className="font-bold text-sm text-amber-600">58.4</p></div>
+        <div><p className="text-[10px] uppercase text-gray-500 font-medium">Revenue Growth</p><p className="font-bold text-sm">+8.2%</p></div>
+        <div><p className="text-[10px] uppercase text-gray-500 font-medium">Net Margin</p><p className="font-bold text-sm">25.3%</p></div>
+        <div><p className="text-[10px] uppercase text-gray-500 font-medium">RSI</p><p className="font-bold text-sm text-amber-700">58.4</p></div>
       </div>
       <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 bg-emerald-500 rounded-full" />
           <span className="text-sm font-semibold text-emerald-800">Recommendation: BUY</span>
         </div>
-        <span className="text-xs font-medium text-emerald-600">Confidence: 78%</span>
+        <span className="text-xs font-medium text-emerald-700">Confidence: 78%</span>
       </div>
     </div>
   );
@@ -581,7 +581,7 @@ function AnalysisPreview() {
 function AIPreview() {
   return (
     <div className="space-y-3">
-      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Multi-Agent Pipeline</p>
+      <p className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-2">Multi-Agent Pipeline</p>
       {[
         { name: 'Data Gathering', status: 'complete', color: 'emerald' },
         { name: 'Financial Metrics', status: 'complete', color: 'emerald' },
@@ -594,7 +594,7 @@ function AIPreview() {
             <div className={`w-2 h-2 rounded-full ${agent.color === 'emerald' ? 'bg-emerald-500' : 'bg-blue-500 animate-pulse'}`} />
             <span className="text-sm font-medium">{agent.name}</span>
           </div>
-          <span className={`text-xs font-semibold ${agent.color === 'emerald' ? 'text-emerald-600' : 'text-blue-600'}`}>
+          <span className={`text-xs font-semibold ${agent.color === 'emerald' ? 'text-emerald-700' : 'text-blue-600'}`}>
             {agent.status === 'complete' ? 'Complete' : 'Generating...'}
           </span>
         </div>

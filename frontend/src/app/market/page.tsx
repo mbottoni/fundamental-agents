@@ -77,7 +77,7 @@ function MarketPageContent() {
         {/* Sector Performance */}
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 mb-8">
           <h2 className="text-xl font-bold mb-1">Sector Performance</h2>
-          <p className="text-sm text-gray-500 mb-4">
+          <p className="text-sm text-gray-400 mb-4">
             {sectors[0]?.date
               ? `Average change among ${sectors[0].exchange || 'listed'} companies on ${sectors[0].date}`
               : 'Average change by sector'}
@@ -143,7 +143,7 @@ function MarketPageContent() {
                 <tbody>
                   {currentData.map((stock, i) => (
                     <tr key={stock.symbol} className="border-b border-gray-800/50 hover:bg-gray-800/30 transition">
-                      <td className="px-5 py-3 text-gray-500">{i + 1}</td>
+                      <td className="px-5 py-3 text-gray-400">{i + 1}</td>
                       <td className="px-5 py-3 font-bold text-blue-400">{stock.symbol}</td>
                       <td className="px-5 py-3 text-gray-300 max-w-[200px] truncate">{stock.name}</td>
                       <td className="px-5 py-3 text-right font-medium">${stock.price?.toFixed(2)}</td>

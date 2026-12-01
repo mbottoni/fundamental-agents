@@ -11,3 +11,12 @@ export const shortDate = (d: string) => {
   const parts = d.split('-');
   return `${parts[1]}/${parts[2]}`;
 };
+
+/** A large amount, such as $1.25B or $200K. Always in billions, a small one would be $0.00B. */
+export const fmtLarge = (v: number) =>
+  v.toLocaleString('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    notation: 'compact',
+    maximumFractionDigits: 2,
+  });

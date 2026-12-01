@@ -121,7 +121,7 @@ function ReportPageContent() {
             <div className="flex items-center gap-3">
               {report && (
                 <>
-                  <span className="text-gray-500 text-xs">
+                  <span className="text-gray-400 text-xs">
                     Generated {new Date(report.created_at).toLocaleString()}
                   </span>
                   <button
@@ -155,7 +155,7 @@ function ReportPageContent() {
           {/* Sidebar - Table of Contents */}
           <aside className="hidden lg:block w-64 flex-shrink-0 print:hidden">
             <div className="sticky top-20 px-6 py-8">
-              <p className="text-xs uppercase tracking-wider text-gray-500 font-semibold mb-4">Table of Contents</p>
+              <p className="text-xs uppercase tracking-wider text-gray-400 font-semibold mb-4">Table of Contents</p>
               <nav className="space-y-0.5">
                 {sections.map(({ id, title }) => (
                   <a
@@ -164,7 +164,7 @@ function ReportPageContent() {
                     className={`block text-sm py-1.5 px-3 rounded-md transition ${
                       activeSection === id
                         ? 'bg-blue-500/10 text-blue-400 font-medium'
-                        : 'text-gray-500 hover:text-gray-300'
+                        : 'text-gray-400 hover:text-gray-300'
                     }`}
                   >
                     {title}
@@ -275,16 +275,16 @@ function ReportPageContent() {
                   {/* Profitability & Valuation */}
                   <div className="grid md:grid-cols-2 gap-6">
                     <ChartSection title="Profitability" id="viz-profitability">
-                      <MetricBars data={cd.profitability} color={COLORS.emerald} formatter={fmtPct} />
+                      <MetricBars title="Profitability" data={cd.profitability} color={COLORS.emerald} formatter={fmtPct} />
                     </ChartSection>
                     <ChartSection title="Valuation Multiples" id="viz-valuation">
-                      <MetricBars data={cd.valuation_multiples} color={COLORS.blue} formatter={fmtNum} />
+                      <MetricBars title="Valuation multiples" data={cd.valuation_multiples} color={COLORS.blue} formatter={fmtNum} />
                     </ChartSection>
                   </div>
 
                   {/* Growth */}
                   <ChartSection title="Growth Metrics" id="viz-growth">
-                    <MetricBars data={cd.growth} color={COLORS.cyan} formatter={fmtPct} />
+                    <MetricBars title="Growth" data={cd.growth} color={COLORS.cyan} formatter={fmtPct} />
                   </ChartSection>
 
                   {/* Sentiment */}
@@ -314,12 +314,12 @@ function ReportPageContent() {
                     <div className="grid md:grid-cols-2 gap-6">
                       {cd.revenue_segments.product?.length > 0 && (
                         <ChartSection title="Revenue by Product" id="viz-rev-product">
-                          <RevenueDonut data={cd.revenue_segments.product} />
+                          <RevenueDonut title="Revenue by product" data={cd.revenue_segments.product} />
                         </ChartSection>
                       )}
                       {cd.revenue_segments.geographic?.length > 0 && (
                         <ChartSection title="Revenue by Geography" id="viz-rev-geo">
-                          <RevenueDonut data={cd.revenue_segments.geographic} />
+                          <RevenueDonut title="Revenue by geography" data={cd.revenue_segments.geographic} />
                         </ChartSection>
                       )}
                     </div>
