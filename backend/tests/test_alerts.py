@@ -130,6 +130,59 @@ class TestRecommendationChanges:
 
         assert evaluate_alerts(db, user_id=user.id) == []
 
+    def test_a_change_is_told_once_however_long_it_stands(self, client, auth_headers, db, user):
+        """It came back every day until the ticker was analysed again."""
+        watch(client, auth_headers)
+        snapshot(db, user.id, "AAPL", "hold", age_days=10)
+        snapshot(db, user.id, "AAPL", "buy", age_days=5)
+
+        (first,) = evaluate_alerts(db, user_id=user.id)
+        first.created_at = datetime.now(timezone.utc) - timedelta(days=3)
+        db.commit()
+
+        assert evaluate_alerts(db, user_id=user.id) == []
+
+    def test_a_later_change_is_still_told(self, client, auth_headers, db, user):
+        watch(client, auth_headers)
+        snapshot(db, user.id, "AAPL", "hold", age_days=10)
+        snapshot(db, user.id, "AAPL", "buy", age_days=5)
+        (first,) = evaluate_alerts(db, user_id=user.id)
+        first.created_at = datetime.now(timezone.utc) - timedelta(days=3)
+        db.commit()
+
+        snapshot(db, user.id, "AAPL", "sell", age_days=1)
+        (second,) = evaluate_alerts(db, user_id=user.id)
+        assert "BUY to SELL" in second.message
+
+    def test_a_change_soon_after_another_is_told_later(self, client, auth_headers, db, user):
+        """The daily limit delays an alert. It must not lose it."""
+        watch(client, auth_headers)
+        snapshot(db, user.id, "AAPL", "hold", age_days=10)
+        snapshot(db, user.id, "AAPL", "buy", age_days=2)
+        (first,) = evaluate_alerts(db, user_id=user.id)
+        first.created_at = datetime.now(timezone.utc) - timedelta(hours=23)
+        db.commit()
+        latest = snapshot(db, user.id, "AAPL", "sell", age_days=0)
+        latest.created_at = datetime.now(timezone.utc) - timedelta(hours=22)
+        db.commit()
+        assert evaluate_alerts(db, user_id=user.id) == []
+
+        first.created_at = datetime.now(timezone.utc) - timedelta(hours=25)
+        db.commit()
+        (second,) = evaluate_alerts(db, user_id=user.id)
+        assert "BUY to SELL" in second.message
+
+    @pytest.mark.parametrize("calls", [(None, "buy"), ("buy", None), (None, None)])
+    def test_an_analysis_without_a_call_is_not_a_change(
+        self, client, auth_headers, db, user, calls
+    ):
+        """One of these would otherwise stop the sweep for every user."""
+        watch(client, auth_headers)
+        snapshot(db, user.id, "AAPL", calls[0], age_days=10)
+        snapshot(db, user.id, "AAPL", calls[1], age_days=1)
+
+        assert evaluate_alerts(db, user_id=user.id) == []
+
 
 class TestAlertsApi:
     def test_requires_authentication(self, client: TestClient):

@@ -33,19 +33,23 @@ logger = logging.getLogger("stock_analyzer.services.alerts")
 DEDUPE_HOURS = 24
 
 
-def _recently_alerted(db: Session, user_id: int, ticker: str, kind: str) -> bool:
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=DEDUPE_HOURS)
+def _alerted_since(db: Session, user_id: int, ticker: str, kind: str, since: datetime) -> bool:
     return (
         db.query(Alert)
         .filter(
             Alert.user_id == user_id,
             Alert.ticker == ticker,
             Alert.kind == kind,
-            Alert.created_at >= cutoff,
+            Alert.created_at >= since,
         )
         .first()
         is not None
     )
+
+
+def _recently_alerted(db: Session, user_id: int, ticker: str, kind: str) -> bool:
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=DEDUPE_HOURS)
+    return _alerted_since(db, user_id, ticker, kind, cutoff)
 
 
 def _latest_prices(tickers: list[str]) -> dict[str, Optional[float]]:
@@ -99,7 +103,13 @@ def _check_price_targets(
 
 
 def _check_recommendation_changes(db: Session, items: list[WatchlistItem]) -> list[Alert]:
-    """Alert when the two most recent analyses of a watched ticker disagree."""
+    """
+    Alert once when the two most recent analyses of a watched ticker disagree.
+
+    They go on disagreeing until the ticker is analysed again, so an alert
+    since the latest one means that this change has been told. The daily limit
+    alone let it come back every day.
+    """
     alerts: list[Alert] = []
 
     for item in items:
@@ -117,9 +127,13 @@ def _check_recommendation_changes(db: Session, items: list[WatchlistItem]) -> li
             continue
 
         latest, previous = snapshots
-        if not latest.recommendation or latest.recommendation == previous.recommendation:
+        # Without both calls there is no change to describe.
+        if not latest.recommendation or not previous.recommendation:
             continue
-        if _recently_alerted(db, item.user_id, item.ticker, KIND_RECOMMENDATION_CHANGE):
+        if latest.recommendation == previous.recommendation:
+            continue
+        told = (db, item.user_id, item.ticker, KIND_RECOMMENDATION_CHANGE)
+        if _recently_alerted(*told) or _alerted_since(*told, latest.created_at):
             continue
 
         alerts.append(
