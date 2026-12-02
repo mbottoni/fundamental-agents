@@ -228,6 +228,45 @@ test('every place works, and the menu reaches the classic pages', async ({ page 
   api.expectNothingUnexpected();
 });
 
+test('the filing cabinet lists analyses with their state and date, and marks older reports', async ({
+  page,
+}) => {
+  const api = await open(page, (fake) => {
+    fake.earlier = [
+      { id: 3, ticker: 'KO', status: 'complete', user_id: 1, created_at: '2026-06-01T12:00:00Z', report_id: 8, report_is_older: false },
+      { id: 2, ticker: 'PEP', status: 'complete', user_id: 1, created_at: '2026-05-01T12:00:00Z', report_id: 7, report_is_older: true },
+      { id: 1, ticker: 'MNST', status: 'failed', user_id: 1, created_at: '2026-04-01T12:00:00Z', report_id: null },
+    ];
+  });
+  await place(page, 'cabinet').click();
+  const files = page.getByRole('dialog', { name: 'Files' });
+  const rows = files.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText('KO, done');
+  await expect(rows.nth(0)).not.toContainText('older');
+  await expect(rows.nth(1)).toContainText('An older report');
+  await expect(rows.nth(2)).toContainText('MNST, failed');
+  await expect(rows.nth(2).getByRole('link')).toHaveCount(0);
+  await rows.nth(1).getByRole('link', { name: 'Open the report' }).click();
+  await expect(page).toHaveURL(/\/office\/report\/7$/);
+  api.expectNothingUnexpected();
+});
+
+test('the board says how many alerts are unread, and goes to them', async ({ page }) => {
+  const api = await open(page);
+  const board = place(page, 'board');
+  await expect(board).toHaveAccessibleName(/^Alerts, \d+ unread$/);
+  await board.click();
+  await expect(page).toHaveURL(/\/office\/alerts$/);
+  await expect(page.getByText('New analyses do not raise alerts.')).toBeVisible();
+  await expect(page.getByText('AAPL passed your target.')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to the office' }).click();
+  await place(page, 'account').click();
+  await expect(page).toHaveURL(/\/office\/account$/);
+  await expect(page.getByRole('heading', { name: 'Delete your account' })).toBeVisible();
+  api.expectNothingUnexpected();
+});
+
 test('a ticker that cannot be right is refused before anything is asked', async ({ page }) => {
   const api = await open(page);
   await ask(page, '.');

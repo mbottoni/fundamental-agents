@@ -1178,6 +1178,11 @@ export interface components {
             id: number;
             /** Report Id */
             report_id?: number | null;
+            /**
+             * Report Is Older
+             * @description Whether its report was made by the older code, with a price and a call.
+             */
+            report_is_older?: boolean | null;
             /** Status */
             status: string;
             /** Ticker */
@@ -1216,6 +1221,11 @@ export interface components {
             progress: string;
             /** Report Id */
             report_id?: number | null;
+            /**
+             * Report Is Older
+             * @description Whether its report was made by the older code, with a price and a call.
+             */
+            report_is_older?: boolean | null;
             /** Status */
             status: string;
             /**

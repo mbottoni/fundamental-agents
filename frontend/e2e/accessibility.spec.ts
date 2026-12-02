@@ -61,6 +61,8 @@ const PAGES: {
   { path: '/office', ready: '[data-layout] canvas', signedIn: true },
   { path: '/office/desk', ready: 'role=heading[name="AAPL"]', signedIn: true },
   { path: '/office/rating/AAPL', ready: 'text=Your call', signedIn: true },
+  { path: '/office/account', ready: 'text=Signed in as', signedIn: true },
+  { path: '/office/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',
