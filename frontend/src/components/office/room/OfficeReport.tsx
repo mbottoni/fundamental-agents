@@ -26,6 +26,8 @@ const MADE_BY: Record<string, PersonId> = {
 export default function OfficeReport({ reportId }: { reportId: string }) {
   const { report, chartData, error, loading, reload } = useReport(reportId);
   const isNew = !!chartData?.sec;
+  // A report has its own title, which names the page: only one may be its heading.
+  const Title = report ? 'p' : 'h1';
 
   return (
     <Kit>
@@ -38,9 +40,9 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
         </nav>
         <Panel className="!p-0 print:!shadow-none">
           <div className="flex items-center justify-between gap-3 bg-[#8a3f45] px-4 py-3 text-white print:hidden">
-            <h1>
+            <Title>
               <PixelText text="Report" size={2} />
-            </h1>
+            </Title>
             {report && (
               <span className="text-sm">
                 Made {new Date(report.created_at).toLocaleDateString()}

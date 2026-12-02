@@ -44,7 +44,7 @@ function ResetPassword() {
 
       <div className="relative z-10 glass-card-strong p-8 sm:p-10 w-full max-w-md mx-4 shadow-2xl">
         <div className="text-center mb-8">
-          <h2 className="text-2xl font-bold">{success ? 'Password Reset!' : 'Set New Password'}</h2>
+          <h1 className="text-2xl font-bold">{success ? 'Password Reset!' : 'Set New Password'}</h1>
         </div>
 
         {error && (

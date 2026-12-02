@@ -13,8 +13,8 @@ import { problems } from './axe';
 // Otherwise text could be checked part of the way through fading in.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-for (const { path, ready, signedIn, open } of PAGES) {
-  test(`${path} has no problems axe can find`, async ({ page }) => {
+for (const { path, name = path, ready, signedIn, open } of PAGES) {
+  test(`${name} has no problems axe can find`, async ({ page }) => {
     const api = await FakeApi.start(page);
     if (signedIn) await api.signIn(page);
     await page.goto(path);
@@ -22,6 +22,8 @@ for (const { path, ready, signedIn, open } of PAGES) {
     await open?.(page);
 
     expect(await problems(page)).toEqual([]);
+    // A screen reader can go straight to it, so it must name this page.
+    await expect(page.locator('h1')).toHaveCount(1);
     // Not `innerWidth`, which a phone's browser makes larger to fit the page.
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, 'the whole page scrolls sideways').toBeLessThanOrEqual(
@@ -33,8 +35,8 @@ for (const { path, ready, signedIn, open } of PAGES) {
 
 // The narrowest phones in use (#157). A text box's own width depends on the
 // system's fonts, so a page that only just fits at 360 may not on CI's Linux.
-for (const { path, ready, signedIn, open } of PAGES) {
-  test(`${path} fits a 320-pixel phone`, async ({ page }, testInfo) => {
+for (const { path, name = path, ready, signedIn, open } of PAGES) {
+  test(`${name} fits a 320-pixel phone`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'only on the phone');
     await page.setViewportSize({ width: 320, height: 800 });
     const api = await FakeApi.start(page);
@@ -80,12 +82,18 @@ test('the Analyze button is not cut off on a narrow phone', async ({ page }) => 
   api.expectNothingUnexpected();
 });
 
-for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account', '/office/kit', '/office/scene']) {
+const SIGNED_OUT = ['/login', '/office/kit', '/office/scene'];
+for (const path of [
+  ...SIGNED_OUT,
+  '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account',
+  '/office', '/office/desk', '/office/account', '/office/alerts', '/office/report/8',
+]) {
   test(`${path} shows where the keyboard is`, async ({ page }) => {
     const api = await FakeApi.start(page);
-    if (path !== '/login' && !path.startsWith('/office')) await api.signIn(page);
+    if (!SIGNED_OUT.includes(path)) await api.signIn(page);
     await page.goto(path);
-    await page.locator('main, form, h1').first().waitFor();
+    // A report loads after the page, and has the most to reach.
+    await page.locator(path.includes('/report/') ? 'summary' : 'main, form, h1').first().waitFor();
 
     const unclear: string[] = [];
     const reached = new Set<string>();

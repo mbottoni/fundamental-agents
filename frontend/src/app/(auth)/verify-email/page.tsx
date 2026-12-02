@@ -54,7 +54,7 @@ function VerifyEmail() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold mb-2">Email Verified!</h2>
+            <h1 className="text-2xl font-bold mb-2">Email Verified!</h1>
             <p className="text-gray-400 text-sm mb-6">{message}</p>
             <Link href="/dashboard" className="btn-primary inline-block">Go to Dashboard</Link>
           </div>
@@ -67,7 +67,7 @@ function VerifyEmail() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </div>
-            <h2 className="text-2xl font-bold mb-2">Verification Failed</h2>
+            <h1 className="text-2xl font-bold mb-2">Verification Failed</h1>
             <p className="text-gray-400 text-sm mb-6">{message}</p>
             <Link href="/login" className="text-blue-400 hover:underline text-sm">Back to login</Link>
           </div>

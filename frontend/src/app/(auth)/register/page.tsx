@@ -85,7 +85,7 @@ export default function RegisterPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
             </svg>
           </div>
-          <h2 className="text-2xl font-bold">Create your account</h2>
+          <h1 className="text-2xl font-bold">Create your account</h1>
           <p className="text-gray-400 text-sm mt-1">Start analyzing stocks in minutes</p>
         </div>
 
