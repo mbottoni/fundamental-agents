@@ -1,0 +1,76 @@
+/** Reports in the office (#153), with the made-up API. */
+import { expect, test, type Page } from '@playwright/test';
+import { FakeApi } from './api';
+import { problems } from './axe';
+
+async function open(page: Page, id: string, set?: (api: FakeApi) => void): Promise<FakeApi> {
+  const api = await FakeApi.start(page);
+  await api.signIn(page);
+  set?.(api);
+  await page.goto(`/office/report/${id}`);
+  return api;
+}
+
+const article = (page: Page) => page.locator('article');
+
+test('a new report opens directly, says who made each part, and has its charts', async ({ page }) => {
+  const api = await open(page, '8');
+  await expect(article(page)).toContainText('Losses Inc. (LOSS)');
+  await expect(page.getByText('By the writer').first()).toBeVisible();
+  await expect(page.getByText('This is an older report')).toHaveCount(0);
+  await expect(page.getByText('This is not financial advice.').last()).toBeVisible();
+  await expect(page.locator('#viz-years svg.recharts-surface').first()).toBeVisible();
+  await page.reload();
+  await expect(article(page)).toContainText('Losses Inc. (LOSS)');
+  await page.getByRole('link', { name: 'Back to the office' }).click();
+  await expect(page).toHaveURL(/\/office$/);
+  api.expectNothingUnexpected();
+});
+
+test('an older report says that it is older, and names nobody', async ({ page }) => {
+  const api = await open(page, '7');
+  await expect(article(page)).toContainText('A sound company.');
+  await expect(page.getByText('This is an older report')).toBeVisible();
+  await expect(page.getByText(/^By the /)).toHaveCount(0);
+  await expect(page.locator('#viz-dividends svg.recharts-surface').first()).toBeVisible();
+  api.expectNothingUnexpected();
+});
+
+test('printing leaves the office out, and keeps the report and its charts', async ({ page }) => {
+  const api = await open(page, '8');
+  await expect(page.locator('#viz-years svg.recharts-surface').first()).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('link', { name: 'Back to the office' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
+  await expect(article(page)).toBeVisible();
+  await expect(page.locator('#viz-years svg.recharts-surface').first()).toBeVisible();
+  // White paper, not the office's dark page.
+  const kit = page.locator('main').locator('xpath=..');
+  expect(await kit.evaluate((one) => getComputedStyle(one).backgroundColor)).toBe('rgb(255, 255, 255)');
+  await page.emulateMedia({ media: 'screen' });
+  expect(await kit.evaluate((one) => getComputedStyle(one).backgroundColor)).toBe('rgb(47, 32, 48)');
+  api.expectNothingUnexpected();
+});
+
+for (const [why, code] of [['does not exist', 404], ['belongs to someone else', 403]] as const) {
+  test(`a report that ${why} says so, with a way back`, async ({ page }) => {
+    const api = await open(page, '8', (fake) => fake.failing.set('GET /reports/8', code));
+    await expect(page.getByText('An error.')).toBeVisible();
+    await expect(article(page)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to the office' })).toBeVisible();
+    api.expectNothingUnexpected();
+  });
+}
+
+test.describe('without motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  for (const id of ['7', '8']) {
+    test(`axe finds no problems in report ${id}`, async ({ page }) => {
+      const api = await open(page, id);
+      await page.locator('svg.recharts-surface').first().waitFor();
+      expect(await problems(page)).toEqual([]);
+      api.expectNothingUnexpected();
+    });
+  }
+});

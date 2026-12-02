@@ -75,7 +75,7 @@ test('a new report: the real wait is live, and what ended meanwhile is a labelle
   // It does not leave the office by itself.
   expect(new URL(page.url()).pathname).toBe('/office');
   await page.getByRole('link', { name: 'Open the report' }).click();
-  await expect(page).toHaveURL(/\/report\/7$/);
+  await expect(page).toHaveURL(/\/office\/report\/7$/);
   api.expectNothingUnexpected();
 });
 
