@@ -4,12 +4,9 @@
  * Each one only draws what it is given. Frame 0 is the still version of
  * anything that moves.
  */
-import type { PersonId, Pose } from './characters';
 import { PALETTE as p } from './palette';
-import { block, dither, pattern, rect, type Box, type Pixels, type Point } from './pixels';
-
-/** Every desk is this size. */
-export const DESK = { w: 58, h: 24 };
+import type { PersonId, Pose } from './people';
+import { block, DESK, dither, pattern, rect, type Box, type Pixels, type Point } from './pixels';
 
 export function drawWall(ctx: Pixels, l: { w: number; wall: number }) {
   rect(ctx, 0, 0, l.w, l.wall, p.wall);

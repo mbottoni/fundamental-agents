@@ -8,9 +8,8 @@
  * C c clothes  A a their own colour  . nothing
  */
 import { PALETTE } from './palette';
+import type { PersonId, Pose } from './people';
 import type { Pixels } from './pixels';
-
-export type PersonId = 'front' | 'records' | 'business' | 'value' | 'numbers' | 'writer';
 
 export const PERSON_WIDTH = 16;
 
@@ -129,9 +128,6 @@ export const COLOURS: Record<PersonId, Record<string, string>> = {
 
 /** The same for everyone. */
 export const FIXED: Record<string, string> = { E: '#1b1426', M: '#8d3b45', W: '#ffffff', G: '#2c3350' };
-
-export const POSES = ['idle', 'working', 'done', 'problem'] as const;
-export type Pose = (typeof POSES)[number];
 
 export function drawPerson(
   ctx: Pixels,

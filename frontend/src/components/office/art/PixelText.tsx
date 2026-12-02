@@ -36,7 +36,8 @@ export default function PixelText({ text, size = 3 }: { text: string; size?: num
         width={width * size}
         height={7 * size}
         shapeRendering="crispEdges"
-        style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
+        // Not inline styles, which a strict policy blocks (#42).
+        className="block h-auto max-w-full"
       >
         <path d={path} fill="currentColor" />
       </svg>

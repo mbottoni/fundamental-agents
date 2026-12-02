@@ -67,6 +67,7 @@ export default function ArtSheet() {
             align="right"
             current="/office/art"
             links={[
+              { href: '/office/scene', label: 'Office scene' },
               { href: '/office/kit', label: 'Office kit' },
               { href: '/office/art', label: 'Office art' },
             ]}

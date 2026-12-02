@@ -17,6 +17,9 @@ export function rect(ctx: Pixels, x: number, y: number, w: number, h: number, co
   ctx.fillRect(Math.round(x), Math.round(y), w, h);
 }
 
+/** Every desk is this size. */
+export const DESK = { w: 58, h: 24 };
+
 /** A filled box with an outline, and its corners cut off. */
 export function block(ctx: Pixels, { x, y, w, h }: Box, fill: string, ink: string) {
   rect(ctx, x + 1, y, w - 2, h, ink);

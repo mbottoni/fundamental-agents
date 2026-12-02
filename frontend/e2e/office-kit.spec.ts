@@ -100,7 +100,7 @@ test('the menu closes with Escape, when the keyboard leaves, and after a choice'
 
   await menu.focus();
   await page.keyboard.press('Enter');
-  await expect(links).toHaveCount(2);
+  await expect(links).toHaveCount(3);
   await page.keyboard.press('Tab');
   await expect(links.first()).toBeFocused();
   await page.keyboard.press('Escape');
@@ -108,7 +108,7 @@ test('the menu closes with Escape, when the keyboard leaves, and after a choice'
   await expect(links).toHaveCount(0);
 
   await page.keyboard.press('Enter');
-  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i += 1) await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Primary' })).toBeFocused();
   await expect(links).toHaveCount(0);
 

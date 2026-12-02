@@ -57,6 +57,7 @@ const PAGES: {
   { path: '/account-deleted', ready: 'h1' },
   { path: '/office/art', ready: 'h1' },
   { path: '/office/kit', ready: 'h1' },
+  { path: '/office/scene', ready: '[data-layout] canvas' },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',
@@ -126,7 +127,7 @@ test('the Analyze button is not cut off on a narrow phone', async ({ page }) => 
   api.expectNothingUnexpected();
 });
 
-for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account', '/office/kit']) {
+for (const path of ['/login', '/dashboard', '/screener', '/compare', '/portfolio', '/alerts', '/account', '/office/kit', '/office/scene']) {
   test(`${path} shows where the keyboard is`, async ({ page }) => {
     const api = await FakeApi.start(page);
     if (path !== '/login' && !path.startsWith('/office')) await api.signIn(page);
