@@ -221,7 +221,7 @@ test('every place works, and the menu reaches the classic pages', async ({ page 
   await place(page, 'cabinet').click();
   await expect(page.getByRole('dialog', { name: 'Files' })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(place(page, 'mine')).toHaveAttribute('href', '/portfolio');
+  await expect(place(page, 'mine')).toHaveAttribute('href', '/office/desk');
   await page.locator('summary').click();
   await page.getByRole('navigation').getByRole('link', { name: 'Dashboard' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);

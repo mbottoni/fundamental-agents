@@ -59,6 +59,8 @@ const PAGES: {
   { path: '/office/kit', ready: 'h1' },
   { path: '/office/scene', ready: '[data-layout] canvas' },
   { path: '/office', ready: '[data-layout] canvas', signedIn: true },
+  { path: '/office/desk', ready: 'role=heading[name="AAPL"]', signedIn: true },
+  { path: '/office/rating/AAPL', ready: 'text=Your call', signedIn: true },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',

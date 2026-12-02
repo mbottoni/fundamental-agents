@@ -556,6 +556,8 @@ export class FakeApi {
         return [200, secReport];
       case 'GET /ratings/AAPL':
         return [200, rating];
+      case 'GET /ratings/MSFT':
+        return [200, { ...rating, ticker: 'MSFT', entered: null }];
       case 'GET /ratings/AAPL/scenario':
         return [200, scenario];
       case 'DELETE /ratings/AAPL/price':

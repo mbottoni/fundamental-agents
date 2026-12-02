@@ -181,12 +181,17 @@ test('the office is a small download, and other pages do not have it', async ({ 
   const size = (pick: (url: string) => boolean) =>
     own.filter(([url]) => pick(url)).reduce((sum, [, bytes]) => sum + bytes, 0);
   const code = size(office.isPage);
-  const picture = size((url) => !office.isPage(url));
-  console.log(`The office's own code: ${code} bytes compressed, and its picture ${picture}`);
+  // The picture's files are the ones with the art, and what loads with them.
+  // Others are other pages', which Next.js loads early for links.
+  const picture = size((url) => office.hasArt.has(url));
+  const early = size((url) => !office.isPage(url) && !office.hasArt.has(url));
+  console.log(
+    `The office's own code: ${code} bytes compressed, its picture ${picture}, and other pages' ${early}`
+  );
   expect(other.found.size).toBeGreaterThan(2);
   expect(code).toBeGreaterThan(2_000);
   expect(code).toBeLessThan(CODE_LIMIT);
-  expect(picture).toBeGreaterThan(5_000);
+  expect(picture).toBeGreaterThan(2_000);
   expect(picture).toBeLessThan(ART_LIMIT);
   // The art is only in the picture, which the dashboard does not have.
   expect(office.hasArt.size).toBeGreaterThan(0);
