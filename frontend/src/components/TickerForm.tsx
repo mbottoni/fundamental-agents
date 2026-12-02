@@ -3,15 +3,15 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-/** Goes to a company's rating page. */
-export default function TickerForm() {
+/** Goes to a company's rating page, in classic or in the office. */
+export default function TickerForm({ base = '/rating' }: { base?: string }) {
   const router = useRouter();
   const [ticker, setTicker] = useState('');
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     const value = ticker.trim().toUpperCase();
-    if (value) router.push(`/rating/${encodeURIComponent(value)}`);
+    if (value) router.push(`${base}/${encodeURIComponent(value)}`);
   };
 
   return (

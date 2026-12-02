@@ -76,7 +76,7 @@ export default function OfficeRoom() {
         value: () => setOpen('value'),
         numbers: () => setOpen('numbers'),
         writer: () => setOpen('writer'),
-        mine: '/portfolio',
+        mine: '/office/desk',
         cabinet: () => setOpen('cabinet'),
         board: '/alerts',
         account: '/account',
