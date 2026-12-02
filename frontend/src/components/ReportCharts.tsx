@@ -107,7 +107,7 @@ export default function ReportCharts({ data: cd }: { data: ChartData }) {
       <ChartSection title="Risk Metrics" id="viz-risk">
         <div className="flex flex-wrap gap-6 items-start">
           <RiskBadge rating={cd.risk?.rating || 'unknown'} />
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 flex-1">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 flex-1 basis-56 min-w-0">
             <Stat label="Annual Volatility" value={fmtPct(cd.risk?.annual_volatility)} />
             <Stat label="Sharpe Ratio" value={fmtNum(cd.risk?.sharpe_ratio)} />
             <Stat label="Sortino Ratio" value={fmtNum(cd.risk?.sortino_ratio)} />

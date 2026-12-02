@@ -77,7 +77,7 @@ export default function PricingPage() {
     <div className="min-h-screen bg-white text-gray-900">
       {/* ── Navigation ─────────────────────────────────────── */}
       <nav className="border-b border-gray-100 bg-white">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <Link href="/" className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-brand-600 flex items-center justify-center">
@@ -87,12 +87,21 @@ export default function PricingPage() {
               </div>
               <span className="text-lg font-bold tracking-tight">StockAnalyzer</span>
             </Link>
-            <div className="flex items-center gap-4">
-              <Link href="/dashboard" className="text-sm text-gray-500 hover:text-gray-900 transition font-medium">
+            <div className="flex items-center gap-3 md:gap-4">
+              {/* On a phone, as on the home page: there is no room for both. */}
+              <Link
+                href="/dashboard"
+                className={`text-sm text-gray-500 hover:text-gray-900 transition font-medium ${isAuthenticated ? '' : 'hidden md:inline'}`}
+              >
                 Dashboard
               </Link>
               {!isAuthenticated && (
-                <Link href="/register" className="text-sm bg-brand-600 hover:bg-brand-700 text-white px-5 py-2 rounded-lg transition font-semibold">
+                <Link href="/login" className="md:hidden text-sm text-gray-500 hover:text-gray-900 transition font-medium">
+                  Log In
+                </Link>
+              )}
+              {!isAuthenticated && (
+                <Link href="/register" className="text-sm bg-brand-600 hover:bg-brand-700 text-white px-4 py-1.5 md:px-5 md:py-2 rounded-lg transition font-semibold">
                   Sign Up
                 </Link>
               )}
@@ -165,7 +174,7 @@ export default function PricingPage() {
       {/* ── Feature Comparison Table ───────────────────────── */}
       <div className="max-w-4xl mx-auto px-6 pb-24">
         {/* Table header */}
-        <div className="sticky top-0 bg-white z-10 border-b border-gray-200 grid grid-cols-[1fr_120px_120px] items-end py-4">
+        <div className="sticky top-0 bg-white z-10 border-b border-gray-200 grid grid-cols-[minmax(0,1fr)_5rem_5rem] sm:grid-cols-[1fr_120px_120px] items-end py-4">
           <div />
           <div className="text-center">
             <p className="font-bold text-sm">Free</p>
@@ -185,9 +194,9 @@ export default function PricingPage() {
             {section.features.map((feature) => (
               <div
                 key={feature.name}
-                className="grid grid-cols-[1fr_120px_120px] items-center py-3 border-b border-gray-50 hover:bg-gray-50/50 transition-colors"
+                className="grid grid-cols-[minmax(0,1fr)_5rem_5rem] sm:grid-cols-[1fr_120px_120px] items-center py-3 border-b border-gray-50 hover:bg-gray-50/50 transition-colors"
               >
-                <p className="text-sm text-gray-700 pr-4">{feature.name}</p>
+                <p className="text-sm text-gray-700 pr-4 break-words">{feature.name}</p>
                 <div className="text-center">
                   <FeatureValue value={feature.free} />
                 </div>

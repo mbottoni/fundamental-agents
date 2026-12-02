@@ -1,0 +1,94 @@
+/** The pages that the accessibility tests check, at desktop and phone size. Add new pages here. */
+import { expect, type Page } from '@playwright/test';
+import { LINK_TOKEN } from './api';
+
+/** Each page, what shows that it has loaded, and what to open on it first. */
+export const PAGES: {
+  path: string;
+  ready: string;
+  signedIn?: boolean;
+  open?: (page: Page) => Promise<void>;
+}[] = [
+  { path: '/', ready: 'h1' },
+  { path: '/login', ready: 'form' },
+  { path: '/register', ready: 'form' },
+  { path: '/forgot-password', ready: 'form' },
+  { path: `/reset-password?token=${LINK_TOKEN}`, ready: 'form' },
+  { path: '/reset-password', ready: 'text=Request a new reset link' },
+  { path: `/verify-email?token=${LINK_TOKEN}`, ready: 'text=Email Verified!' },
+  { path: '/pricing', ready: 'h1' },
+  { path: '/dashboard', ready: 'form', signedIn: true },
+  { path: '/rating', ready: 'form', signedIn: true },
+  {
+    path: '/rating/AAPL',
+    ready: 'text=Estimated value',
+    signedIn: true,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Try your own assumptions' }).click();
+      await page.getByLabel('Discount rate (%)').waitFor();
+    },
+  },
+  {
+    path: '/portfolio',
+    ready: 'text=Result so far',
+    signedIn: true,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Add a holding' }).click();
+      await page.getByLabel('Number of shares').waitFor();
+    },
+  },
+  { path: '/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
+  {
+    path: '/account',
+    ready: 'text=See what Premium has',
+    signedIn: true,
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Delete my account' }).click();
+      await page.getByLabel('Your password, to confirm').waitFor();
+    },
+  },
+  { path: '/account-deleted', ready: 'h1' },
+  { path: '/office/art', ready: 'h1' },
+  { path: '/office/kit', ready: 'h1' },
+  { path: '/office/scene', ready: '[data-layout] canvas' },
+  { path: '/office', ready: '[data-layout] canvas', signedIn: true },
+  { path: '/office/desk', ready: 'role=heading[name="AAPL"]', signedIn: true },
+  { path: '/office/rating/AAPL', ready: 'text=Your call', signedIn: true },
+  { path: '/office/account', ready: 'text=Signed in as', signedIn: true },
+  {
+    path: '/office/alerts',
+    ready: 'text=AAPL passed your target.',
+    signedIn: true,
+  },
+  { path: '/market', ready: 'text=Technology', signedIn: true },
+  {
+    path: '/screener',
+    ready: 'form',
+    signedIn: true,
+    open: async (page) => {
+      await page.locator('form button[type=submit]').click();
+      await page.getByText('Apple Inc.').first().waitFor();
+    },
+  },
+  { path: '/compare', ready: 'form', signedIn: true },
+  { path: '/lists', ready: 'text=Large companies.', signedIn: true },
+  { path: '/chart/AAPL', ready: 'svg.recharts-surface', signedIn: true },
+  {
+    path: '/report/7',
+    ready: '#viz-dividends svg.recharts-surface',
+    signedIn: true,
+    open: async (page) => {
+      for (const control of await page.getByText('Show as a table').all()) await control.click();
+      await expect(page.locator('details table')).toHaveCount(8);
+    },
+  },
+  {
+    path: '/report/8',
+    ready: '#viz-years svg.recharts-surface',
+    signedIn: true,
+    open: async (page) => {
+      for (const control of await page.getByText('Show as a table').all()) await control.click();
+      await expect(page.locator('details table')).toHaveCount(3);
+    },
+  },
+];
