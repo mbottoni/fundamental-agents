@@ -116,7 +116,8 @@ test('a report can be read while its charts are still loading', async ({ page })
   await page.goto('/report/7');
   await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
   await expect(page.getByText('Loading the charts…')).toBeVisible();
-  expect(found()).toBeGreaterThan(0);
+  // It is counted once its contents are read, which can be after the page shows this.
+  await expect.poll(found).toBeGreaterThan(0);
 
   release();
   await expect(page.locator('#viz-price svg.recharts-surface')).toBeVisible();

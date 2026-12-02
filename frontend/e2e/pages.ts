@@ -2,9 +2,13 @@
 import { expect, type Page } from '@playwright/test';
 import { LINK_TOKEN } from './api';
 
-/** Each page, what shows that it has loaded, and what to open on it first. */
+/**
+ * Each page, what shows that it has loaded, and what to open on it first.
+ * `name` tells apart two states of one page.
+ */
 export const PAGES: {
   path: string;
+  name?: string;
   ready: string;
   signedIn?: boolean;
   open?: (page: Page) => Promise<void>;
@@ -52,6 +56,28 @@ export const PAGES: {
   { path: '/office/kit', ready: 'h1' },
   { path: '/office/scene', ready: '[data-layout] canvas' },
   { path: '/office', ready: '[data-layout] canvas', signedIn: true },
+  {
+    path: '/office',
+    name: '/office, with the files open',
+    ready: '[data-layout] canvas',
+    signedIn: true,
+    open: async (page) => {
+      await page.locator('[data-place="cabinet"]').click();
+      await page.getByRole('dialog', { name: 'Files' }).waitFor();
+    },
+  },
+  {
+    path: '/office',
+    name: "/office, with a person's window open",
+    ready: '[data-layout] canvas',
+    signedIn: true,
+    open: async (page) => {
+      await page.locator('[data-place="value"]').click();
+      await page.getByRole('dialog', { name: 'Valuation analyst' }).waitFor();
+    },
+  },
+  { path: '/office/report/7', ready: '#viz-dividends svg.recharts-surface', signedIn: true },
+  { path: '/office/report/8', ready: '#viz-years svg.recharts-surface', signedIn: true },
   { path: '/office/desk', ready: 'role=heading[name="AAPL"]', signedIn: true },
   { path: '/office/rating/AAPL', ready: 'text=Your call', signedIn: true },
   { path: '/office/account', ready: 'text=Signed in as', signedIn: true },
