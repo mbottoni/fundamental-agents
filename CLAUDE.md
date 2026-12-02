@@ -266,6 +266,7 @@ Revisions 0001–0004 are idempotent (they skip what already exists) because the
   - A job that `POST /analysis/` answers as complete was on file: nobody works on it. A page opened during an analysis starts where it is, with no replay.
   - A job waiting with `attempts` over 0 is waiting to be tried again: the server counts 0 until a worker first takes it.
   - The first check of a job does not wait (`followAnalysis`), so that a page opened meanwhile is up to date at once.
+  - When checks fail for now, such as during a deploy, `followAnalysis` tells `onTrouble` once, and once more when one works. The office says that it may be out of date. The dashboard does not use it.
 - **To check that a page fits, compare its width with `page.viewportSize()`, never `innerWidth`,** which a phone's browser makes larger when the page does not fit. Something past the left edge does not make the page wider, so check its position too. A text box's own width depends on the system's fonts: give one in a row `min-w-0`, and test at 320 pixels. The dashboard fitted a 412-pixel phone on a Mac and not on Linux, which CI found.
 - A `page.tsx` may export only the page. `tsc` finds another export only after a build has run, so put components that tests import in `src/components`.
 - The menu's links are in `AppNav` once. After adding one, check it in a browser at 1024 to 1300 pixels as well as on a phone: a seventh link pushed "Log Out" off the screen at 1100, and neither the tests nor the phone check noticed.

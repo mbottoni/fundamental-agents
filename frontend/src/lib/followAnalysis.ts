@@ -43,18 +43,24 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  * soon after it happens, with few requests and no connection left open.
  *
  * A check that fails for now, such as a 502 during a deploy, says nothing
- * about the analysis, so it keeps going.
+ * about the analysis, so it keeps going. `onTrouble` is told once when checks
+ * start failing like that, and once when one works again.
  */
 export async function followAnalysis(
   started: AnalysisJob,
   signal: AbortSignal,
-  onChange: (job: AnalysisJobProgress) => void
+  onChange: (job: AnalysisJobProgress) => void,
+  onTrouble: (troubled: boolean) => void = () => {}
 ): Promise<Outcome> {
   const giveUpAt = Date.now() + TIMEOUT_MS;
   let known = started;
   // Not known until the first answer, and never with an older server.
   let seen: string | undefined;
   let first = true;
+  let troubled = false;
+  const trouble = (now: boolean) => {
+    if (now !== troubled) onTrouble((troubled = now));
+  };
 
   while (!signal.aborted) {
     if (known.status === 'complete' || known.status === 'failed') {
@@ -72,6 +78,7 @@ export async function followAnalysis(
       });
       if (signal.aborted) break;
       first = false;
+      trouble(false);
       const changed = data.status !== known.status || data.progress !== seen;
       known = data;
       seen = data.progress;
@@ -81,6 +88,7 @@ export async function followAnalysis(
     } catch (err) {
       if (signal.aborted) break;
       if (!isTemporary(err)) return { kind: 'error' };
+      trouble(true);
     }
     await pause(MIN_GAP_MS - (Date.now() - asked), signal);
   }

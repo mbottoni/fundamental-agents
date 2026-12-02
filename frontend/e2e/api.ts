@@ -285,7 +285,13 @@ const oldPages: Record<string, unknown> = {
 type Check =
   | AnalysisJob['status']
   | number
-  | { status: AnalysisJob['status']; steps: [AnalysisStep['name'], AnalysisStep['state']][]; attempts?: number };
+  | {
+      status: AnalysisJob['status'];
+      steps: [AnalysisStep['name'], AnalysisStep['state']][];
+      attempts?: number;
+      /** The reason for a failure. */
+      message?: string;
+    };
 
 /** Unlike the rest of `POST /auth/`, these need a sign-in. */
 const ACCOUNT_CHANGES = [
@@ -525,13 +531,13 @@ export class FakeApi {
         // The last one repeats.
         const check = this.checks.length > 1 ? this.checks.shift() : this.checks[0];
         if (typeof check === 'number') return [check, { detail: 'An error.' }];
-        const { status, steps = [], attempts = undefined } =
+        const { status, steps = [], attempts = undefined, message = 'No statements were found.' } =
           typeof check === 'object' ? check : { status: check ?? 'complete' };
         this.job = {
           ...this.job,
           status,
           report_id: status === 'complete' ? report.id : null,
-          error_message: status === 'failed' ? 'No statements were found.' : null,
+          error_message: status === 'failed' ? message : null,
         };
         const found: AnalysisJobProgress = {
           ...this.job,

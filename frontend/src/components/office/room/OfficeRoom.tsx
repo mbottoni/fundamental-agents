@@ -37,7 +37,7 @@ export default function OfficeRoom() {
   const [ticker, setTicker] = useState('');
   // A new one that has finished, which stays until the next is started.
   const [finished, setFinished] = useState<Job | null>(null);
-  const { history, jobsError, limits, canRunAnalysis, active, isAnalyzing, error, start } =
+  const { history, jobsError, limits, canRunAnalysis, active, isAnalyzing, error, troubled, start } =
     useAnalysis({ onFinished: (outcome) => 'job' in outcome && setFinished(outcome.job) });
   const [open, setOpen] = useState<PersonId | 'cabinet' | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -135,6 +135,12 @@ export default function OfficeRoom() {
             <p role="status" className="basis-full text-lg font-semibold">
               {job && !onFile && `${job.ticker}: `}
               {now.sentence}
+              {troubled && active && (
+                <span className="block text-base font-normal">
+                  The connection to the site was lost, so this may be out of date. The analysis
+                  carries on, and this page keeps trying.
+                </span>
+              )}
             </p>
             {now.replaying && (
               <>

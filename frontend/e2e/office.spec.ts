@@ -166,6 +166,49 @@ test('a check that fails for now changes nothing', async ({ page }) => {
   api.expectNothingUnexpected();
 });
 
+test('a lost connection is said once, and the office carries on when it is back', async ({
+  page,
+}) => {
+  const api = await open(page, (fake) => {
+    fake.checks = [
+      { status: 'gathering_data', steps: [['filings', 'working']] },
+      502,
+      504,
+      { status: 'analyzing', steps: [['filings', 'done'], ['business', 'working']] },
+    ];
+  });
+  const lost = page.getByText('The connection to the site was lost');
+  await ask(page);
+  await expect(status(page)).toContainText('Records clerk');
+  await expect(lost).toBeVisible({ timeout: 10_000 });
+  // What it last knew stays, and it says that it may be out of date.
+  await expect(status(page)).toContainText('Records clerk');
+  await expect(lost).toHaveCount(0, { timeout: 15_000 });
+  await expect(status(page)).toContainText('Business analyst');
+  api.expectNothingUnexpected();
+});
+
+// The server's own words for each, from the records clerk's step.
+for (const [problem, message] of [
+  ['the SEC does not answer', "The SEC's filings could not be loaded just now. Please try again later."],
+  ['filings are not set up', 'Company filings are not set up on this site, so it cannot make reports.'],
+  ['a company has no filings', "No usable annual statements were found at the SEC for 'AAPL'. Check the ticker symbol."],
+] as const) {
+  test(`when ${problem}, the records clerk says so`, async ({ page }) => {
+    const api = await open(page, (fake) => {
+      fake.checks = [{ status: 'failed', steps: [['filings', 'failed']], message }];
+    });
+    await ask(page);
+    await expect(status(page)).toHaveText(`AAPL: ${message}`, { timeout: 10_000 });
+    await expect(place(page, 'records')).toHaveAccessibleName(
+      'Records: Records clerk. Has a problem'
+    );
+    expect(await working(page)).toEqual([]);
+    await expect(step(page, 'Business analyst')).toContainText('Waiting');
+    api.expectNothingUnexpected();
+  });
+}
+
 test('every place works, and the menu reaches the classic pages', async ({ page }) => {
   const api = await open(page);
   await place(page, 'front').click();

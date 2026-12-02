@@ -44,6 +44,8 @@ export function useAnalysis({
   const [active, setActive] = useState<AnalysisJob | AnalysisJobProgress | null>(null);
   const [startedHere, setStartedHere] = useState(false);
   const [error, setError] = useState('');
+  // Checks are failing for now, such as during a deploy.
+  const [troubled, setTroubled] = useState(false);
   const following = useRef<AbortController | null>(null);
   // Those already followed on this visit, so that one that timed out is not
   // followed again for ever.
@@ -80,7 +82,8 @@ export function useAnalysis({
       followed.current.add(job.id);
       setStartedHere(isNew);
       setActive(job);
-      const outcome = await followAnalysis(job, stop.signal, setActive);
+      const outcome = await followAnalysis(job, stop.signal, setActive, setTroubled);
+      if (!stop.signal.aborted) setTroubled(false);
       // Another analysis is being followed instead, or the page has gone.
       if (outcome.kind === 'stopped') return;
 
@@ -153,6 +156,7 @@ export function useAnalysis({
     active,
     isAnalyzing,
     error,
+    troubled,
     start,
   };
 }

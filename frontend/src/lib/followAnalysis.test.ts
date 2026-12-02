@@ -92,6 +92,24 @@ describe('followAnalysis', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('says once when checks start failing for now, and once when they work again', async () => {
+    const trouble: boolean[] = [];
+    get
+      .mockResolvedValueOnce(answer('pending'))
+      .mockRejectedValueOnce(failure(502))
+      .mockRejectedValueOnce(failure())
+      .mockRejectedValueOnce(failure(504))
+      .mockResolvedValueOnce(answer('analyzing'))
+      .mockRejectedValueOnce(failure(401));
+    followAnalysis(job('pending'), stop.signal, () => {}, (now) => trouble.push(now)).then(
+      (result) => (outcome = result)
+    );
+    await wait(MIN_GAP_MS * 6);
+    expect(trouble).toEqual([true, false]);
+    // A refusal is not trouble for now: it ends the following.
+    expect(outcome).toEqual({ kind: 'error' });
+  });
+
   it('waits again after a first check that failed', async () => {
     get.mockRejectedValueOnce(failure(502)).mockResolvedValue(answer('pending'));
     follow();
