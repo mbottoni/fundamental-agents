@@ -58,6 +58,7 @@ const PAGES: {
   { path: '/office/art', ready: 'h1' },
   { path: '/office/kit', ready: 'h1' },
   { path: '/office/scene', ready: '[data-layout] canvas' },
+  { path: '/office', ready: '[data-layout] canvas', signedIn: true },
   { path: '/market', ready: 'text=Technology', signedIn: true },
   {
     path: '/screener',

@@ -1196,6 +1196,11 @@ export interface components {
          */
         AnalysisJobProgress: {
             /**
+             * Attempts
+             * @description Which try this is. More than 1 while it waits means an earlier try failed.
+             */
+            attempts: number;
+            /**
              * Created At
              * Format: date-time
              */

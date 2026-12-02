@@ -6,7 +6,7 @@
  * the site's normal font, which is easier to read.
  */
 import Link from 'next/link';
-import React, { useId, useLayoutEffect, useRef } from 'react';
+import React, { forwardRef, useId, useLayoutEffect, useRef } from 'react';
 import { panelState, type PanelInput } from '@/lib/panelState';
 import PixelText from '../art/PixelText';
 import styles from './kit.module.css';
@@ -32,17 +32,14 @@ export function Button({
 }
 
 /** A field always has a name, and its hint and error are read out with it. */
-export function Field({
-  label,
-  hint,
-  error,
-  className,
-  ...rest
-}: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'id'> & {
-  label: string;
-  hint?: string;
-  error?: string;
-}) {
+export const Field = forwardRef<
+  HTMLInputElement,
+  Omit<React.InputHTMLAttributes<HTMLInputElement>, 'id'> & {
+    label: string;
+    hint?: string;
+    error?: string;
+  }
+>(function Field({ label, hint, error, className, ...rest }, ref) {
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ');
   return (
@@ -50,6 +47,7 @@ export function Field({
       <label htmlFor={id}>{label}</label>
       <input
         {...rest}
+        ref={ref}
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={described || undefined}
@@ -66,7 +64,7 @@ export function Field({
       )}
     </div>
   );
-}
+});
 
 const MESSAGES = { info: 'Note', good: 'Done', warning: 'Careful', bad: 'Problem' } as const;
 
