@@ -267,8 +267,8 @@ def test_a_running_analysis_stops_and_leaves_nothing(
         else:
             monkeypatch.setattr(orchestrator.crud, "create_report", delete_then(create))
         with caplog.at_level("DEBUG", logger="stock_analyzer"):
-            # True means that it is not tried again.
-            assert Orchestrator("KO").run_analysis(db=db, job=job) is True
+            # None means that there is nothing to try again.
+            assert Orchestrator("KO").run_analysis(db=db, job=job) is None
     assert f"Job {job_id} was deleted with its account" in caplog.text
     assert "pipeline failed" not in caplog.text
     assert set(counts(new).values()) == {0}

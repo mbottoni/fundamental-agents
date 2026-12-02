@@ -684,7 +684,7 @@ def test_the_worker_is_quiet_about_a_job_that_was_deleted(db, user, monkeypatch,
     def delete_meanwhile(self, db, job):
         with TestSessionLocal() as elsewhere:
             deletion.delete_account(elsewhere, user_id, hashed, 0)
-        return True
+        return None
 
     monkeypatch.setattr(worker, "SessionLocal", TestSessionLocal)
     monkeypatch.setattr(Orchestrator, "run_analysis", delete_meanwhile)

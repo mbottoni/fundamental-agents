@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app import crud, models
+from app.agents.orchestrator import Failure
 from app.core.config import settings
 from app.schemas.analysis_job import AnalysisJobCreate
 from app.services import job_queue
@@ -164,9 +165,7 @@ class TestWorkerHandlesFailure:
                 pass
 
             def run_analysis(self, db, job):
-                crud.update_job_status(
-                    db, job_id=job.id, status="failed", error_message="No data.",
-                )
+                return Failure("No data.", permanent=False)
 
         monkeypatch.setattr("app.worker.Orchestrator", FailingOrchestrator)
         job = _queue(db, user.id)
@@ -189,10 +188,7 @@ class TestWorkerHandlesFailure:
                 pass
 
             def run_analysis(self, db, job):
-                crud.update_job_status(
-                    db, job_id=job.id, status="failed", error_message="Not in the plan.",
-                )
-                return True
+                return Failure("Not in the plan.", permanent=True)
 
         monkeypatch.setattr("app.worker.Orchestrator", RefusedOrchestrator)
         job = _queue(db, user.id)
@@ -217,9 +213,7 @@ class TestWorkerHandlesFailure:
                 pass
 
             def run_analysis(self, db, job):
-                crud.update_job_status(
-                    db, job_id=job.id, status="failed", error_message="No data for XYZ.",
-                )
+                return Failure("No data for XYZ.", permanent=False)
 
         monkeypatch.setattr("app.worker.Orchestrator", FailingOrchestrator)
         job = _queue(db, user.id)
