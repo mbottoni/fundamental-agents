@@ -2,76 +2,17 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import dynamic from 'next/dynamic';
 import { useParams } from 'next/navigation';
-import { useApi } from '@/hooks/useApi';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import type { Report, ChartData } from '@/types';
-import AppNav from '@/components/AppNav';
-import { ErrorBlock, LoadingBlock } from '@/components/PageState';
+import { ErrorBlock } from '@/components/PageState';
 import RequireAuth from '@/components/RequireAuth';
-
-/**
- * Recharts is most of this page's JavaScript, and the text comes first.
- *
- * They load as soon as the page opens, not on scrolling to them: a printed
- * report would have none. That first try is below, because this one waits for
- * the report, and it is tried again here if it failed. If they cannot be loaded, the text must stay. A
- * deploy replaces these files, so it can happen to a page already open.
- */
-const loadCharts = () => import('@/components/ReportCharts');
-
-const ReportCharts = dynamic(
-  () => loadCharts().catch(() => ({ default: ChartsUnavailable })),
-  { ssr: false, loading: () => <LoadingBlock label="Loading the charts…" /> }
-);
-
-function ChartsUnavailable() {
-  return (
-    <div className="mt-8 print:hidden">
-      <ErrorBlock
-        message="The charts could not be loaded. The rest of the report is complete."
-        retryLabel="Reload the page"
-        onRetry={() => window.location.reload()}
-      />
-    </div>
-  );
-}
+import { ReportCharts, ReportText, useReport } from '@/components/report/shared';
 
 function ReportPageContent() {
   const [activeSection, setActiveSection] = useState('');
   const params = useParams();
   const reportId = params.id as string;
 
-  useEffect(() => {
-    loadCharts().catch(() => {});
-  }, []);
-
-  // A finished report never changes.
-  const { data: report, error, loading, reload } = useApi<Report>(
-    `/reports/${encodeURIComponent(reportId)}`,
-    { failure: 'The report could not be loaded.', fixed: true }
-  );
-
-  const chartData: ChartData | null =
-    typeof report?.chart_data === 'string'
-      ? JSON.parse(report.chart_data)
-      : report?.chart_data ?? null;
-
-  // Extract sections from markdown for the sidebar nav
-  const sections = React.useMemo(() => {
-    if (!report?.content) return [];
-    const headingRegex = /^## (.+)$/gm;
-    const found: { id: string; title: string }[] = [];
-    let match;
-    while ((match = headingRegex.exec(report.content)) !== null) {
-      const title = match[1].trim();
-      const id = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      found.push({ id, title });
-    }
-    return found;
-  }, [report?.content]);
+  const { report, chartData, sections, error, loading, reload } = useReport(reportId);
 
   // Scroll spy
   useEffect(() => {
@@ -196,27 +137,7 @@ function ReportPageContent() {
               prose-p:text-gray-300
               prose-hr:border-gray-800
             ">
-              {/* Tables are not part of basic Markdown: without remark-gfm the
-                  report's show as rows of pipes. A single ~ stays a ~, rather
-                  than striking text out. */}
-              <ReactMarkdown
-                remarkPlugins={[[remarkGfm, { singleTilde: false }]]}
-                components={{
-                  // Scrolls by itself on a narrow screen, not the whole page.
-                  table: ({ node: _node, ...props }) => (
-                    <div className="overflow-x-auto">
-                      <table {...props} />
-                    </div>
-                  ),
-                  h2: ({ children, ...props }) => {
-                    const text = typeof children === 'string' ? children : String(children);
-                    const id = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-                    return <h2 id={id} {...props}>{children}</h2>;
-                  },
-                }}
-              >
-                {report.content}
-              </ReactMarkdown>
+              <ReportText content={report.content} />
             </article>
 
             {chartData && <ReportCharts data={chartData} />}

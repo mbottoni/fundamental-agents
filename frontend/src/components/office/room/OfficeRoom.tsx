@@ -151,7 +151,7 @@ export default function OfficeRoom() {
               </>
             )}
             {now.ready && shown >= done && job?.report_id && (
-              <Link href={`/report/${job.report_id}`} className="underline underline-offset-4">
+              <Link href={`/office/report/${job.report_id}`} className="underline underline-offset-4">
                 Open the report
               </Link>
             )}
@@ -197,7 +197,7 @@ export default function OfficeRoom() {
                   {one.ticker}, {one.status === 'complete' ? 'done' : one.status.replace('_', ' ')}
                 </span>
                 {one.report_id && one.status === 'complete' && (
-                  <Link href={`/report/${one.report_id}`} className="underline">
+                  <Link href={`/office/report/${one.report_id}`} className="underline">
                     Open
                   </Link>
                 )}
