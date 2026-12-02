@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAnalysis } from '@/hooks/useAnalysis';
+import { useApi } from '@/hooks/useApi';
 import { useAuth } from '@/hooks/useAuth';
 import type { AnalysisJob, AnalysisJobProgress } from '@/types';
 import { PEOPLE, type PersonId } from '../art/people';
@@ -18,6 +19,15 @@ const STATE_WORDS: Record<StepState, string> = {
   done: 'Done',
   problem: 'Problem',
   notNeeded: 'Not needed',
+};
+
+const FILE_STATES: Record<string, string> = {
+  pending: 'waiting',
+  gathering_data: 'running',
+  analyzing: 'running',
+  generating_report: 'running',
+  complete: 'done',
+  failed: 'failed',
 };
 
 const LINKS = [
@@ -40,6 +50,10 @@ export default function OfficeRoom() {
   const { history, jobsError, limits, canRunAnalysis, active, isAnalyzing, error, troubled, start } =
     useAnalysis({ onFinished: (outcome) => 'job' in outcome && setFinished(outcome.job) });
   const [open, setOpen] = useState<PersonId | 'cabinet' | null>(null);
+  // The same as the classic menu's, and as often.
+  const { data: alerts } = useApi<{ unread_count: number }>('/alerts/?unread_only=true', {
+    every: 120_000,
+  });
   const field = useRef<HTMLInputElement>(null);
 
   const job = active ?? finished;
@@ -78,8 +92,8 @@ export default function OfficeRoom() {
         writer: () => setOpen('writer'),
         mine: '/office/desk',
         cabinet: () => setOpen('cabinet'),
-        board: '/alerts',
-        account: '/account',
+        board: '/office/alerts',
+        account: '/office/account',
       }) satisfies Record<PlaceId, string | (() => void)>,
     []
   );
@@ -158,7 +172,13 @@ export default function OfficeRoom() {
           </div>
         </div>
 
-        <OfficeScene poses={now.poses} folder={now.folder} places={places} moveMs={REPLAY_MS / 2} />
+        <OfficeScene
+          poses={now.poses}
+          folder={now.folder}
+          places={places}
+          counts={{ board: { count: alerts?.unread_count ?? 0, meaning: 'unread' } }}
+          moveMs={REPLAY_MS / 2}
+        />
 
         <Panel className="mx-auto mt-8 max-w-6xl">
           <h2 className="mb-3 text-lg font-bold">Progress</h2>
@@ -190,15 +210,17 @@ export default function OfficeRoom() {
         <Window title="Files" onClose={() => setOpen(null)}>
           {jobsError && <Message kind="bad">{jobsError}</Message>}
           {history.length === 0 && !jobsError && <p>No analyses yet.</p>}
-          <ul className="grid gap-2">
-            {history.slice(0, 20).map((one) => (
-              <li key={one.id} className="flex justify-between gap-4">
+          <ul className="grid gap-3">
+            {history.map((one) => (
+              <li key={one.id} className="flex flex-wrap justify-between gap-x-4 border-b-2 border-[#d8bd90] pb-2">
                 <span>
-                  {one.ticker}, {one.status === 'complete' ? 'done' : one.status.replace('_', ' ')}
+                  <strong>{one.ticker}</strong>, {FILE_STATES[one.status] ?? one.status},{' '}
+                  {new Date(one.created_at).toLocaleDateString()}
+                  {one.report_is_older && <em className="block text-sm">An older report</em>}
                 </span>
                 {one.report_id && one.status === 'complete' && (
                   <Link href={`/office/report/${one.report_id}`} className="underline">
-                    Open
+                    Open the report
                   </Link>
                 )}
               </li>

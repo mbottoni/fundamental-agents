@@ -32,6 +32,9 @@ class AnalysisJob(AnalysisJobBase):
     status: str
     error_message: Optional[str] = None
     report_id: Optional[int] = None
+    report_is_older: Optional[bool] = Field(
+        None, description="Whether its report was made by the older code, with a price and a call."
+    )
     created_at: datetime
 
     model_config = {"from_attributes": True}

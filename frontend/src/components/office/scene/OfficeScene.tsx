@@ -52,6 +52,8 @@ export interface OfficeSceneProps extends Omit<PictureProps, 'layout' | 'still'>
   still?: boolean;
   /** Where each place goes: an address, or what to do. */
   places: Record<PlaceId, string | (() => void)>;
+  /** A number to show on a place, such as unread alerts, and what it means. */
+  counts?: Partial<Record<PlaceId, { count: number; meaning: string }>>;
 }
 
 /**
@@ -63,6 +65,7 @@ export interface OfficeSceneProps extends Omit<PictureProps, 'layout' | 'still'>
 export default function OfficeScene({
   still = false,
   places,
+  counts = {},
   poses,
   folder,
   moveMs,
@@ -130,10 +133,18 @@ export default function OfficeScene({
           const shared = {
             className: styles.place,
             style: position(id),
-            'aria-label': placeName(id, poses),
+            'aria-label': counts[id]?.count
+              ? `${placeName(id, poses)}, ${counts[id]!.count} ${counts[id]!.meaning}`
+              : placeName(id, poses),
             'data-place': id,
           };
-          const label = <span className={styles.label}>{LABELS[id]}</span>;
+          const count = counts[id]?.count;
+          const label = (
+            <span className={styles.label}>
+              {LABELS[id]}
+              {count ? ` (${count})` : ''}
+            </span>
+          );
           return typeof to === 'string' ? (
             <Link key={id} href={to} {...shared}>
               {label}

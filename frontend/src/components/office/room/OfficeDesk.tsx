@@ -5,50 +5,21 @@ import React, { useState } from 'react';
 import PortfolioContent from '@/components/PortfolioContent';
 import RatingContent from '@/components/RatingContent';
 import TickerForm from '@/components/TickerForm';
-import { useAuth } from '@/hooks/useAuth';
-import PixelText from '../art/PixelText';
-import { Button, Kit, Message, Panel, Tabs } from '../kit';
+import { Panel, Tabs } from '../kit';
+import RoomFrame, { Screen } from './Frame';
 
-/**
- * The parts that show prices, holdings and calls are classic's own, so that
- * their privacy rules are in one place. They are drawn for a dark page, so
- * they get one: a screen on the desk.
- */
-function Screen({ children }: { children: React.ReactNode }) {
-  return <div className="space-y-6 bg-gray-950 p-0 text-white sm:p-6">{children}</div>;
-}
-
-function DeskFrame({ title, children }: { title: string; children: React.ReactNode }) {
-  const { logout } = useAuth();
-  return (
-    <Kit>
-      <main className="mx-auto max-w-5xl px-4 py-6">
-        <nav className="mb-6 flex flex-wrap items-center justify-between gap-6">
-          <Link href="/office" className="font-semibold underline underline-offset-4">
-            Back to the office
-          </Link>
-          <Button onClick={logout}>Log Out</Button>
-        </nav>
-        <h1 className="mb-4">
-          <PixelText text={title} size={4} />
-        </h1>
-        <div className="mb-6">
-          <Message>
-            Only you can see what is at your desk. Calls come from your own prices, and are
-            never in a report.
-          </Message>
-        </div>
-        {children}
-      </main>
-    </Kit>
-  );
-}
+const PRIVATE = (
+  <>
+    Only you can see what is at your desk. Calls come from your own prices, and are never in a
+    report.
+  </>
+);
 
 /** Your desk: your portfolio, and the ratings with your own prices (#154). */
 export function OfficeDesk() {
   const [tab, setTab] = useState('portfolio');
   return (
-    <DeskFrame title="Your desk">
+    <RoomFrame title="Your desk" note={PRIVATE}>
       <Tabs
         label="Your desk"
         selected={tab}
@@ -84,14 +55,14 @@ export function OfficeDesk() {
           },
         ]}
       />
-    </DeskFrame>
+    </RoomFrame>
   );
 }
 
 /** One company's rating, at your desk. */
 export function OfficeRating({ ticker }: { ticker: string }) {
   return (
-    <DeskFrame title={`${ticker} rating`}>
+    <RoomFrame title={`${ticker} rating`} note={PRIVATE}>
       <Screen>
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <Link href="/office/desk" className="text-gray-300 underline underline-offset-4">
@@ -106,6 +77,6 @@ export function OfficeRating({ ticker }: { ticker: string }) {
         {/* The key clears one company's price form before showing the next. */}
         <RatingContent key={ticker} ticker={ticker} />
       </Screen>
-    </DeskFrame>
+    </RoomFrame>
   );
 }

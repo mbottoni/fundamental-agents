@@ -60,6 +60,15 @@ class AnalysisJob(Base, TimestampMixin):
         return self.report.id if self.report else None
 
     @property
+    def report_is_older(self) -> Optional[bool]:
+        """Whether its report is an older one, with a price and a call. None without one."""
+        if self.report is None:
+            return None
+        from ..crud.crud_report import is_sec_report
+
+        return not is_sec_report(self.report)
+
+    @property
     def steps(self) -> list[dict[str, Any]]:
         """
         What the newest try has done so far, and nothing from an earlier one.
