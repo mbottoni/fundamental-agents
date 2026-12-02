@@ -145,7 +145,7 @@ function ChartPageContent() {
               <button
                 key={tf}
                 onClick={() => setTimeframe(tf)}
-                className={`px-4 py-2 text-sm font-medium transition ${timeframe === tf ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+                className={`px-3 sm:px-4 py-2 text-sm font-medium transition ${timeframe === tf ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
               >
                 {tf.toUpperCase()}
               </button>

@@ -58,7 +58,7 @@ export default function RevenueDonut({ title, data }: {
           />
         </PieChart>
       </ResponsiveContainer>
-      <div className="space-y-1.5 flex-1 min-w-0">
+      <div className="space-y-1.5 flex-1 basis-40 min-w-0">
         {data.map((d, i) => {
           const pct = total > 0 ? ((d.value / total) * 100).toFixed(1) : '0';
           return (

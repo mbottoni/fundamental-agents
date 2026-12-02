@@ -441,7 +441,7 @@ export default function Home() {
                 Company reports from SEC filings.
               </p>
             </div>
-            <div className="flex gap-12">
+            <div className="flex flex-wrap gap-x-12 gap-y-8">
               <div>
                 <h4 className="font-semibold text-sm mb-3">Tools</h4>
                 <div className="flex flex-col gap-2">

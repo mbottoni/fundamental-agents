@@ -5,97 +5,10 @@
  * every problem, so it does not replace trying a page with a keyboard or a
  * screen reader.
  */
-import { expect, test, type Page } from '@playwright/test';
-import { FakeApi, LINK_TOKEN } from './api';
+import { expect, test } from '@playwright/test';
+import { FakeApi } from './api';
+import { PAGES } from './pages';
 import { problems } from './axe';
-
-/** Each page, what shows that it has loaded, and what to open on it first. */
-const PAGES: {
-  path: string;
-  ready: string;
-  signedIn?: boolean;
-  open?: (page: Page) => Promise<void>;
-}[] = [
-  { path: '/', ready: 'h1' },
-  { path: '/login', ready: 'form' },
-  { path: '/register', ready: 'form' },
-  { path: '/forgot-password', ready: 'form' },
-  { path: `/reset-password?token=${LINK_TOKEN}`, ready: 'form' },
-  { path: '/reset-password', ready: 'text=Request a new reset link' },
-  { path: `/verify-email?token=${LINK_TOKEN}`, ready: 'text=Email Verified!' },
-  { path: '/pricing', ready: 'h1' },
-  { path: '/dashboard', ready: 'form', signedIn: true },
-  { path: '/rating', ready: 'form', signedIn: true },
-  {
-    path: '/rating/AAPL',
-    ready: 'text=Estimated value',
-    signedIn: true,
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Try your own assumptions' }).click();
-      await page.getByLabel('Discount rate (%)').waitFor();
-    },
-  },
-  {
-    path: '/portfolio',
-    ready: 'text=Result so far',
-    signedIn: true,
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Add a holding' }).click();
-      await page.getByLabel('Number of shares').waitFor();
-    },
-  },
-  { path: '/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
-  {
-    path: '/account',
-    ready: 'text=See what Premium has',
-    signedIn: true,
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Delete my account' }).click();
-      await page.getByLabel('Your password, to confirm').waitFor();
-    },
-  },
-  { path: '/account-deleted', ready: 'h1' },
-  { path: '/office/art', ready: 'h1' },
-  { path: '/office/kit', ready: 'h1' },
-  { path: '/office/scene', ready: '[data-layout] canvas' },
-  { path: '/office', ready: '[data-layout] canvas', signedIn: true },
-  { path: '/office/desk', ready: 'role=heading[name="AAPL"]', signedIn: true },
-  { path: '/office/rating/AAPL', ready: 'text=Your call', signedIn: true },
-  { path: '/office/account', ready: 'text=Signed in as', signedIn: true },
-  { path: '/office/alerts', ready: 'text=AAPL passed your target.', signedIn: true },
-  { path: '/market', ready: 'text=Technology', signedIn: true },
-  {
-    path: '/screener',
-    ready: 'form',
-    signedIn: true,
-    open: async (page) => {
-      await page.locator('form button[type=submit]').click();
-      await page.getByText('Apple Inc.').first().waitFor();
-    },
-  },
-  { path: '/compare', ready: 'form', signedIn: true },
-  { path: '/lists', ready: 'text=Large companies.', signedIn: true },
-  { path: '/chart/AAPL', ready: 'svg.recharts-surface', signedIn: true },
-  {
-    path: '/report/7',
-    ready: '#viz-dividends svg.recharts-surface',
-    signedIn: true,
-    open: async (page) => {
-      for (const control of await page.getByText('Show as a table').all()) await control.click();
-      await expect(page.locator('details table')).toHaveCount(8);
-    },
-  },
-];
-
-PAGES.push({
-  path: '/report/8',
-  ready: '#viz-years svg.recharts-surface',
-  signedIn: true,
-  open: async (page) => {
-    for (const control of await page.getByText('Show as a table').all()) await control.click();
-    await expect(page.locator('details table')).toHaveCount(3);
-  },
-});
 
 // Otherwise text could be checked part of the way through fading in.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -114,6 +27,41 @@ for (const { path, ready, signedIn, open } of PAGES) {
     expect(width, 'the whole page scrolls sideways').toBeLessThanOrEqual(
       page.viewportSize()!.width
     );
+    api.expectNothingUnexpected();
+  });
+}
+
+// The narrowest phones in use (#157). A text box's own width depends on the
+// system's fonts, so a page that only just fits at 360 may not on CI's Linux.
+for (const { path, ready, signedIn, open } of PAGES) {
+  test(`${path} fits a 320-pixel phone`, async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'only on the phone');
+    await page.setViewportSize({ width: 320, height: 800 });
+    const api = await FakeApi.start(page);
+    if (signedIn) await api.signIn(page);
+    await page.goto(path);
+    await page.locator(ready).first().waitFor();
+    await open?.(page);
+
+    const width = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(width, 'the whole page scrolls sideways').toBeLessThanOrEqual(320);
+    // Something past the left edge does not make the page wider, and a control
+    // can be cut off by a box that hides what overflows. Inside a box that
+    // scrolls sideways, such as a wide table, it can still be reached.
+    const outside = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('a, button, input, select, textarea, summary'))
+        .filter((element) => {
+          const box = element.getBoundingClientRect();
+          if (box.width === 0 || box.height === 0) return false;
+          if (box.left >= -0.5 && box.right <= 320.5) return false;
+          for (let up = element.parentElement; up; up = up.parentElement) {
+            if (['auto', 'scroll'].includes(getComputedStyle(up).overflowX)) return false;
+          }
+          return true;
+        })
+        .map((element) => element.outerHTML.slice(0, 120))
+    );
+    expect(outside, 'controls outside the screen').toEqual([]);
     api.expectNothingUnexpected();
   });
 }
