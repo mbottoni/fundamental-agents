@@ -54,6 +54,7 @@ export async function followAnalysis(
   let known = started;
   // Not known until the first answer, and never with an older server.
   let seen: string | undefined;
+  let first = true;
 
   while (!signal.aborted) {
     if (known.status === 'complete' || known.status === 'failed') {
@@ -63,11 +64,14 @@ export async function followAnalysis(
 
     const asked = Date.now();
     try {
+      // The first check does not wait, so that a page opened during an
+      // analysis shows its steps at once.
       const { data } = await api.get<AnalysisJobProgress>(`/analysis/${known.id}`, {
-        params: { wait_while: known.status, seen },
+        params: first ? {} : { wait_while: known.status, seen },
         signal,
       });
       if (signal.aborted) break;
+      first = false;
       const changed = data.status !== known.status || data.progress !== seen;
       known = data;
       seen = data.progress;

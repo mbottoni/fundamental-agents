@@ -46,7 +46,8 @@ describe('followAnalysis', () => {
     await wait(0);
     expect(get.mock.calls[0][0]).toBe('/analysis/5');
     await wait(MIN_GAP_MS * 3);
-    expect(told()).toEqual(['pending', 'pending', 'analyzing', 'analyzing']);
+    // The first does not wait, so that a page opened meanwhile is up to date.
+    expect(told()).toEqual([undefined, 'pending', 'analyzing', 'analyzing']);
     expect(changes).toEqual(['analyzing', 'complete']);
     expect(outcome).toEqual({ kind: 'complete', job: job('complete') });
   });
@@ -63,6 +64,7 @@ describe('followAnalysis', () => {
     await wait(MIN_GAP_MS * 4);
     const seen = get.mock.calls.map((call) => call[1].params.seen);
     expect(seen).toEqual([undefined, '1.1', '1.3', '1.3', '1.3']);
+    expect(told()).toEqual([undefined, 'analyzing', 'analyzing', 'analyzing', 'analyzing']);
     expect(changes).toEqual(['analyzing', 'analyzing', 'complete']);
   });
 
@@ -88,6 +90,13 @@ describe('followAnalysis', () => {
     await wait(0);
     expect(outcome).toEqual({ kind: 'failed', job: job('failed') });
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('waits again after a first check that failed', async () => {
+    get.mockRejectedValueOnce(failure(502)).mockResolvedValue(answer('pending'));
+    follow();
+    await wait(MIN_GAP_MS * 2);
+    expect(told()).toEqual([undefined, undefined, 'pending']);
   });
 
   it('leaves most of the request limit for the rest of the site', async () => {

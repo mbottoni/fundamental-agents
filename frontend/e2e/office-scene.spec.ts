@@ -1,6 +1,7 @@
 /** The office scene, in fixed, made-up states (#150). */
 import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
+import { FakeApi } from './api';
 import { problems } from './axe';
 
 const LABELS = [
@@ -10,8 +11,11 @@ const LABELS = [
 const EXAMPLES = [
   'Quiet', 'Front desk working', 'Value working', 'Folder moving', 'Finished', 'A problem',
 ];
-/** All the code that only the office needs, compressed, with its art (#147). */
-const SIZE_LIMIT = 20_000;
+/** Compressed. The office page's own code, and its picture with all the art (#147). */
+const CODE_LIMIT = 20_000;
+/** A row of one character's art, which only the picture has. */
+const ART = '.KHHHhHHHHHHHKK.';
+const ART_LIMIT = 40_000;
 
 async function open(page: Page): Promise<string[]> {
   const wrong: string[] = [];
@@ -157,18 +161,37 @@ async function scripts(page: Page, path: string): Promise<Map<string, number>> {
 test('the office is a small download, and other pages do not have it', async ({ browser }) => {
   const visit = async (path: string) => {
     const context = await browser.newContext({ baseURL: 'http://localhost:3210' });
-    const found = await scripts(await context.newPage(), path);
+    const page = await context.newPage();
+    const api = await FakeApi.start(page);
+    await api.signIn(page);
+    const found = await scripts(page, path);
+    // The page's own code is named in its HTML. The picture is loaded later.
+    const html = await (await page.request.get(path)).text();
+    const hasArt = new Set<string>();
+    for (const url of Array.from(found.keys())) {
+      if ((await (await page.request.get(url)).text()).includes(ART)) hasArt.add(url);
+    }
     await context.close();
-    return found;
+    return { found, hasArt, isPage: (url: string) => html.includes(new URL(url).pathname) };
   };
-  const other = await visit('/account-deleted');
-  const office = await visit('/office/scene');
-  const own = Array.from(office).filter(([url]) => !other.has(url));
-  expect(other.size).toBeGreaterThan(2);
-  expect(own.length).toBeGreaterThan(1);
-  const size = own.reduce((sum, [, bytes]) => sum + bytes, 0);
-  console.log(`The office's own code: ${size} bytes compressed, in ${own.length} files`);
-  expect(size).toBeLessThan(SIZE_LIMIT);
+  // Another signed-in page has everything that they share, such as signing in.
+  const other = await visit('/dashboard');
+  const office = await visit('/office');
+  const own = Array.from(office.found).filter(([url]) => !other.found.has(url));
+  const size = (pick: (url: string) => boolean) =>
+    own.filter(([url]) => pick(url)).reduce((sum, [, bytes]) => sum + bytes, 0);
+  const code = size(office.isPage);
+  const picture = size((url) => !office.isPage(url));
+  console.log(`The office's own code: ${code} bytes compressed, and its picture ${picture}`);
+  expect(other.found.size).toBeGreaterThan(2);
+  expect(code).toBeGreaterThan(2_000);
+  expect(code).toBeLessThan(CODE_LIMIT);
+  expect(picture).toBeGreaterThan(5_000);
+  expect(picture).toBeLessThan(ART_LIMIT);
+  // The art is only in the picture, which the dashboard does not have.
+  expect(office.hasArt.size).toBeGreaterThan(0);
+  office.hasArt.forEach((url) => expect(office.isPage(url)).toBe(false));
+  expect(other.hasArt.size).toBe(0);
 });
 
 /** Only the picture's own file has the art in it. Returns how many were blocked. */
@@ -176,7 +199,7 @@ async function blockPicture(page: Page): Promise<() => number> {
   let blocked = 0;
   await page.route('**/_next/static/chunks/*.js', async (route) => {
     const response = await route.fetch();
-    if (!(await response.text()).includes('.KHHHhHHHHHHHKK.')) return route.fulfill({ response });
+    if (!(await response.text()).includes(ART)) return route.fulfill({ response });
     blocked += 1;
     return route.abort();
   });

@@ -147,11 +147,11 @@ class TestAnotherTry:
         # Nobody works on it while it waits, or before the next try starts.
         assert job_queue.requeue_or_fail(db, job.id, "down")
         waiting = progress(client, auth_headers, job.id)
-        assert (waiting["status"], waiting["steps"]) == ("pending", [])
+        assert (waiting["status"], waiting["steps"], waiting["attempts"]) == ("pending", [], 1)
         job = claim(db)
         assert job.attempts == 2
         claimed = progress(client, auth_headers, job.id)
-        assert (claimed["status"], claimed["steps"]) == ("gathering_data", [])
+        assert (claimed["status"], claimed["steps"], claimed["attempts"]) == ("gathering_data", [], 2)
         assert claimed["progress"] != waiting["progress"]
 
         filings["value"] = answer

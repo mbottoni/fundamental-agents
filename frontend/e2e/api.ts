@@ -9,6 +9,7 @@ import type {
   AccountSubscription,
   AnalysisJob,
   AnalysisJobProgress,
+  AnalysisStep,
   ChartData,
   CompanyRating,
   Portfolio,
@@ -280,7 +281,11 @@ const oldPages: Record<string, unknown> = {
   },
 };
 
-type Check = AnalysisJob['status'] | number;
+/** The status of the analysis, its steps, or an error's number. */
+type Check =
+  | AnalysisJob['status']
+  | number
+  | { status: AnalysisJob['status']; steps: [AnalysisStep['name'], AnalysisStep['state']][]; attempts?: number };
 
 /** Unlike the rest of `POST /auth/`, these need a sign-in. */
 const ACCOUNT_CHANGES = [
@@ -313,6 +318,8 @@ export class FakeApi {
   readonly unreachable = new Set<string>();
   /** What each check of the analysis finds: its status, or an error's number. */
   checks: Check[] = ['complete'];
+  /** The server already has this report, so it answers at once. */
+  onFile = false;
   /** Every request, such as "POST /analysis/". */
   readonly requests: string[] = [];
   /** The status each check of the analysis said the page already had. */
@@ -509,8 +516,8 @@ export class FakeApi {
         return [200, this.job ? [this.job, ...this.earlier] : this.earlier];
       case 'POST /analysis/':
         this.job = {
-          id: 5, ticker: JSON.parse(body).ticker, status: 'pending', user_id: 1,
-          created_at: CREATED,
+          id: 5, ticker: JSON.parse(body).ticker, status: this.onFile ? 'complete' : 'pending',
+          user_id: 1, created_at: CREATED, report_id: this.onFile ? report.id : null,
         };
         return [202, this.job];
       case 'GET /analysis/5': {
@@ -518,13 +525,23 @@ export class FakeApi {
         // The last one repeats.
         const check = this.checks.length > 1 ? this.checks.shift() : this.checks[0];
         if (typeof check === 'number') return [check, { detail: 'An error.' }];
+        const { status, steps = [], attempts = undefined } =
+          typeof check === 'object' ? check : { status: check ?? 'complete' };
         this.job = {
           ...this.job,
-          status: check ?? 'complete',
-          report_id: check === 'complete' ? report.id : null,
-          error_message: check === 'failed' ? 'No statements were found.' : null,
+          status,
+          report_id: status === 'complete' ? report.id : null,
+          error_message: status === 'failed' ? 'No statements were found.' : null,
         };
-        const found: AnalysisJobProgress = { ...this.job, steps: [], progress: '1.0' };
+        const found: AnalysisJobProgress = {
+          ...this.job,
+          // As the server counts: 0 until a worker first takes it.
+          attempts: attempts ?? (status === 'pending' ? 0 : 1),
+          steps: steps.map(([name, state]) => ({
+            name, state, started_at: CREATED, ended_at: state === 'working' ? null : CREATED,
+          })),
+          progress: `${attempts ?? 1}.${JSON.stringify(steps).length}`,
+        };
         return [200, found];
       }
       case 'GET /reports/7':

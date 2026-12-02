@@ -60,3 +60,6 @@ class AnalysisJobProgress(AnalysisJob):
         )
     )
     progress: str = Field(description="Changes when a step does. Send it back as `seen`.")
+    attempts: int = Field(
+        description="Which try this is. More than 1 while it waits means an earlier try failed."
+    )

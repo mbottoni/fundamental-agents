@@ -46,9 +46,9 @@ test('from signing up to reading a report', async ({ page }) => {
   await expect(products.getByRole('row', { name: /^Other/ })).toContainText('$200K');
 
   expect(api.requests.filter((name) => name === 'POST /analysis/')).toHaveLength(1);
-  expect(api.waits).toEqual([
-    'pending', 'gathering_data', 'gathering_data', 'generating_report',
-  ]);
+  // The first check does not wait, so that a page opened during an analysis
+  // is up to date at once.
+  expect(api.waits).toEqual([null, 'gathering_data', 'gathering_data', 'generating_report']);
   api.expectNothingUnexpected();
 });
 
