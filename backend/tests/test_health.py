@@ -23,7 +23,7 @@ from app.services import health
 def test_root(client: TestClient):
     resp = client.get("/")
     assert resp.status_code == 200
-    assert resp.json()["name"] == "Stock Analyzer AI"
+    assert resp.json()["name"] == "StockAnalyzer"
 
 
 @pytest.fixture

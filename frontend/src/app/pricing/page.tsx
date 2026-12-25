@@ -42,9 +42,7 @@ const FEATURE_SECTIONS = [
     title: 'Premium Benefits',
     subtitle: 'Enhanced experience for serious investors',
     features: [
-      { name: 'Priority Processing', free: false, premium: true },
       { name: 'Unlimited Daily Analyses', free: false, premium: true },
-      { name: 'Email Support', free: false, premium: true },
     ],
   },
 ];
@@ -116,7 +114,7 @@ export default function PricingPage() {
           Plans for every Investor
         </h1>
         <p className="text-gray-500 text-lg max-w-xl mx-auto">
-          Start free. Upgrade when you need unlimited analyses and priority processing.
+          Start free. Upgrade when you need unlimited analyses.
         </p>
       </div>
 

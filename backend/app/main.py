@@ -1,5 +1,5 @@
 """
-Stock Analyzer AI — Application Entry Point
+StockAnalyzer — Application Entry Point
 =============================================
 Sets up FastAPI with middleware (CORS, rate limiting, security headers),
 Sentry monitoring, database initialization, and all API routers.
@@ -148,7 +148,7 @@ async def _watchlist_sweep() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("Starting Stock Analyzer AI...")
+    logger.info("Starting StockAnalyzer...")
     watch_for_stop()
     # Alembic is the only thing that changes the schema; a deploy migrates
     # itself here. A failure is fatal on purpose: serving requests against a
@@ -202,7 +202,7 @@ async def lifespan(app: FastAPI):
 
     yield
 
-    logger.info("Shutting down Stock Analyzer AI...")
+    logger.info("Shutting down StockAnalyzer...")
     sweep_task.cancel()
     if worker is not None:
         worker.stop()
@@ -219,7 +219,7 @@ async def lifespan(app: FastAPI):
 # ── App Factory ───────────────────────────────────────────────
 
 app = FastAPI(
-    title="Stock Analyzer AI",
+    title="StockAnalyzer",
     description="Multi-agent AI platform for fundamental stock analysis.",
     version="2.0.0",
     lifespan=lifespan,
@@ -296,7 +296,7 @@ app.include_router(endpoints_alerts.router, prefix="/api/v1/alerts", tags=["Aler
 
 @app.get("/", tags=["Health"])
 def root():
-    return {"name": "Stock Analyzer AI", "version": "2.0.0", "docs": "/docs"}
+    return {"name": "StockAnalyzer", "version": "2.0.0", "docs": "/docs"}
 
 
 @app.get("/healthz", tags=["Health"])
