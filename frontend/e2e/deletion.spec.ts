@@ -1,6 +1,6 @@
 /** Deleting an account, with a made-up API. */
 import { expect, test, type Page } from '@playwright/test';
-import { EMAIL, FakeApi, PASSWORD } from './api';
+import { EMAIL, PASSWORD, chooseInterface, FakeApi, visit } from './api';
 
 const DELETE = 'POST /auth/delete-account';
 
@@ -23,11 +23,13 @@ async function toAccount(page: Page) {
 async function openForm(page: Page): Promise<FakeApi> {
   const api = await FakeApi.start(page);
   api.allowSignIn();
-  await page.goto('/login');
+  const classic = ACCOUNT === '/account';
+  await chooseInterface(page, classic ? 'classic' : 'office');
+  await visit(page, '/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.locator('button[type=submit]').click();
-  await page.waitForURL('**/dashboard');
+  await page.waitForURL(classic ? '**/dashboard' : '**/office');
   await toAccount(page);
   await page.getByRole('button', { name: 'Delete my account' }).click();
   return api;

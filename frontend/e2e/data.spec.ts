@@ -1,8 +1,9 @@
 /** What stays on the page, and what must not, as data is loaded again. */
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test';
-import { EMAIL, FakeApi, PASSWORD } from './api';
+import { EMAIL, PASSWORD, chooseInterface, FakeApi, visit } from './api';
 
 async function signIn(page: Page) {
+  await chooseInterface(page, 'classic');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.locator('button[type=submit]').click();
@@ -12,7 +13,7 @@ async function signIn(page: Page) {
 test('the next user on the same tab never sees the last one\'s holdings', async ({ page }) => {
   const api = await FakeApi.start(page);
   api.allowSignIn();
-  await page.goto('/login');
+  await visit(page, '/login');
   await signIn(page);
   await page.getByRole('link', { name: 'Portfolio' }).click();
   const holding = page.getByRole('heading', { name: 'AAPL' });
@@ -40,7 +41,7 @@ test('the next user on the same tab never sees the last one\'s holdings', async 
 test('deleted prices go, even if the rating cannot be loaded again', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/rating/AAPL');
+  await visit(page, '/rating/AAPL');
   await expect(page.getByText('Your call')).toBeVisible();
 
   api.failing.set('GET /ratings/AAPL', 500);
@@ -65,7 +66,7 @@ test('starting an analysis before the history loads does not lose it', async ({ 
     },
   ];
   const release = api.hold('GET /analysis/');
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   await page.getByPlaceholder('e.g., AAPL or BRK.B').fill('AAPL');
   await page.getByRole('button', { name: 'Analyze' }).click();
   await expect(page.getByRole('status')).toContainText('AAPL: analysing the figures');
@@ -85,7 +86,7 @@ test('a history that cannot be loaded says so, and can be tried again', async ({
     },
   ];
   api.failing.set('GET /analysis/', 500);
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   await expect(page.getByText('An error.')).toBeVisible();
   api.failing.clear();
   await page.getByRole('button', { name: 'Try again' }).click();
@@ -113,7 +114,7 @@ test('a report can be read while its charts are still loading', async ({ page })
   const released = new Promise<void>((resolve) => (release = resolve));
   const found = await onCharts(page, (_route, send) => released.then(send));
 
-  await page.goto('/report/7');
+  await visit(page, '/report/7');
   await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
   await expect(page.getByText('Loading the charts…')).toBeVisible();
   // It is counted once its contents are read, which can be after the page shows this.
@@ -130,7 +131,7 @@ test('the charts start loading before the report arrives', async ({ page }) => {
   await api.signIn(page);
   const found = await onCharts(page, (_route, send) => send());
   const release = api.hold('GET /reports/7');
-  await page.goto('/report/7');
+  await visit(page, '/report/7');
   await expect.poll(found).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: 'AAPL report' })).toHaveCount(0);
   release();
@@ -143,7 +144,7 @@ test('a report stays readable when its charts cannot be loaded', async ({ page }
   let isGone = true; // as after a deploy that replaced the file
   await onCharts(page, (route, send) => (isGone ? route.fulfill({ status: 404 }) : send()));
 
-  await page.goto('/report/7');
+  await visit(page, '/report/7');
   await expect(page.getByText('The charts could not be loaded.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
 
@@ -156,7 +157,7 @@ test('a report stays readable when its charts cannot be loaded', async ({ page }
 test('a report from SEC filings shows losses, gaps and its currency as they are', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/report/8');
+  await visit(page, '/report/8');
   const years = page.locator('#viz-years');
   const chart = (title: string) =>
     years.locator('div', { has: page.getByRole('heading', { name: title, exact: true }) }).last();
@@ -198,7 +199,7 @@ test('a report from SEC filings shows losses, gaps and its currency as they are'
 for (const path of ['/', '/pricing']) {
   test(`${path} promises only what a report has`, async ({ page }) => {
     await FakeApi.start(page);
-    await page.goto(path);
+    await visit(page, path);
     await expect(page.getByText(/SEC filings/i).first()).toBeVisible();
     // The Charts page still has the indicators, so its card may name them.
     const charts = page.getByRole('link', { name: /Interactive Charts/ });
@@ -214,7 +215,7 @@ for (const path of ['/', '/pricing']) {
 test('saved price-target alerts are shown, but nobody is told to set a target', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/alerts');
+  await visit(page, '/alerts');
   await expect(page.getByText('AAPL passed your target.')).toBeVisible();
   await expect(page.getByText('Price target', { exact: true })).toBeVisible();
 

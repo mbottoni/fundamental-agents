@@ -6,7 +6,7 @@
  * screen reader.
  */
 import { expect, test } from '@playwright/test';
-import { FakeApi } from './api';
+import { FakeApi, visit } from './api';
 import { PAGES } from './pages';
 import { problems } from './axe';
 
@@ -17,7 +17,7 @@ for (const { path, name = path, ready, signedIn, open } of PAGES) {
   test(`${name} has no problems axe can find`, async ({ page }) => {
     const api = await FakeApi.start(page);
     if (signedIn) await api.signIn(page);
-    await page.goto(path);
+    await visit(page, path);
     await page.locator(ready).first().waitFor();
     await open?.(page);
 
@@ -41,7 +41,7 @@ for (const { path, name = path, ready, signedIn, open } of PAGES) {
     await page.setViewportSize({ width: 320, height: 800 });
     const api = await FakeApi.start(page);
     if (signedIn) await api.signIn(page);
-    await page.goto(path);
+    await visit(page, path);
     await page.locator(ready).first().waitFor();
     await open?.(page);
 
@@ -74,7 +74,7 @@ test('the Analyze button is not cut off on a narrow phone', async ({ page }) => 
   await page.setViewportSize({ width: 320, height: 800 });
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   const button = page.getByRole('button', { name: 'Analyze' });
   await expect(button).toBeInViewport({ ratio: 1 });
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -91,7 +91,7 @@ for (const path of [
   test(`${path} shows where the keyboard is`, async ({ page }) => {
     const api = await FakeApi.start(page);
     if (!SIGNED_OUT.includes(path)) await api.signIn(page);
-    await page.goto(path);
+    await visit(page, path);
     // A report loads after the page, and has the most to reach.
     await page.locator(path.includes('/report/') ? 'summary' : 'main, form, h1').first().waitFor();
 

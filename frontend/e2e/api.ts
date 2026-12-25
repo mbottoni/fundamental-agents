@@ -4,7 +4,8 @@
  * Every answer has the type generated from the real API, so a renamed field
  * fails the type check rather than leaving these tests passing on old names.
  */
-import { expect, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { interfaceOf, UI_COOKIE, type Ui } from '../src/lib/ui';
 import type {
   AccountSubscription,
   AnalysisJob,
@@ -19,6 +20,22 @@ import type {
   User,
   YearFigures,
 } from '../src/types';
+
+/** Saves a choice of interface in the browser, as its switch does (#158). */
+export async function chooseInterface(page: Page, ui: Ui): Promise<void> {
+  const url = test.info().project.use.baseURL!;
+  await page.context().addCookies([{ name: UI_COOKIE, value: ui, url }]);
+}
+
+/**
+ * Opens a page in the interface it is part of. The office is the default, so
+ * a classic page would otherwise open in the office.
+ */
+export async function visit(page: Page, path: string) {
+  const ui = interfaceOf(path.split('?')[0]);
+  if (ui) await chooseInterface(page, ui);
+  return page.goto(path);
+}
 
 export const EMAIL = 'new@example.com';
 export const PASSWORD = 'TestPass123';

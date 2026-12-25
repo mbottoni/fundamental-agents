@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import React from 'react';
+import InterfaceSwitch from '@/components/InterfaceSwitch';
 import { useAuth } from '@/hooks/useAuth';
 import PixelText from '../art/PixelText';
 import { Button, Kit, Message } from '../kit';
@@ -24,7 +25,10 @@ export default function RoomFrame({
           <Link href="/office" className="font-semibold underline underline-offset-4">
             Back to the office
           </Link>
-          <Button onClick={logout}>Log Out</Button>
+          <div className="flex flex-wrap items-center gap-6">
+            <InterfaceSwitch to="classic" className="underline underline-offset-4" />
+            <Button onClick={logout}>Log Out</Button>
+          </div>
         </nav>
         <h1 className="mb-4">
           <PixelText text={title} size={4} />

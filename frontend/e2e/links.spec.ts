@@ -1,12 +1,12 @@
 /** The links in emails. Their token is in the address, which only the browser reads. */
 import { expect, test } from '@playwright/test';
-import { EMAIL, FakeApi, LINK_TOKEN } from './api';
+import { EMAIL, FakeApi, LINK_TOKEN, visit } from './api';
 
 const NEW_PASSWORD = 'BrandNew456';
 
 test('a reset link sets a new password, which then signs in', async ({ page }) => {
   const api = await FakeApi.start(page);
-  await page.goto(`/reset-password?token=${LINK_TOKEN}`);
+  await visit(page, `/reset-password?token=${LINK_TOKEN}`);
   await page.getByLabel('New Password').fill(NEW_PASSWORD);
   await page.getByLabel('Confirm Password').fill('Different456');
   await page.locator('button[type=submit]').click();
@@ -21,13 +21,14 @@ test('a reset link sets a new password, which then signs in', async ({ page }) =
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(NEW_PASSWORD);
   await page.locator('button[type=submit]').click();
-  await page.waitForURL('**/dashboard');
+  // The default interface (#158).
+  await page.waitForURL('**/office');
   api.expectNothingUnexpected();
 });
 
 test('a reset link that has expired says so', async ({ page }) => {
   const api = await FakeApi.start(page);
-  await page.goto('/reset-password?token=expired');
+  await visit(page, '/reset-password?token=expired');
   await page.getByLabel('New Password').fill(NEW_PASSWORD);
   await page.getByLabel('Confirm Password').fill(NEW_PASSWORD);
   await page.locator('button[type=submit]').click();
@@ -37,7 +38,7 @@ test('a reset link that has expired says so', async ({ page }) => {
 
 test('a reset page opened without a link offers a new one', async ({ page }) => {
   const api = await FakeApi.start(page);
-  await page.goto('/reset-password');
+  await visit(page, '/reset-password');
   await page.getByRole('link', { name: 'Request a new reset link' }).click();
   await page.waitForURL('**/forgot-password');
   api.expectNothingUnexpected();
@@ -50,7 +51,7 @@ for (const [name, query, message] of [
 ]) {
   test(`a verification link ${name}`, async ({ page }) => {
     const api = await FakeApi.start(page);
-    await page.goto(`/verify-email${query}`);
+    await visit(page, `/verify-email${query}`);
     await expect(page.getByText(message)).toBeVisible();
     api.expectNothingUnexpected();
   });

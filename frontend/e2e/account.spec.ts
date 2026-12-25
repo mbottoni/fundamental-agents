@@ -1,7 +1,7 @@
 /** Changing a password, signing out everywhere, and reaching the page. */
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { EMAIL, FakeApi, PASSWORD } from './api';
+import { EMAIL, PASSWORD, chooseInterface, FakeApi, visit } from './api';
 
 const NEW_PASSWORD = 'Different456';
 
@@ -24,11 +24,13 @@ async function toAccount(page: Page) {
 async function openAccount(page: Page): Promise<FakeApi> {
   const api = await FakeApi.start(page);
   api.allowSignIn();
-  await page.goto('/login');
+  const classic = ACCOUNT === '/account';
+  await chooseInterface(page, classic ? 'classic' : 'office');
+  await visit(page, '/login');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.locator('button[type=submit]').click();
-  await page.waitForURL('**/dashboard');
+  await page.waitForURL(classic ? '**/dashboard' : '**/office');
   await toAccount(page);
   await expect(page.getByText(`Signed in as ${EMAIL}`)).toBeVisible();
   return api;
@@ -131,7 +133,7 @@ for (const where of ['/account', '/office/account']) {
     async function secondTab(page: Page, api: FakeApi): Promise<Page> {
       const other = await page.context().newPage();
       await api.alsoAnswer(other);
-      await other.goto(ACCOUNT);
+      await visit(other, ACCOUNT);
       await expect(other.getByText(`Signed in as ${EMAIL}`)).toBeVisible();
       return other;
     }
@@ -224,7 +226,7 @@ for (const width of [360, 390, 768, 1024, 1100, 1279, 1280, 1300, 1440]) {
     const api = await FakeApi.start(page);
     await api.signIn(page);
     await page.setViewportSize({ width, height: 800 });
-    await page.goto('/account');
+    await visit(page, '/account');
     const logOut = page.getByRole('button', { name: 'Log Out' });
     await expect(logOut).toBeInViewport({ ratio: 1 });
     const account = page.getByRole('link', { name: 'Account', exact: true });

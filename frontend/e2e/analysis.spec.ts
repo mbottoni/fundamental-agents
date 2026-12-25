@@ -1,6 +1,6 @@
 /** Signing up, running an analysis and reading its report. */
 import { expect, test, type Page } from '@playwright/test';
-import { EMAIL, FakeApi, PASSWORD } from './api';
+import { chooseInterface, EMAIL, FakeApi, PASSWORD, visit } from './api';
 
 async function analyse(page: Page) {
   await page.getByPlaceholder('e.g., AAPL or BRK.B').fill('aapl');
@@ -12,7 +12,9 @@ test('from signing up to reading a report', async ({ page }) => {
   // The 502 is what a deploy looks like. The analysis carries on without it.
   api.checks = ['gathering_data', 502, 'generating_report', 'complete'];
 
-  await page.goto('/register');
+  // In classic. Signing in opens the office otherwise (#158).
+  await chooseInterface(page, 'classic');
+  await visit(page, '/register');
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('Confirm Password').fill(PASSWORD);
@@ -56,7 +58,7 @@ test('an analysis that fails says why, and another can be started', async ({ pag
   const api = await FakeApi.start(page);
   await api.signIn(page);
   api.checks = ['failed'];
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   await analyse(page);
   await expect(page.getByText('No statements were found.').first()).toBeVisible({
     timeout: 15_000,
@@ -69,7 +71,7 @@ test('an analysis that no longer exists is not checked over and over', async ({ 
   const api = await FakeApi.start(page);
   await api.signIn(page);
   api.checks = [404];
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   await analyse(page);
   await expect(page.getByText('An error occurred while checking')).toBeVisible({
     timeout: 15_000,
@@ -82,7 +84,7 @@ test('an analysis is still followed after a reload, without getting in the way',
   const api = await FakeApi.start(page);
   await api.signIn(page);
   api.checks = ['analyzing'];
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   await analyse(page);
   const progress = page.getByRole('status');
   await expect(progress).toContainText('analysing the figures');
@@ -104,7 +106,7 @@ test('leaving the dashboard stops the checks', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
   api.checks = ['analyzing'];
-  await page.goto('/dashboard');
+  await visit(page, '/dashboard');
   await analyse(page);
   await expect(page.getByRole('status')).toContainText('AAPL: analysing the figures');
   await page.getByRole('link', { name: 'Portfolio' }).click();

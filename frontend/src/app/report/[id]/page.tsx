@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ErrorBlock } from '@/components/PageState';
+import InterfaceSwitch from '@/components/InterfaceSwitch';
 import RequireAuth from '@/components/RequireAuth';
 import { ReportCharts, ReportText, useReport } from '@/components/report/shared';
 
@@ -72,6 +73,7 @@ function ReportPageContent() {
               <span className="text-gray-300 font-medium text-sm">Report #{reportId}</span>
             </div>
             <div className="flex items-center gap-3">
+              <InterfaceSwitch to="office" className="text-gray-400 hover:text-white transition text-sm" />
               {report && (
                 <>
                   <span className="text-gray-400 text-xs">

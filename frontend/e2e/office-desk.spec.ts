@@ -1,6 +1,6 @@
 /** Your desk in the office (#154): private prices, holdings and calls. */
 import { expect, test, type Page } from '@playwright/test';
-import { EMAIL, FakeApi, PASSWORD } from './api';
+import { EMAIL, FakeApi, PASSWORD, visit } from './api';
 
 /** Moves within the page, so that what it has in memory stays. */
 const goTo = (page: Page, path: string) =>
@@ -13,7 +13,7 @@ test('the next user on the same tab never sees the last one\'s holdings', async 
   const api = await FakeApi.start(page);
   api.allowSignIn();
   await api.signIn(page);
-  await page.goto('/office/desk');
+  await visit(page, '/office/desk');
   const holding = page.getByRole('heading', { name: 'AAPL' });
   await expect(holding).toBeVisible();
   await page.evaluate(() => Object.assign(window, { sameTab: true }));
@@ -25,7 +25,7 @@ test('the next user on the same tab never sees the last one\'s holdings', async 
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.locator('button[type=submit]').click();
-  await page.waitForURL('**/dashboard');
+  await page.waitForURL('**/office');
   await goTo(page, '/office/desk');
   await page.waitForURL('**/office/desk');
   await expect(page.getByText('Loading…')).toBeVisible();
@@ -41,7 +41,7 @@ test('the next user on the same tab never sees the last one\'s holdings', async 
 test('deleted prices go at once, even if the rating cannot be loaded again', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/office/rating/AAPL');
+  await visit(page, '/office/rating/AAPL');
   await expect(page.getByText('Your call')).toBeVisible();
 
   api.failing.set('GET /ratings/AAPL', 500);
@@ -57,7 +57,7 @@ test('deleted prices go at once, even if the rating cannot be loaded again', asy
 test('the desk has the portfolio and the ratings, and says that it is private', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/office');
+  await visit(page, '/office');
   await page.locator('[data-place="mine"]').click();
   await expect(page).toHaveURL(/\/office\/desk$/);
   await expect(page.getByText('Only you can see what is at your desk.')).toBeVisible();
@@ -79,7 +79,7 @@ for (const [where, path] of [['the office', '/office/rating/AAPL'], ['classic', 
   test(`a price typed for one company is not kept for the next, in ${where}`, async ({ page }) => {
     const api = await FakeApi.start(page);
     await api.signIn(page);
-    await page.goto(path);
+    await visit(page, path);
     const price = page.getByLabel('Price per share, in US dollars');
     await price.fill('123.45');
     await page.getByLabel('Ticker').fill('msft');
@@ -95,9 +95,9 @@ for (const [where, path] of [['the office', '/office/rating/AAPL'], ['classic', 
 test('the classic pages are still there, at the same addresses', async ({ page }) => {
   const api = await FakeApi.start(page);
   await api.signIn(page);
-  await page.goto('/portfolio');
+  await visit(page, '/portfolio');
   await expect(page.getByRole('heading', { name: 'Your portfolio' })).toBeVisible();
-  await page.goto('/rating/AAPL');
+  await visit(page, '/rating/AAPL');
   await expect(page.getByText('Your call')).toBeVisible();
   await expect(page.getByText('Reports still use the old score')).toHaveCount(0);
   api.expectNothingUnexpected();

@@ -1,11 +1,13 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import React, { useId, useState } from 'react';
 import api, { replaceTokens } from '@/lib/api';
 import { localToday } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { useAuth } from '@/hooks/useAuth';
 import DeleteAccount from '@/components/DeleteAccount';
+import InterfaceSwitch from '@/components/InterfaceSwitch';
 import SubscriptionCard from '@/components/SubscriptionCard';
 import type { PasswordChange } from '@/types';
 
@@ -216,12 +218,36 @@ export function SignedInAs({ className = '' }: { className?: string }) {
   return <p className={classes}>Signed in as {user?.email}</p>;
 }
 
+/** Which interface this browser shows, and the way to the other (#158). */
+function ChooseInterface() {
+  const inOffice = usePathname()?.startsWith('/office') ?? false;
+  return (
+    <>
+      <p className="text-gray-400 text-sm mb-4">
+        This browser shows the {inOffice ? 'office' : 'classic interface'}. Both have the same
+        reports, data and account. Changing it keeps you signed in, and other browsers keep their
+        own choice.
+      </p>
+      <InterfaceSwitch
+        to={inOffice ? 'classic' : 'office'}
+        className="inline-block border border-white/10 hover:bg-white/5 text-gray-200 px-5 py-3 rounded-xl transition"
+      >
+        {inOffice ? 'Use the classic interface' : 'Use the office'}
+      </InterfaceSwitch>
+    </>
+  );
+}
+
 export default function AccountSections() {
   return (
     <>
       <section className="glass-card p-6">
         <h2 className="text-xl font-semibold mb-2">Your plan</h2>
         <SubscriptionCard />
+      </section>
+      <section className="glass-card p-6">
+        <h2 className="text-xl font-semibold mb-2">Interface</h2>
+        <ChooseInterface />
       </section>
       <section className="glass-card p-6">
         <h2 className="text-xl font-semibold mb-4">Change your password</h2>
