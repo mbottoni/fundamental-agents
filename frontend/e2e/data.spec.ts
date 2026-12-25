@@ -206,7 +206,7 @@ for (const path of ['/', '/pricing']) {
     const text = (await page.locator('body').innerText()).replace(card, '');
     // Whole words, because "version" has "rsi" in it.
     expect(text).not.toMatch(
-      /\b(RSI|MACD|Bollinger|Sharpe|VaR|Risk Assessment|Recommendation|Confidence|multi-agent|AI-powered|Institutional)\b|\$189/i
+      /\b(RSI|MACD|Bollinger|Sharpe|VaR|Risk Assessment|Recommendation|Confidence|multi-agent|AI-powered|Institutional|Priority Processing|Email Support|StockAnalyzer AI)\b|\$189/i
     );
   });
 }

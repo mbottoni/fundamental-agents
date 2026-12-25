@@ -88,14 +88,14 @@ def send_password_reset_email(email: str, token: str) -> None:
     reset_url = password_reset_url(token)
     html = f"""
     <h2>Password Reset</h2>
-    <p>You requested a password reset for your StockAnalyzer AI account.</p>
+    <p>You requested a password reset for your StockAnalyzer account.</p>
     <p><a href="{reset_url}" style="background:#3b82f6;color:white;padding:12px 24px;
        text-decoration:none;border-radius:8px;display:inline-block;">
        Reset Password</a></p>
     <p>This link expires in 1 hour. If you didn't request this, you can ignore this email.</p>
     <p style="color:#666;font-size:12px;">Or paste this link: {reset_url}</p>
     """
-    _send_email(email, "Reset your password — StockAnalyzer AI", html)
+    _send_email(email, "Reset your password — StockAnalyzer", html)
 
 
 def send_email_verification(email: str, token: str) -> None:
@@ -103,11 +103,11 @@ def send_email_verification(email: str, token: str) -> None:
     verify_url = f"{settings.FRONTEND_URL}/verify-email?token={token}"
     html = f"""
     <h2>Verify Your Email</h2>
-    <p>Welcome to StockAnalyzer AI! Please verify your email address.</p>
+    <p>Welcome to StockAnalyzer! Please verify your email address.</p>
     <p><a href="{verify_url}" style="background:#3b82f6;color:white;padding:12px 24px;
        text-decoration:none;border-radius:8px;display:inline-block;">
        Verify Email</a></p>
     <p>This link expires in 24 hours.</p>
     <p style="color:#666;font-size:12px;">Or paste this link: {verify_url}</p>
     """
-    _send_email(email, "Verify your email — StockAnalyzer AI", html)
+    _send_email(email, "Verify your email — StockAnalyzer", html)

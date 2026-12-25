@@ -471,7 +471,7 @@ export default function Home() {
           </div>
           <div className="border-t border-gray-100 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4">
             <p className="text-xs text-gray-500">
-              &copy; {new Date().getFullYear()} StockAnalyzer AI. All rights reserved.
+              &copy; {new Date().getFullYear()} StockAnalyzer. All rights reserved.
             </p>
             <p className="text-xs text-gray-500">
               Financial data provided for educational purposes only. Not investment advice.

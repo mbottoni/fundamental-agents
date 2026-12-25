@@ -1,4 +1,4 @@
-# Stock Analyzer AI
+# StockAnalyzer
 
 A multi-agent AI platform for fundamental stock analysis. Input a ticker, get an institutional-grade investment report -- powered by specialized agents that gather data, compute metrics, analyze sentiment, and model valuations.
 

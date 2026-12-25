@@ -88,7 +88,7 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
-    EMAILS_FROM_NAME: str = "StockAnalyzer AI"
+    EMAILS_FROM_NAME: str = "StockAnalyzer"
     EMAILS_FROM_ADDRESS: str = "noreply@stockanalyzer.ai"
 
     # --- Analysis queue ---
