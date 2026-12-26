@@ -109,3 +109,15 @@ test('a report whose checks found nothing says so, and one from before them says
   await expect(glance).not.toContainText('worth checking');
   api.expectNothingUnexpected();
 });
+
+test('on a wide screen the list of sections stays in view and marks the one being read', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  const api = await open(page, '8');
+  const list = page.getByRole('navigation', { name: 'In this report' });
+  await page.locator('#viz-years svg.recharts-surface').first().waitFor();
+  await list.getByRole('link', { name: 'About This Report' }).click();
+  await expect(list).toBeInViewport();
+  await expect(list.getByRole('link', { name: 'About This Report' })).toHaveAttribute('aria-current', 'location');
+  await expect(list.getByRole('link', { name: 'Summary' })).not.toHaveAttribute('aria-current');
+  api.expectNothingUnexpected();
+});

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
 import { ReportCharts, ReportText, useReport } from '@/components/report/shared';
 import { PEOPLE, type PersonId } from '../art/people';
@@ -28,12 +28,40 @@ const MADE_BY: Record<string, PersonId> = {
 };
 
 const PROSE =
-  'prose max-w-none text-[#2b1b2e] prose-headings:text-[#2b1b2e] prose-a:text-[#2a4d8f] prose-strong:text-[#2b1b2e] prose-h2:mt-10 prose-h2:border-b-2 prose-h2:border-[#d8bd90] prose-h2:pb-2 prose-th:text-[#2b1b2e] prose-td:text-[#2b1b2e] prose-table:w-auto prose-table:min-w-[min(100%,36rem)] [&_td]:tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right';
+  'prose max-w-none text-[#2b1b2e] prose-headings:text-[#2b1b2e] prose-a:text-[#2a4d8f] prose-strong:text-[#2b1b2e] prose-h2:mt-10 prose-h2:border-b-2 prose-h2:border-[#d8bd90] prose-h2:pb-2 prose-h2:scroll-mt-4 prose-h2:border-l-8 prose-h2:border-l-[#d98a4e] prose-h2:pl-3 prose-th:text-[#2b1b2e] prose-td:text-[#2b1b2e] prose-table:w-auto prose-table:min-w-[min(100%,36rem)] [&_td]:tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right';
+
+const LINK =
+  'text-[#2a4d8f] underline underline-offset-4 aria-[current=location]:font-bold aria-[current=location]:text-[#2b1b2e] aria-[current=location]:no-underline';
+
+/** The part of the report being read: the last one whose top has gone past near the top. */
+function useCurrentSection(ids: string[]): string | null {
+  const [current, setCurrent] = useState<string | null>(null);
+  const key = ids.join(' ');
+  useEffect(() => {
+    if (!key) return;
+    const update = () => {
+      // At the bottom, the last part can be too short to reach the top.
+      const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+      let found: { id: string; top: number } | null = null;
+      for (const id of key.split(' ')) {
+        const top = document.getElementById(id)?.getBoundingClientRect().top;
+        if (top === undefined || (!end && top >= 120)) continue;
+        if (!found || top > found.top) found = { id, top };
+      }
+      setCurrent(found?.id ?? null);
+    };
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [key]);
+  return current;
+}
 
 /** A report in the office, in a retro frame. Printing leaves the office out. */
 export default function OfficeReport({ reportId }: { reportId: string }) {
   const { report, chartData, sections, error, loading, reload } = useReport(reportId);
   const isNew = !!chartData?.sec;
+  const current = useCurrentSection(report ? [...sections.map(({ id }) => id), 'charts'] : []);
   // Its title and source come first, then the main figures and the charts.
   const content = report?.content ?? '';
   const cut = content.indexOf('\n## ');
@@ -71,7 +99,8 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
           </div>
           <div className="px-5 py-6 sm:px-8">
             <PanelState loading={loading} error={error} onRetry={reload}>
-              <article>
+              {/* On a wide screen the list of sections stays beside the report. */}
+              <article className="lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-x-10 lg:[&>*:not(nav)]:col-start-2">
                 <div className={`${PROSE} mb-6`}>
                   <ReportText content={head} />
                 </div>
@@ -81,18 +110,32 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
                   </section>
                 )}
                 {sections.length > 0 && (
-                  <nav aria-label="In this report" className="mb-8 print:hidden">
-                    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  <nav
+                    aria-label="In this report"
+                    className="mb-8 print:hidden lg:sticky lg:top-4 lg:col-start-1 lg:row-[1/span_20] lg:mb-0 lg:self-start"
+                  >
+                    <p className="mb-2 hidden text-sm font-semibold text-[#66495a] lg:block">
+                      In this report
+                    </p>
+                    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm lg:flex-col">
                       {sections.map(({ id, title }) => (
                         <li key={id}>
-                          <a href={`#${id}`} className="text-[#2a4d8f] underline underline-offset-4">
+                          <a
+                            href={`#${id}`}
+                            aria-current={current === id ? 'location' : undefined}
+                            className={LINK}
+                          >
                             {title}
                           </a>
                         </li>
                       ))}
                       {chartData && (
                         <li>
-                          <a href="#charts" className="text-[#2a4d8f] underline underline-offset-4">
+                          <a
+                            href="#charts"
+                            aria-current={current === 'charts' ? 'location' : undefined}
+                            className={LINK}
+                          >
                             Charts
                           </a>
                         </li>
