@@ -117,6 +117,32 @@ def _history(statements: Statements) -> list[dict[str, Any]]:
     return years[::-1]
 
 
+# Each as a share of the same year's revenue, in the Margins table.
+MARGINS = (
+    ("operating_income", "Operating margin"),
+    ("net_income", "Net margin"),
+    ("free_cash_flow", "Free cash flow margin"),
+)
+
+
+def _margins(history: list[dict[str, Any]]) -> str:
+    """Each year's margins, newest first. Not available without a revenue above zero."""
+    def margin(year: dict[str, Any], key: str) -> str:
+        revenue, part = year["revenue"], year[key]
+        if revenue is None or revenue <= 0 or part is None:
+            return NOT_AVAILABLE
+        return _measure(part / revenue, PERCENT)
+
+    return "\n\n".join([
+        "Each as a share of that year's revenue, to show how they moved over the years.",
+        _table(
+            ["Year ended", *(label for _, label in MARGINS)],
+            [[year["year_end"], *(margin(year, key) for key, _ in MARGINS)]
+             for year in reversed(history)],
+        ),
+    ])
+
+
 def _call_note(ticker: str, statements: Statements, today: date) -> str:
     """Why there is no call, and where to get one if this company can have one."""
     start = "**This report has no buy, hold or sell call.** "
@@ -335,6 +361,8 @@ def build(
             ],
         ),
     ]
+    if len(history) > 1:
+        sections += ["## Margins", _margins(history)]
     if before is not None:
         sections += ["## What Changed", _changes(groups, before, year_end)]
     for heading, figures in MEASURES:

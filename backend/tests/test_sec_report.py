@@ -103,6 +103,30 @@ class TestTheYearBefore:
         assert "Year ended" not in section(content, "Profitability")
 
 
+class TestMargins:
+    def test_each_year_has_its_own_margins(self):
+        found = valued()
+        found.income_statement[1]["netIncome"] = 81 * M
+        found.income_statement[1]["operatingIncome"] = 117 * M
+        margins = section(build(found).content, "Margins")
+        assert "| Year ended | Operating margin | Net margin | Free cash flow margin |" in margins
+        assert "| 2025-12-31 | 15.0% | 10.0% | 10.0% |" in margins
+        # 117, 81 and 90 of 900.
+        assert "| 2024-12-31 | 13.0% | 9.0% | 10.0% |" in margins
+
+    def test_without_revenue_above_zero_there_is_no_margin(self):
+        found = valued()
+        found.income_statement[1]["revenue"] = 0
+        row = re.search(r"^\| 2024-12-31 \|.*$", section(build(found).content, "Margins"), re.M)
+        assert row.group(0) == "| 2024-12-31 | Not available | Not available | Not available |"
+
+    def test_with_one_year_there_is_no_such_section(self):
+        found = valued()
+        for rows in (found.income_statement, found.balance_sheet, found.cash_flow):
+            del rows[1:]
+        assert "## Margins" not in build(found).content
+
+
 class TestWhatChanged:
     def test_it_lists_measures_that_moved(self):
         found = valued()
