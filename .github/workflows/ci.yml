@@ -59,11 +59,12 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
-      # `make lint` runs the same two.
-      - name: Lint and check the formatting
+      # `make lint` runs the same three.
+      - name: Lint, check the formatting and the types
         run: |
           uv run --frozen ruff check .
           uv run --frozen ruff format --check .
+          uv run --frozen mypy
 
       - name: Run tests
         run: uv run --frozen pytest --tb=short -q
