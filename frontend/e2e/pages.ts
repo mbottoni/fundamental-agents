@@ -25,6 +25,7 @@ export const PAGES: {
   { path: '/reset-password', ready: 'text=Request a new reset link' },
   { path: `/verify-email?token=${LINK_TOKEN}`, ready: 'text=Email Verified!' },
   { path: '/pricing', ready: 'h1' },
+  { path: '/pricing', name: '/pricing in classic', ready: 'h1', ui: 'classic' },
   { path: '/dashboard', ready: 'form', signedIn: true },
   { path: '/rating', ready: 'form', signedIn: true },
   {
