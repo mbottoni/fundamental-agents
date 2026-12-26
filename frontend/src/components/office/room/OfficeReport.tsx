@@ -15,9 +15,11 @@ import ReportGlance from './ReportGlance';
  */
 const MADE_BY: Record<string, PersonId> = {
   Summary: 'writer',
+  'Worth Checking': 'numbers',
   'Business Rating': 'business',
   'Estimated Value': 'value',
   'Past Years': 'numbers',
+  'What Changed': 'numbers',
   Profitability: 'numbers',
   Growth: 'numbers',
   'Financial Health': 'numbers',

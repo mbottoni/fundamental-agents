@@ -103,6 +103,60 @@ class TestTheYearBefore:
         assert "Year ended" not in section(content, "Profitability")
 
 
+class TestWhatChanged:
+    def test_it_lists_measures_that_moved(self):
+        found = valued()
+        found.income_statement[1]["netIncome"] = 80 * M
+        found.income_statement[1]["operatingIncome"] = 120 * M
+        changed = section(build(found).content, "What Changed")
+        assert "- Operating margin rose from 13.3% to 15.0%." in changed
+        assert "- Net margin rose from 8.9% to 10.0%." in changed
+
+    def test_a_small_change_is_left_out(self):
+        found = valued()
+        found.income_statement[1]["netIncome"] = 95 * M
+        found.income_statement[1]["operatingIncome"] = 140 * M
+        changed = section(build(found).content, "What Changed")
+        # 15.6% to 15.0%, and 10.6% to 10.0%: under a point each.
+        assert "margin" not in changed
+        assert "none moved by much" in changed
+
+    def test_without_figures_for_both_years_it_says_so(self):
+        changed = section(build().content, "What Changed")
+        assert changed.strip() == (
+            "No measure could be compared: the figures needed were not found for both years."
+        )
+
+    def test_with_one_year_there_is_no_such_section(self):
+        found = valued()
+        for rows in (found.income_statement, found.balance_sheet, found.cash_flow):
+            del rows[1:]
+        assert "## What Changed" not in build(found).content
+
+
+class TestWorthChecking:
+    def test_it_names_a_loss_and_negative_free_cash_flow(self):
+        checks = section(build(valued(netIncome=-250 * M, freeCashFlow=-40 * M)).content, "Worth Checking")
+        assert "- It made a loss: net income was -USD 250.00M." in checks
+        assert "- Free cash flow was negative: -USD 40.00M." in checks
+        assert "not a verdict" in checks
+
+    def test_heavy_debt_and_thin_cover(self):
+        checks = section(build(valued(totalDebt=2_000 * M, interestExpense=100 * M)).content, "Worth Checking")
+        assert "Debt was over twice equity" in checks
+        assert "covered interest only 1.50x" in checks
+
+    def test_when_nothing_is_found_it_says_what_was_checked(self):
+        checks = section(build().content, "Worth Checking")
+        assert checks.strip().startswith("Nothing that these checks look for was found")
+        assert sec_report.CHECKS in checks
+
+    def test_it_never_holds_a_call(self):
+        checks = section(build(valued(netIncome=-250 * M)).content, "Worth Checking").lower()
+        for word in ("buy", "sell", "hold"):
+            assert not re.search(rf"\b{word}\b", checks)
+
+
 class TestMissingFigures:
     def test_they_are_not_available_and_never_zero(self):
         found = valued(operatingIncome=None, totalDebt=None, freeCashFlow=None)
