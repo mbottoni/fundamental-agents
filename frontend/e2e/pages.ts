@@ -118,7 +118,7 @@ export const PAGES: {
     signedIn: true,
     open: async (page) => {
       for (const control of await page.getByText('Show as a table').all()) await control.click();
-      await expect(page.locator('details table')).toHaveCount(3);
+      await expect(page.locator('details table')).toHaveCount(4);
     },
   },
 ];

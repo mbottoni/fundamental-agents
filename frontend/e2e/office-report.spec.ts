@@ -20,6 +20,10 @@ test('a new report opens directly, says who made each part, and has its charts',
   await expect(page.getByText('This is an older report')).toHaveCount(0);
   await expect(page.getByText('This is not financial advice.').last()).toBeVisible();
   await expect(page.locator('#viz-years svg.recharts-surface').first()).toBeVisible();
+  await expect(page.locator('#viz-margins svg.recharts-surface').first()).toBeVisible();
+  // -1.33T of 4.7T, the newest year first.
+  await page.locator('#viz-margins').getByText('Show as a table').click();
+  await expect(page.locator('#viz-margins table tbody tr').first()).toContainText('-28.3%');
   // The main figures at a glance, from the report's own data.
   const glance = page.getByRole('region', { name: 'At a glance' });
   await expect(glance).toContainText('Weak');

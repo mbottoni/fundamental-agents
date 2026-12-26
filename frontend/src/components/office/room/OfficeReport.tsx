@@ -19,6 +19,7 @@ const MADE_BY: Record<string, PersonId> = {
   'Business Rating': 'business',
   'Estimated Value': 'value',
   'Past Years': 'numbers',
+  Margins: 'numbers',
   'What Changed': 'numbers',
   Profitability: 'numbers',
   Growth: 'numbers',
