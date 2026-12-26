@@ -293,4 +293,4 @@ Revisions 0001–0004 are idempotent (they skip what already exists) because the
 
 ## Notes
 
-`README.md` predates the current code: it documents 5 agents (there are 7) and omits the dashboard, watchlist, compare, screener, chart, and market endpoints. Prefer the source.
+`README.md` is short on purpose: what the site is, how to run it, and where to read more. Keep the detail here and in `docs/deployment.md`, and keep its description of a report true when the report changes.
