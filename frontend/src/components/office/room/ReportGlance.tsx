@@ -16,11 +16,15 @@ export default function ReportGlance({ sec }: { sec: SecReportData }) {
   return (
     <>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile title="Business rating">
+        <Tile title="Business rating" accent="border-t-[#23635f]">
           {business.label ? (
             <>
-              <Big>{business.label[0].toUpperCase() + business.label.slice(1)}</Big>
-              {business.score != null && <Meter score={business.score} />}
+              <Big className={RATING_COLOR[business.label]}>
+                {business.label[0].toUpperCase() + business.label.slice(1)}
+              </Big>
+              {business.score != null && (
+                <Meter score={business.score} fill={RATING_FILL[business.label]} />
+              )}
             </>
           ) : (
             <>
@@ -29,7 +33,7 @@ export default function ReportGlance({ sec }: { sec: SecReportData }) {
             </>
           )}
         </Tile>
-        <Tile title="Estimated value per share">
+        <Tile title="Estimated value per share" accent="border-t-[#2a4d8f]">
           {value.reason == null && value.low != null && value.high != null ? (
             <>
               <Big>
@@ -47,10 +51,18 @@ export default function ReportGlance({ sec }: { sec: SecReportData }) {
             </>
           )}
         </Tile>
-        <Figure title="Revenue" field="revenue" newest={newest} before={before} currency={currency} />
+        <Figure
+          title="Revenue"
+          field="revenue"
+          accent="border-t-[#d98a4e]"
+          newest={newest}
+          before={before}
+          currency={currency}
+        />
         <Figure
           title="Free cash flow"
           field="free_cash_flow"
+          accent="border-t-[#8a3f45]"
           newest={newest}
           before={before}
           currency={currency}
@@ -89,29 +101,49 @@ function Checks({ found }: { found?: string[] | null }) {
   );
 }
 
-function Tile({ title, children }: { title: string; children: React.ReactNode }) {
+/** The word says it too: the colour only adds to it. */
+const RATING_COLOR: Record<string, string> = {
+  strong: 'text-[#1f6336]',
+  average: 'text-[#8a4b00]',
+  weak: 'text-[#a3261f]',
+};
+const RATING_FILL: Record<string, string> = {
+  strong: 'bg-[#1f6336]',
+  average: 'bg-[#c27a1a]',
+  weak: 'bg-[#a3261f]',
+};
+
+function Tile({
+  title,
+  accent,
+  children,
+}: {
+  title: string;
+  accent: string;
+  children: React.ReactNode;
+}) {
   return (
-    <li className="border-2 border-[#d8bd90] bg-white p-4">
-      <h3 className="mb-1 text-sm font-semibold text-[#66495a]">{title}</h3>
+    <li className={`border-2 border-t-8 border-[#d8bd90] bg-white p-4 shadow-[4px_4px_0_#d8bd90] ${accent}`}>
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#66495a]">{title}</h3>
       {children}
     </li>
   );
 }
 
-const Big = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-xl font-bold">{children}</p>
+const Big = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
+  <p className={`text-xl font-bold tabular-nums ${className}`}>{children}</p>
 );
 const Small = ({ children }: { children: React.ReactNode }) => (
   <p className="mt-1 text-sm text-[#66495a]">{children}</p>
 );
 
 /** Where the score is, from -1 to 1. The number is in words too. */
-function Meter({ score }: { score: number }) {
+function Meter({ score, fill = 'bg-[#23635f]' }: { score: number; fill?: string }) {
   const at = Math.min(100, Math.max(0, ((score + 1) / 2) * 100));
   return (
     <>
-      <div className="relative mt-2 h-3 bg-[#d8bd90]" aria-hidden="true">
-        <div className="absolute inset-y-0 left-0 bg-[#23635f]" style={{ width: `${at}%` }} />
+      <div className="relative mt-2 h-3 border border-[#b89a6c] bg-[#f3dfb8]" aria-hidden="true">
+        <div className={`absolute inset-y-0 left-0 ${fill}`} style={{ width: `${at}%` }} />
       </div>
       <Small>Score {score.toFixed(2)}, from -1 (worst) to 1 (best).</Small>
     </>
@@ -122,12 +154,14 @@ function Meter({ score }: { score: number }) {
 function Figure({
   title,
   field,
+  accent,
   newest,
   before,
   currency,
 }: {
   title: string;
   field: 'revenue' | 'free_cash_flow';
+  accent: string;
   newest?: YearFigures;
   before?: YearFigures;
   currency: string | null;
@@ -137,12 +171,22 @@ function Figure({
   // There is no rate from a loss or zero.
   const change = now != null && then != null && then > 0 ? now / then - 1 : null;
   return (
-    <Tile title={title}>
+    <Tile title={title} accent={accent}>
       <Big>{fmtAmount(now, currency)}</Big>
       <Small>
         {newest && `Year ended ${newest.year_end}. `}
-        {change != null &&
-          `${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change * 100).toFixed(1)}% from the year before.`}
+        {change != null && (
+          <span className={`font-semibold ${change >= 0 ? 'text-[#1f6336]' : 'text-[#a3261f]'}`}>
+            {/* A drawn arrow, not a character, so that it adds no words. */}
+            <span
+              aria-hidden="true"
+              className={`mr-1 inline-block border-x-[5px] border-x-transparent align-middle ${
+                change >= 0 ? 'border-b-[8px] border-b-current' : 'border-t-[8px] border-t-current'
+              }`}
+            />
+            {`${change >= 0 ? 'Up' : 'Down'} ${Math.abs(change * 100).toFixed(1)}% from the year before.`}
+          </span>
+        )}
       </Small>
     </Tile>
   );
