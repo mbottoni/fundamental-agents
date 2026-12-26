@@ -160,3 +160,63 @@ test.describe('in forced colours', () => {
     });
   }
 });
+
+/**
+ * A browser's text size changes `rem`, not pixels, and zoom is not the same
+ * thing: zoom also makes the page narrower. Doubling the root size is what the
+ * largest text setting does.
+ */
+for (const [width, height] of [
+  [1280, 900],
+  [390, 844],
+]) {
+  test(`at ${width} pixels, twice the text size makes the office's text larger and nothing overlaps`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    const sizes = () =>
+      page.evaluate(() => {
+        const size = (selector: string) => {
+          const element = document.querySelector(selector);
+          return element ? element.getBoundingClientRect().height : 0;
+        };
+        return {
+          label: size('[data-place] span'),
+          field: parseFloat(getComputedStyle(document.querySelector('input')!).fontSize),
+          title: size('h1 svg'),
+        };
+      });
+    const before = await sizes();
+    await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
+    // With reduced motion, the site's own rule gives every change a very short
+    // transition, so wait for it to end.
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+      .toBe('32px');
+    const after = await sizes();
+    expect(after.field).toBe(before.field * 2);
+    // A title only shrinks to fit a narrow screen.
+    expect(after.title).toBeGreaterThan(before.title * 1.3);
+    // The picture's labels grow only where it has room for them.
+    if (width > 1000) expect(after.label).toBeGreaterThan(before.label * 1.3);
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    const overlaps = await page.evaluate(() => {
+      const boxes = Array.from(document.querySelectorAll('[data-place] span')).map((label) => ({
+        name: label.textContent,
+        box: label.getBoundingClientRect(),
+      }));
+      return boxes.flatMap((a, i) =>
+        boxes
+          .slice(i + 1)
+          .filter(
+            ({ box: b }) =>
+              a.box.left < b.right && b.left < a.box.right && a.box.top < b.bottom && b.top < a.box.bottom
+          )
+          .map((b) => `${a.name} and ${b.name}`)
+      );
+    });
+    expect(overlaps).toEqual([]);
+  });
+}

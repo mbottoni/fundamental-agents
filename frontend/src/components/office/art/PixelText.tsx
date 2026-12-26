@@ -33,8 +33,9 @@ export default function PixelText({ text, size = 3 }: { text: string; size?: num
       <svg
         aria-hidden="true"
         viewBox={`0 0 ${width} 7`}
-        width={width * size}
-        height={7 * size}
+        // In rem, so that the browser's text size makes them larger too.
+        width={`${(width * size) / 16}rem`}
+        height={`${(7 * size) / 16}rem`}
         shapeRendering="crispEdges"
         // Not inline styles, which a strict policy blocks (#42).
         className="block h-auto max-w-full"

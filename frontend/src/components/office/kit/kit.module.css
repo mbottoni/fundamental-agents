@@ -55,13 +55,13 @@
 
 .field label { display: block; margin-bottom: 6px; font-weight: 700; }
 .field input {
-  width: 100%; min-height: 48px; padding: 8px 12px; font-size: 18px;
+  width: 100%; min-height: 48px; padding: 8px 12px; font-size: 1.125rem;
   background: var(--field); color: var(--text); border: 3px solid var(--soft); border-radius: 0;
 }
 .field input::placeholder { color: var(--soft); opacity: 1; }
 .field input[aria-invalid='true'] { border-color: var(--bad); }
 .field input:disabled { background: var(--shade); }
-.hint { margin-top: 6px; font-size: 15px; color: var(--soft); }
+.hint { margin-top: 6px; font-size: 0.9375rem; color: var(--soft); }
 .fieldError { margin-top: 6px; font-weight: 600; color: var(--bad); }
 
 .message {
