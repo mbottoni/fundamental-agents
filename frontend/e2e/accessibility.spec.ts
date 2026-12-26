@@ -6,17 +6,18 @@
  * screen reader.
  */
 import { expect, test } from '@playwright/test';
-import { FakeApi, visit } from './api';
+import { chooseInterface, FakeApi, visit } from './api';
 import { PAGES } from './pages';
 import { problems } from './axe';
 
 // Otherwise text could be checked part of the way through fading in.
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
-for (const { path, name = path, ready, signedIn, open } of PAGES) {
+for (const { path, name = path, ready, signedIn, ui, open } of PAGES) {
   test(`${name} has no problems axe can find`, async ({ page }) => {
     const api = await FakeApi.start(page);
     if (signedIn) await api.signIn(page);
+    if (ui) await chooseInterface(page, ui);
     await visit(page, path);
     await page.locator(ready).first().waitFor();
     await open?.(page);
@@ -35,12 +36,13 @@ for (const { path, name = path, ready, signedIn, open } of PAGES) {
 
 // The narrowest phones in use (#157). A text box's own width depends on the
 // system's fonts, so a page that only just fits at 360 may not on CI's Linux.
-for (const { path, name = path, ready, signedIn, open } of PAGES) {
+for (const { path, name = path, ready, signedIn, ui, open } of PAGES) {
   test(`${name} fits a 320-pixel phone`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'only on the phone');
     await page.setViewportSize({ width: 320, height: 800 });
     const api = await FakeApi.start(page);
     if (signedIn) await api.signIn(page);
+    if (ui) await chooseInterface(page, ui);
     await visit(page, path);
     await page.locator(ready).first().waitFor();
     await open?.(page);

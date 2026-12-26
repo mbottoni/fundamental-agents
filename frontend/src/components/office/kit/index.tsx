@@ -31,6 +31,15 @@ export function Button({
   return <button type={type} className={join(styles.button, styles[kind], className)} {...rest} />;
 }
 
+/** A link that looks like a button, for going to another page. */
+export function ButtonLink({
+  kind = 'secondary',
+  className,
+  ...rest
+}: React.ComponentProps<typeof Link> & { kind?: 'primary' | 'secondary' }) {
+  return <Link className={join(styles.button, styles[kind], className)} {...rest} />;
+}
+
 /** A field always has a name, and its hint and error are read out with it. */
 export const Field = forwardRef<
   HTMLInputElement,

@@ -1,4 +1,9 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
+import InterfaceSwitch from '@/components/InterfaceSwitch';
+import OfficeHome from '@/components/office/room/OfficeHome';
+import { HOME_FEATURES, HOME_LEAD } from '@/lib/homeText';
+import { chosen, UI_COOKIE } from '@/lib/ui';
 
 /* ── Stock data for marquees ─────────────────────────────────── */
 const POPULAR_STOCKS = [
@@ -28,7 +33,13 @@ const CATEGORIES = [
   'E-commerce', 'Cloud Computing', 'Healthcare', 'Dividends',
 ];
 
-export default function Home() {
+/** The office by default, and today's page in classic (#156). */
+export default async function Home() {
+  const ui = chosen((await cookies()).get(UI_COOKIE)?.value);
+  return ui === 'classic' ? <ClassicHome /> : <OfficeHome />;
+}
+
+function ClassicHome() {
   return (
     <div className="bg-white text-gray-900 min-h-screen">
       {/* ── Navigation ─────────────────────────────────────── */}
@@ -72,8 +83,7 @@ export default function Home() {
             <span className="text-brand-600">from SEC filings</span>
           </h1>
           <p className="text-lg md:text-xl text-gray-500 max-w-2xl mx-auto mb-10 leading-relaxed">
-            A business rating, an estimated value and up to five years of results,
-            from the annual reports companies file with the SEC.
+            {HOME_LEAD}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link href="/register" className="btn-primary">
@@ -134,36 +144,9 @@ export default function Home() {
           </div>
 
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <FeatureCard
-              icon={<ChartIcon />}
-              title="Past Years in Charts"
-              description="Up to five years of revenue, operating income, net income and free cash flow, as charts and as a table."
-            />
-            <FeatureCard
-              icon={<AnalyticsIcon />}
-              title="Business Rating"
-              description="Strong, average or weak, from profitability, growth and financial health, with the figures behind it. Some companies, such as banks, cannot be rated."
-            />
-            <FeatureCard
-              icon={<GrowthIcon />}
-              title="Growth"
-              description="How revenue, net income and earnings per share changed in a year, and the yearly rate for revenue and net income over three."
-            />
-            <FeatureCard
-              icon={<ValuationIcon />}
-              title="Estimated Value"
-              description="A range from a discounted cash flow (DCF) at three rates, when there is enough data. You can try your own assumptions on the Ratings page."
-            />
-            <FeatureCard
-              icon={<ShieldIcon />}
-              title="Your Own Call"
-              description="Enter a share price to get a buy, hold or sell call, if the company can have one. Other users cannot see your price or your call."
-            />
-            <FeatureCard
-              icon={<PortfolioIcon />}
-              title="Portfolio"
-              description="Keep a list of your holdings, with their cost, their value at the prices you enter, and your last saved call."
-            />
+            {HOME_FEATURES.map(({ title, description }, i) => (
+              <FeatureCard key={title} icon={ICONS[i]} title={title} description={description} />
+            ))}
           </div>
         </div>
       </section>
@@ -465,6 +448,7 @@ export default function Home() {
                   <Link href="/login" className="text-sm text-gray-500 hover:text-gray-700 transition">Log In</Link>
                   <Link href="/register" className="text-sm text-gray-500 hover:text-gray-700 transition">Sign Up</Link>
                   <Link href="/dashboard" className="text-sm text-gray-500 hover:text-gray-700 transition">Dashboard</Link>
+                  <InterfaceSwitch to="office" className="text-sm text-gray-500 hover:text-gray-700 transition" />
                 </div>
               </div>
             </div>
@@ -600,6 +584,15 @@ function StepsPreview() {
 }
 
 /* ── Icon Components ──────────────────────────────────────── */
+
+const ICONS = [
+  <ChartIcon key="chart" />,
+  <AnalyticsIcon key="analytics" />,
+  <GrowthIcon key="growth" />,
+  <ValuationIcon key="valuation" />,
+  <ShieldIcon key="shield" />,
+  <PortfolioIcon key="portfolio" />,
+];
 
 function ChartIcon() {
   return (

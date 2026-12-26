@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import PixelText from '../art/PixelText';
-import { Button, Field, Kit, Menu, Message, Panel, PanelState, Table, Tabs, Window } from '.';
+import { Button, ButtonLink, Field, Kit, Menu, Message, Panel, PanelState, Table, Tabs, Window } from '.';
 
 function Part({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -49,6 +49,7 @@ export default function KitSheet() {
             <Button kind="primary">Primary</Button>
             <Button>Secondary</Button>
             <Button kind="danger">Danger</Button>
+            <ButtonLink href="/office/kit">A link</ButtonLink>
             <Button kind="primary" disabled>
               Turned off
             </Button>
