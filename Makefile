@@ -121,8 +121,8 @@ test-backend: ## Run backend pytest suite
 test-local: ## Run backend tests locally (no Docker)
 	cd backend && pytest -v --tb=short
 
-lint: ## Check the backend with ruff, as CI does
-	cd backend && uv run --frozen ruff check . && uv run --frozen ruff format --check .
+lint: ## Check the backend with ruff and mypy, as CI does
+	cd backend && uv run --frozen ruff check . && uv run --frozen ruff format --check . && uv run --frozen mypy
 
 format: ## Format the backend and fix what ruff can
 	cd backend && uv run --frozen ruff check --fix . && uv run --frozen ruff format .

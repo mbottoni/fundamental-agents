@@ -34,6 +34,8 @@ make lock                                         # after editing pyproject.toml
 make lock-upgrade                                 # take newer versions, on purpose
 ```
 
+`make lint` runs what CI runs on the backend: `ruff check`, `ruff format --check` and `mypy`. `make format` fixes the first two. mypy checks every module except those listed in `pyproject.toml`, which had errors when it was added: fix one and take it off the list, never add to it. Run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once, so that `git blame` skips the formatting commit.
+
 Every push to `main` builds and deploys, so without the lock a release of any package could reach the live site without a change here. CI fails if the lock or the generated files are stale, and the smoke test fails if the image holds anything else (`ops/check-packages.py`). Use the uv version CI pins: another one may format the files differently.
 
 Frontend checks (what CI runs — `.github/workflows/ci.yml`):

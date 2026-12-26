@@ -41,6 +41,7 @@ dev = [
     "pytest>=8.0.0,<9.0.0",
     "pytest-asyncio>=0.23.0,<1.0.0",
     "ruff>=0.14.0,<0.15.0",
+    "mypy>=1.18.0,<1.19.0",
 ]
 
 [tool.ruff]
@@ -54,6 +55,54 @@ target-version = "py311"
 "app/db/base.py" = ["F401"]
 # Fixtures imported from another test file share their parameters' names.
 "tests/*" = ["F811"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["app"]
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+
+# Modules with errors when mypy was added (#50). Fix one and take it off: this
+# list may only shrink, and every new module is checked.
+[[tool.mypy.overrides]]
+module = [
+    "app.agents.orchestrator",
+    "app.agents.peer_comparison_agent",
+    "app.agents.rating",
+    "app.agents.recommendation",
+    "app.agents.scenario",
+    "app.agents.technical_analysis_agent",
+    "app.api.deps",
+    "app.api.v1.endpoints_alerts",
+    "app.api.v1.endpoints_analysis",
+    "app.api.v1.endpoints_auth",
+    "app.api.v1.endpoints_chart",
+    "app.api.v1.endpoints_dashboard",
+    "app.api.v1.endpoints_history",
+    "app.api.v1.endpoints_market",
+    "app.api.v1.endpoints_portfolio",
+    "app.api.v1.endpoints_ratings",
+    "app.api.v1.endpoints_stripe",
+    "app.api.v1.endpoints_watchlist",
+    "app.core.market_data",
+    "app.core.sec_statements",
+    "app.crud.crud_analysis_job",
+    "app.crud.crud_holding",
+    "app.crud.crud_report",
+    "app.crud.crud_user",
+    "app.db.base_class",
+    "app.manage",
+    "app.models.analysis_job",
+    "app.schemas.rating",
+    "app.services.alerts",
+    "app.services.deletion",
+    "app.services.health",
+    "app.services.job_queue",
+    "app.services.portfolio",
+    "app.services.subscriptions",
+    "app.worker",
+]
+ignore_errors = true
 
 [tool.uv]
 # An application, not a package to install.
