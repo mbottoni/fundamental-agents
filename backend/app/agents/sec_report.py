@@ -176,8 +176,10 @@ def _changes(groups: dict[str, Any], before: dict[str, Any], year_end: str) -> s
     )
 
 
-def _checks(statements: Statements, groups: dict[str, Any], currency: Optional[str]) -> str:
-    """Facts from the newest year that a reader may want to look into."""
+def _checks(
+    statements: Statements, groups: dict[str, Any], currency: Optional[str]
+) -> tuple[str, list[str]]:
+    """Facts from the newest year that a reader may want to look into: the text, and each one."""
     newest_income = statements.income_statement[0]
     net = newest_income.get("netIncome")
     fcf = statements.cash_flow[0].get("freeCashFlow") if statements.cash_flow else None
@@ -215,11 +217,11 @@ def _checks(statements: Statements, groups: dict[str, Any], currency: Optional[s
         else ""
     )
     if not found:
-        return f"Nothing that these checks look for was found in the newest year: {CHECKS}.{missing}"
+        return f"Nothing that these checks look for was found in the newest year: {CHECKS}.{missing}", []
     return (
         "\n".join(f"- {line}" for line in found)
         + f"\n\nThese are facts to look into, not a verdict. The checks look for {CHECKS}.{missing}"
-    )
+    ), found
 
 
 def _business_section(business: rating.Rating) -> str:
@@ -298,6 +300,7 @@ def build(
         ))
     history = _history(statements)
     begin("report")
+    checks_text, checks = _checks(statements, groups, currency)
 
     def percent_bars(heading: str) -> list[dict[str, Any]]:
         """One of the tables above as bars, which are in percent."""
@@ -320,7 +323,7 @@ def build(
         summary,
         _call_note(ticker, statements, today),
         "## Worth Checking",
-        _checks(statements, groups, currency),
+        checks_text,
         _business_section(business),
         _value_section(value, currency),
         "## Past Years",
@@ -371,6 +374,7 @@ def build(
                 "business": asdict(business),
                 "estimated_value": asdict(value),
                 "years": history,
+                "checks": checks,
             },
         },
     )

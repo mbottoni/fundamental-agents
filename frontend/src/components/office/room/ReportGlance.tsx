@@ -3,6 +3,7 @@
 import React from 'react';
 import { fmtAmount } from '@/components/charts/format';
 import type { SecReportData, YearFigures } from '@/types';
+import { Message } from '../kit';
 
 /**
  * The main figures of a new report at a glance, from its own chart data, so
@@ -13,47 +14,78 @@ export default function ReportGlance({ sec }: { sec: SecReportData }) {
   const newest = sec.years[sec.years.length - 1];
   const before = sec.years[sec.years.length - 2];
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile title="Business rating">
-        {business.label ? (
-          <>
-            <Big>{business.label[0].toUpperCase() + business.label.slice(1)}</Big>
-            {business.score != null && <Meter score={business.score} />}
-          </>
-        ) : (
-          <>
-            <Big>Not rated</Big>
-            <Small>{business.reason}</Small>
-          </>
-        )}
-      </Tile>
-      <Tile title="Estimated value per share">
-        {value.reason == null && value.low != null && value.high != null ? (
-          <>
-            <Big>
-              {fmtAmount(value.low, currency)} to {fmtAmount(value.high, currency)}
-            </Big>
-            <Small>
-              {value.central != null && `Middle estimate ${fmtAmount(value.central, currency)}. `}
-              From a DCF. It counts towards no call.
-            </Small>
-          </>
-        ) : (
-          <>
-            <Big>No estimate</Big>
-            <Small>{value.reason}</Small>
-          </>
-        )}
-      </Tile>
-      <Figure title="Revenue" field="revenue" newest={newest} before={before} currency={currency} />
-      <Figure
-        title="Free cash flow"
-        field="free_cash_flow"
-        newest={newest}
-        before={before}
-        currency={currency}
-      />
-    </ul>
+    <>
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile title="Business rating">
+          {business.label ? (
+            <>
+              <Big>{business.label[0].toUpperCase() + business.label.slice(1)}</Big>
+              {business.score != null && <Meter score={business.score} />}
+            </>
+          ) : (
+            <>
+              <Big>Not rated</Big>
+              <Small>{business.reason}</Small>
+            </>
+          )}
+        </Tile>
+        <Tile title="Estimated value per share">
+          {value.reason == null && value.low != null && value.high != null ? (
+            <>
+              <Big>
+                {fmtAmount(value.low, currency)} to {fmtAmount(value.high, currency)}
+              </Big>
+              <Small>
+                {value.central != null && `Middle estimate ${fmtAmount(value.central, currency)}. `}
+                From a DCF. It counts towards no call.
+              </Small>
+            </>
+          ) : (
+            <>
+              <Big>No estimate</Big>
+              <Small>{value.reason}</Small>
+            </>
+          )}
+        </Tile>
+        <Figure title="Revenue" field="revenue" newest={newest} before={before} currency={currency} />
+        <Figure
+          title="Free cash flow"
+          field="free_cash_flow"
+          newest={newest}
+          before={before}
+          currency={currency}
+        />
+      </ul>
+      <Checks found={sec.checks} />
+    </>
+  );
+}
+
+/** Worth Checking's findings. Reports made before it have none to show. */
+function Checks({ found }: { found?: string[] | null }) {
+  if (!found) return null;
+  return (
+    <div className="mt-4">
+      {found.length === 0 ? (
+        <Message>
+          Nothing that the report&rsquo;s checks look for was found.{' '}
+          <a href="#worth-checking" className="underline">What was checked</a>
+        </Message>
+      ) : (
+        <Message kind="warning">
+          {found.length === 1 ? 'One thing' : `${found.length} things`} worth checking, which are
+          facts, not a verdict.
+          <ul className="mt-2 list-disc pl-5">
+            {found.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <a href="#worth-checking" className="mt-2 inline-block underline">
+            What was checked
+          </a>
+        </Message>
+      )}
+    </div>
   );
 }
 

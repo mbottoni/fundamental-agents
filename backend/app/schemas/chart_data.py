@@ -258,6 +258,9 @@ class SecReportData(_ChartModel):
     estimated_value: EstimatedValue
     # Oldest first.
     years: list[YearFigures] = Field(default_factory=list)
+    # Worth Checking's findings, as in the text: empty when none were found.
+    # None in reports from before it, which must not look as if nothing was.
+    checks: Optional[list[str]] = None
 
 
 class ChartData(_ChartModel):

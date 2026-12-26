@@ -154,7 +154,7 @@ const year = (
 });
 
 /** From SEC filings: losses every year, a missing figure and another currency. */
-const secReport: Report = {
+export const secReport: Report = {
   id: 8,
   job_id: 6,
   created_at: CREATED,
@@ -181,6 +181,7 @@ const secReport: Report = {
       form: '20-F',
       business: { label: 'weak', score: 0.04, reason: null, parts: {}, drivers: [] },
       estimated_value: { reason: 'Negative cash flow.', warnings: [] },
+      checks: ['It made a loss: net income was -JPY 1.33T.'],
       // Two of these end in 2022, and must not become one.
       years: [
         year('2022-01-01', 1.2e12, -6.8e11, null),
