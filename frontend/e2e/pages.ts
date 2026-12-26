@@ -1,19 +1,23 @@
 /** The pages that the accessibility tests check, at desktop and phone size. Add new pages here. */
 import { expect, type Page } from '@playwright/test';
+import type { Ui } from '../src/lib/ui';
 import { LINK_TOKEN } from './api';
 
 /**
  * Each page, what shows that it has loaded, and what to open on it first.
- * `name` tells apart two states of one page.
+ * `name` tells apart two states of one page. `ui` is for a page that both
+ * interfaces have at one address, such as the home page.
  */
 export const PAGES: {
   path: string;
   name?: string;
   ready: string;
   signedIn?: boolean;
+  ui?: Ui;
   open?: (page: Page) => Promise<void>;
 }[] = [
-  { path: '/', ready: 'h1' },
+  { path: '/', ready: '[data-layout] canvas' },
+  { path: '/', name: '/ in classic', ready: 'h1', ui: 'classic' },
   { path: '/login', ready: 'form' },
   { path: '/register', ready: 'form' },
   { path: '/forgot-password', ready: 'form' },

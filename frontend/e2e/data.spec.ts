@@ -196,9 +196,10 @@ test('a report from SEC filings shows losses, gaps and its currency as they are'
   api.expectNothingUnexpected();
 });
 
-for (const path of ['/', '/pricing']) {
-  test(`${path} promises only what a report has`, async ({ page }) => {
+for (const [path, ui] of [['/', 'office'], ['/', 'classic'], ['/pricing', null]] as const) {
+  test(`${path}${ui ? ` in the ${ui}` : ''} promises only what a report has`, async ({ page }) => {
     await FakeApi.start(page);
+    if (ui) await chooseInterface(page, ui);
     await visit(page, path);
     await expect(page.getByText(/SEC filings/i).first()).toBeVisible();
     // The Charts page still has the indicators, so its card may name them.
