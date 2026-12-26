@@ -161,7 +161,7 @@ const secReport: Report = {
   content:
     '# Losses Inc. (LOSS)\n\n## Summary\n\nThe business is rated **weak** (0.04).\n\n' +
     '**This report has no buy, hold or sell call.** To get one, enter a price on the ' +
-    '[Ratings page](/rating/LOSS).',
+    '[Ratings page](/rating/LOSS).\n\n## About This Report\n\nThis is not financial advice.',
   chart_data: {
     ...chartData,
     ticker: 'LOSS',

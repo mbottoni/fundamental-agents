@@ -20,6 +20,15 @@ test('a new report opens directly, says who made each part, and has its charts',
   await expect(page.getByText('This is an older report')).toHaveCount(0);
   await expect(page.getByText('This is not financial advice.').last()).toBeVisible();
   await expect(page.locator('#viz-years svg.recharts-surface').first()).toBeVisible();
+  // The main figures at a glance, from the report's own data.
+  const glance = page.getByRole('region', { name: 'At a glance' });
+  await expect(glance).toContainText('Weak');
+  await expect(glance).toContainText('Score 0.04');
+  await expect(glance).toContainText('No estimateNegative cash flow.');
+  await expect(glance).toContainText('JPY 4.7TYear ended 2025-12-31. Up 30.6% from the year before.');
+  await expect(glance).toContainText('JPY 110BYear ended 2025-12-31. Up 22.2% from the year before.');
+  await page.getByRole('navigation', { name: 'In this report' }).getByRole('link', { name: 'Charts' }).click();
+  await expect(page).toHaveURL(/#charts$/);
   await page.reload();
   await expect(article(page)).toContainText('Losses Inc. (LOSS)');
   await page.getByRole('link', { name: 'Back to the office' }).click();
@@ -32,6 +41,7 @@ test('an older report says that it is older, and names nobody', async ({ page })
   await expect(article(page)).toContainText('A sound company.');
   await expect(page.getByText('This is an older report')).toBeVisible();
   await expect(page.getByText(/^By the /)).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'At a glance' })).toHaveCount(0);
   await expect(page.locator('#viz-dividends svg.recharts-surface').first()).toBeVisible();
   api.expectNothingUnexpected();
 });
