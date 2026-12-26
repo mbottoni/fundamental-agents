@@ -1,7 +1,7 @@
 /** Running an analysis in the office (#152), with the made-up API. */
 import { expect, test, type Page } from '@playwright/test';
 import { problems } from './axe';
-import { FakeApi } from './api';
+import { FakeApi, visit } from './api';
 
 const DONE = ['filings', 'business', 'value', 'figures', 'report'].map(
   (name) => [name, 'done'] as [never, 'done']
@@ -11,7 +11,7 @@ async function open(page: Page, set?: (api: FakeApi) => void): Promise<FakeApi> 
   const api = await FakeApi.start(page);
   await api.signIn(page);
   set?.(api);
-  await page.goto('/office');
+  await visit(page, '/office');
   await page.locator('[data-layout]').waitFor();
   return api;
 }
@@ -223,7 +223,7 @@ test('every place works, and the menu reaches the classic pages', async ({ page 
   await page.keyboard.press('Escape');
   await expect(place(page, 'mine')).toHaveAttribute('href', '/office/desk');
   await page.locator('summary').click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Dashboard' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Classic view' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   api.expectNothingUnexpected();
 });

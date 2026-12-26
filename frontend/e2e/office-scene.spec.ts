@@ -1,7 +1,7 @@
 /** The office scene, in fixed, made-up states (#150). */
 import { gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { FakeApi } from './api';
+import { FakeApi, visit } from './api';
 import { problems } from './axe';
 
 const LABELS = [
@@ -22,7 +22,7 @@ async function open(page: Page): Promise<string[]> {
   page.on('pageerror', (error) => wrong.push(error.message));
   page.on('console', (message) => message.type() === 'error' && wrong.push(message.text()));
   page.on('request', (request) => request.url().includes('/api/') && wrong.push(request.url()));
-  await page.goto('/office/scene');
+  await visit(page, '/office/scene');
   await page.locator('canvas').waitFor();
   return wrong;
 }
@@ -152,7 +152,7 @@ async function scripts(page: Page, path: string): Promise<Map<string, number>> {
       response.body().then((body) => void found.set(response.url(), gzipSync(body).length))
     );
   });
-  await page.goto(path);
+  await visit(page, path);
   await page.waitForLoadState('networkidle');
   await Promise.all(reading);
   return found;
@@ -215,7 +215,7 @@ test('everything works when the picture cannot be loaded', async ({ page }) => {
   const blocked = await blockPicture(page);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/office/scene');
+  await visit(page, '/office/scene');
   await expect(page.getByText('The picture could not be loaded.')).toBeVisible();
   expect(blocked()).toBeGreaterThan(0);
   await expect(page.locator('canvas')).toHaveCount(0);
@@ -240,7 +240,7 @@ for (const [width, density] of [[1280, 1], [900, 1], [700, 1], [700, 2], [390, 3
     });
     const page = await context.newPage();
     await blockPicture(page);
-    await page.goto('/office/scene');
+    await visit(page, '/office/scene');
     const message = (await page.getByText('The picture could not be loaded.').boundingBox())!;
     await expect(places(page)).toHaveCount(LABELS.length);
     for (const place of await places(page).all()) {
@@ -277,7 +277,7 @@ test('it works with a policy that allows no inline styles and no eval', async ({
       headers: { ...response.headers(), 'content-security-policy': policy },
     });
   });
-  const answer = await page.goto('/office/scene');
+  const answer = await visit(page, '/office/scene');
   expect(answer!.headers()['content-security-policy']).toContain("style-src 'self'");
   await page.locator('canvas').waitFor();
 

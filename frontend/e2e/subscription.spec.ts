@@ -1,7 +1,7 @@
 /** The plan and subscriptions on the Account page. */
 import { expect, test, type Page } from '@playwright/test';
 import type { AccountSubscription, SubscriptionView } from '../src/types';
-import { FakeApi } from './api';
+import { FakeApi, visit } from './api';
 import { problems } from './axe';
 
 const END = '2027-01-05T12:00:00Z';
@@ -13,7 +13,7 @@ async function open(page: Page, subscription: AccountSubscription): Promise<Fake
   const api = await FakeApi.start(page);
   await api.signIn(page);
   api.subscription = subscription;
-  await page.goto(ACCOUNT);
+  await visit(page, ACCOUNT);
   await expect(plan(page)).toContainText(subscription.plan === 'premium' ? 'Premium' : 'Free');
   return api;
 }
@@ -167,7 +167,7 @@ for (const where of ['/account', '/office/account']) {
       const api = await FakeApi.start(page);
       await api.signIn(page);
       api.failing.set('GET /stripe/subscription', 500);
-      await page.goto(ACCOUNT);
+      await visit(page, ACCOUNT);
       await expect(plan(page).getByRole('button', { name: 'Try again' })).toBeVisible();
       // Nor look like an account with no plan.
       await expect(plan(page)).not.toContainText(/Free|Premium/);

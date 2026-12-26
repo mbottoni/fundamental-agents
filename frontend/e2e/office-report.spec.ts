@@ -1,13 +1,13 @@
 /** Reports in the office (#153), with the made-up API. */
 import { expect, test, type Page } from '@playwright/test';
-import { FakeApi } from './api';
+import { FakeApi, visit } from './api';
 import { problems } from './axe';
 
 async function open(page: Page, id: string, set?: (api: FakeApi) => void): Promise<FakeApi> {
   const api = await FakeApi.start(page);
   await api.signIn(page);
   set?.(api);
-  await page.goto(`/office/report/${id}`);
+  await visit(page, `/office/report/${id}`);
   return api;
 }
 

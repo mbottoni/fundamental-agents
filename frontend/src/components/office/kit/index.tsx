@@ -236,11 +236,14 @@ export function Menu({
   links,
   current,
   align = 'left',
+  last,
 }: {
   label: string;
   links: { href: string; label: string }[];
   current?: string;
   align?: 'left' | 'right';
+  /** One more item that is not a page link, such as a plain one. */
+  last?: React.ReactNode;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
   const close = () => ref.current?.removeAttribute('open');
@@ -271,6 +274,7 @@ export function Menu({
               </Link>
             </li>
           ))}
+          {last && <li>{last}</li>}
         </ul>
       </details>
     </nav>

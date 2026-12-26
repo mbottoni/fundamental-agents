@@ -108,6 +108,15 @@ status_of() { curl -s -o /dev/null -m 10 -w '%{http_code}' "$@"; }
 code="$(status_of "$BASE/")"
 [ "$code" = "200" ] && pass "the frontend answers on /" || fail "GET / returned $code"
 
+# The office is the default (#158). Behind Caddy, Next.js takes its own
+# address as the site's, so a redirect must keep the one the browser used.
+# Next.js writes 127.0.0.1 as localhost.
+moved="$(curl -s -o /dev/null -m 10 -w '%{http_code} %{redirect_url}' "$BASE/dashboard")"
+case "$moved" in
+  "307 $BASE/office" | "307 http://localhost:$PORT/office") pass "/dashboard opens the office, on this site" ;;
+  *) fail "GET /dashboard gave '$moved', expected '307 $BASE/office'" ;;
+esac
+
 # 401, not 404 or 502: the request reached the API and was refused for lack
 # of a token, which proves the /api route.
 code="$(status_of "$BASE/api/v1/auth/me")"

@@ -6,7 +6,7 @@
  * mouse, and that nothing disappears when the system chooses the colours.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { FakeApi } from './api';
+import { FakeApi, visit } from './api';
 
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -41,7 +41,7 @@ async function open(page: Page, set?: (api: FakeApi) => void): Promise<FakeApi> 
   const api = await FakeApi.start(page);
   await api.signIn(page);
   set?.(api);
-  await page.goto('/office');
+  await visit(page, '/office');
   await page.locator('[data-layout]').waitFor();
   return api;
 }
@@ -126,7 +126,7 @@ test.describe('in forced colours', () => {
     }) => {
       const api = await FakeApi.start(page);
       if (path === '/office') await api.signIn(page);
-      await page.goto(path);
+      await visit(page, path);
       await page.locator('h1, [data-layout]').first().waitFor();
       expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
 

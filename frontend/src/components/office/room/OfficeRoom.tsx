@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAnalysis } from '@/hooks/useAnalysis';
 import { useApi } from '@/hooks/useApi';
 import { useAuth } from '@/hooks/useAuth';
+import InterfaceSwitch from '@/components/InterfaceSwitch';
 import type { AnalysisJob, AnalysisJobProgress } from '@/types';
 import { PEOPLE, type PersonId } from '../art/people';
 import PixelText from '../art/PixelText';
@@ -32,11 +33,9 @@ const FILE_STATES: Record<string, string> = {
 
 const LINKS = [
   { href: '/office', label: 'Office' },
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/rating', label: 'Ratings' },
-  { href: '/portfolio', label: 'Portfolio' },
-  { href: '/alerts', label: 'Alerts' },
-  { href: '/account', label: 'Account' },
+  { href: '/office/desk', label: 'Your desk' },
+  { href: '/office/alerts', label: 'Message board' },
+  { href: '/office/account', label: 'Account' },
 ];
 
 type Job = AnalysisJob | AnalysisJobProgress;
@@ -112,7 +111,13 @@ export default function OfficeRoom() {
           <PixelText text="The office" size={4} />
         </h1>
         <div className="flex flex-wrap items-center gap-5">
-          <Menu label="Menu" align="right" current="/office" links={LINKS} />
+          <Menu
+            label="Menu"
+            align="right"
+            current="/office"
+            links={LINKS}
+            last={<InterfaceSwitch to="classic" />}
+          />
           <Button onClick={logout}>Log Out</Button>
         </div>
       </header>

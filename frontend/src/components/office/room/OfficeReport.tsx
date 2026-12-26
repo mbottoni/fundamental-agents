@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import React from 'react';
+import InterfaceSwitch from '@/components/InterfaceSwitch';
 import { ReportCharts, ReportText, useReport } from '@/components/report/shared';
 import { PEOPLE, type PersonId } from '../art/people';
 import PixelText from '../art/PixelText';
@@ -36,7 +37,10 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
           <Link href="/office" className="font-semibold underline underline-offset-4">
             Back to the office
           </Link>
-          {report && <Button onClick={() => window.print()}>Print</Button>}
+          <div className="flex flex-wrap items-center gap-6">
+            <InterfaceSwitch to="classic" className="underline underline-offset-4" />
+            {report && <Button onClick={() => window.print()}>Print</Button>}
+          </div>
         </nav>
         <Panel className="!p-0 print:!shadow-none">
           <div className="flex items-center justify-between gap-3 bg-[#8a3f45] px-4 py-3 text-white print:hidden">

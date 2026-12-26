@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useApi } from '@/hooks/useApi';
 import { useAuth } from '@/hooks/useAuth';
+import InterfaceSwitch from './InterfaceSwitch';
 
 /**
  * The application's navigation bar.
@@ -80,6 +81,7 @@ export default function AppNav() {
               </Link>
             );
           })}
+          <InterfaceSwitch to="office" className="text-sm text-gray-400 hover:text-white transition" />
         </div>
 
         <div className="flex items-center gap-4 shrink-0 whitespace-nowrap">
