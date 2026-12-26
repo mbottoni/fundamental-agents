@@ -1,6 +1,6 @@
 /** Reports in the office (#153), with the made-up API. */
-import { expect, test, type Page } from '@playwright/test';
-import { FakeApi, visit } from './api';
+import { expect, test, type Page, type Route } from '@playwright/test';
+import { FakeApi, secReport, visit } from './api';
 import { problems } from './axe';
 
 async function open(page: Page, id: string, set?: (api: FakeApi) => void): Promise<FakeApi> {
@@ -27,6 +27,8 @@ test('a new report opens directly, says who made each part, and has its charts',
   await expect(glance).toContainText('No estimateNegative cash flow.');
   await expect(glance).toContainText('JPY 4.7TYear ended 2025-12-31. Up 30.6% from the year before.');
   await expect(glance).toContainText('JPY 110BYear ended 2025-12-31. Up 22.2% from the year before.');
+  await expect(glance).toContainText('One thing worth checking');
+  await expect(glance).toContainText('It made a loss: net income was -JPY 1.33T.');
   await page.getByRole('navigation', { name: 'In this report' }).getByRole('link', { name: 'Charts' }).click();
   await expect(page).toHaveURL(/#charts$/);
   await page.reload();
@@ -83,4 +85,23 @@ test.describe('without motion', () => {
       api.expectNothingUnexpected();
     });
   }
+});
+
+test('a report whose checks found nothing says so, and one from before them says nothing', async ({ page }) => {
+  const api = await open(page, '8');
+  const answer = (checks: string[] | null) => (route: Route) =>
+    route.fulfill({
+      json: { ...secReport, chart_data: { ...secReport.chart_data, sec: { ...secReport.chart_data!.sec!, checks } } },
+    });
+  await page.route('**/api/v1/reports/8', answer([]));
+  await page.reload();
+  const glance = page.getByRole('region', { name: 'At a glance' });
+  await expect(glance).toContainText('Nothing that the report’s checks look for was found.');
+  await page.unroute('**/api/v1/reports/8');
+  await page.route('**/api/v1/reports/8', answer(null));
+  await page.reload();
+  await expect(glance).toContainText('Weak');
+  await expect(glance).not.toContainText('checks look for');
+  await expect(glance).not.toContainText('worth checking');
+  api.expectNothingUnexpected();
 });

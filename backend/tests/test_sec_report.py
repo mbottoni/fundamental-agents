@@ -146,6 +146,23 @@ class TestWorthChecking:
         assert "Debt was over twice equity" in checks
         assert "covered interest only 1.50x" in checks
 
+    def test_the_charts_get_the_same_findings_as_the_text(self):
+        report = build(valued(netIncome=-250 * M, freeCashFlow=-40 * M))
+        found = report.chart_data["sec"]["checks"]
+        assert found[:2] == [
+            "It made a loss: net income was -USD 250.00M.",
+            "Free cash flow was negative: -USD 40.00M.",
+        ]
+        listed = re.findall(r"^- (.+)$", section(report.content, "Worth Checking"), re.M)
+        assert listed == found
+        assert schemas.ChartData(**report.chart_data).sec.checks == found
+        assert build().chart_data["sec"]["checks"] == []
+
+    def test_a_report_from_before_has_no_findings_rather_than_none_found(self):
+        stored = build().chart_data
+        del stored["sec"]["checks"]
+        assert schemas.ChartData(**stored).sec.checks is None
+
     def test_when_nothing_is_found_it_says_what_was_checked(self):
         checks = section(build().content, "Worth Checking")
         assert checks.strip().startswith("Nothing that these checks look for was found")

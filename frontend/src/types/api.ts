@@ -1938,6 +1938,8 @@ export interface components {
          */
         SecReportData: {
             business: components["schemas"]["BusinessRating"];
+            /** Checks */
+            checks: string[] | null;
             /** Currency */
             currency: string | null;
             estimated_value: components["schemas"]["EstimatedValue"];
