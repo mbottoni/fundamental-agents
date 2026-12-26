@@ -42,16 +42,24 @@ class TestFinancialVocabulary:
 
     @pytest.mark.parametrize(
         "headline",
-        ["Shares plunge after guidance", "Company files for bankruptcy",
-         "Regulator opens fraud probe", "Firm announces layoffs"],
+        [
+            "Shares plunge after guidance",
+            "Company files for bankruptcy",
+            "Regulator opens fraud probe",
+            "Firm announces layoffs",
+        ],
     )
     def test_distress_language_is_negative(self, agent, headline):
         assert agent.analyze_sentiment(headline)["compound"] < 0
 
     @pytest.mark.parametrize(
         "headline",
-        ["Shares surge on results", "Board approves buyback",
-         "Revenue exceeded expectations", "Stock rallies to record"],
+        [
+            "Shares surge on results",
+            "Board approves buyback",
+            "Revenue exceeded expectations",
+            "Stock rallies to record",
+        ],
     )
     def test_strength_language_is_positive(self, agent, headline):
         assert agent.analyze_sentiment(headline)["compound"] > 0

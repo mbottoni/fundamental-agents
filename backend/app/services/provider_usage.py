@@ -160,7 +160,8 @@ class UsageFlusher:
             logger.warning(
                 "Provider quota: %d of %d daily requests used in the last 24 hours. "
                 "See `python -m app.manage usage`.",
-                used, quota,
+                used,
+                quota,
             )
         self._warned = over
 

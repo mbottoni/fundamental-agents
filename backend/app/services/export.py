@@ -51,7 +51,11 @@ ACCOUNT = Section(
     ("email", "is_verified", "subscription_status", "subscription_period_end", *_DATES),
     # Secrets, and Stripe's ids.
     (
-        "id", "account_key", "hashed_password", "token_version", "stripe_customer_id",
+        "id",
+        "account_key",
+        "hashed_password",
+        "token_version",
+        "stripe_customer_id",
         "stripe_subscription_id",
     ),  # fmt: skip
 )
@@ -172,9 +176,7 @@ def write(db: Session, user_id: int, file: IO[bytes]) -> None:
     put(f'{{\n"exported_at": {json.dumps(now)},\n"account": {_entry(ACCOUNT, account)}')
     for section in SECTIONS:
         put(f',\n"{section.name}": [')
-        rows = db.execute(
-            _rows(section, user_id), execution_options={"yield_per": ROWS_AT_A_TIME}
-        )
+        rows = db.execute(_rows(section, user_id), execution_options={"yield_per": ROWS_AT_A_TIME})
         for i, row in enumerate(rows):
             put((",\n" if i else "\n") + _entry(section, row))
         put("]")

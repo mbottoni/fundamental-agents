@@ -45,7 +45,8 @@ def other_headers(client):
 def save(client, headers, price=100, priced_on=TODAY, ticker="AAPL"):
     return client.put(
         f"/api/v1/ratings/{ticker}/price",
-        json={"price": price, "priced_on": str(priced_on)}, headers=headers,
+        json={"price": price, "priced_on": str(priced_on)},
+        headers=headers,
     )
 
 
@@ -75,7 +76,9 @@ class TestRating:
         assert body["price_rating"]["label"] == "cheap"
         assert body["call"] == rating.CALLS[body["business"]["label"]]["cheap"]
         assert body["entered"] == {
-            "price": 100, "priced_on": str(TODAY), "call": body["call"],
+            "price": 100,
+            "priced_on": str(TODAY),
+            "call": body["call"],
             "year_end": "2025-12-31",
         }
         assert get(client, auth_headers) == body
@@ -95,9 +98,7 @@ class TestRating:
         assert (body["accepts_price"], body["year_end"]) == (False, None)
 
     @pytest.mark.parametrize("problem", [sec.SecNotConfigured("x"), sec.SecUnavailable("x")])
-    def test_a_failure_is_not_reported_as_no_filings(
-        self, client, auth_headers, filings, problem
-    ):
+    def test_a_failure_is_not_reported_as_no_filings(self, client, auth_headers, filings, problem):
         filings["AAPL"] = problem
         assert client.get("/api/v1/ratings/AAPL", headers=auth_headers).status_code == 503
         assert save(client, auth_headers).status_code == 503
@@ -110,25 +111,24 @@ class TestRating:
 
 
 class TestEstimatedValue:
-    def test_it_is_a_range_that_does_not_change_the_call(
-        self, client, auth_headers, monkeypatch
-    ):
+    def test_it_is_a_range_that_does_not_change_the_call(self, client, auth_headers, monkeypatch):
         body = save(client, auth_headers).json()
         value = body["estimated_value"]
         assert 0 < value["low"] < value["central"] < value["high"]
-        monkeypatch.setattr(
-            rating, "estimate_value", lambda *args: rating.EstimatedValue(1, 2, 3)
-        )
+        monkeypatch.setattr(rating, "estimate_value", lambda *args: rating.EstimatedValue(1, 2, 3))
         changed = get(client, auth_headers)
         assert changed["estimated_value"]["high"] == 3
         for name in ("call", "business", "price_rating"):
             assert changed[name] == body[name]
 
     def test_the_ends_are_10_and_8_percent(self):
-        raw = {"profile": {}, "financials": {
-            name: getattr(valued(), name)
-            for name in ("income_statement", "balance_sheet", "cash_flow")
-        }}
+        raw = {
+            "profile": {},
+            "financials": {
+                name: getattr(valued(), name)
+                for name in ("income_statement", "balance_sheet", "cash_flow")
+            },
+        }
         low, central, high = (
             rating.ValuationAgent(discount_rate=rate).run(raw) for rate in (0.10, 0.09, 0.08)
         )
@@ -142,10 +142,15 @@ class TestEstimatedValue:
         """At 10% the debt is more than the business is worth, but not at 8%."""
         for debt in range(1000, 3000, 10):
             values = [
-                rating.ValuationAgent(discount_rate=rate).run({"profile": {}, "financials": {
-                    name: getattr(valued(totalDebt=debt * M), name)
-                    for name in ("income_statement", "balance_sheet", "cash_flow")
-                }})["dcf_intrinsic_value_per_share"]
+                rating.ValuationAgent(discount_rate=rate).run(
+                    {
+                        "profile": {},
+                        "financials": {
+                            name: getattr(valued(totalDebt=debt * M), name)
+                            for name in ("income_statement", "balance_sheet", "cash_flow")
+                        },
+                    }
+                )["dcf_intrinsic_value_per_share"]
                 for rate in rating.DISCOUNT_RATES
             ]
             if values[0] is not None and values[2] is None:
@@ -160,7 +165,9 @@ class TestEstimatedValue:
     def test_the_price_is_placed_next_to_the_range(self, client, auth_headers, where):
         value = get(client, auth_headers)["estimated_value"]
         price = {
-            "below": value["low"] - 0.01, "within": value["low"], "above": value["high"] + 0.01,
+            "below": value["low"] - 0.01,
+            "within": value["low"],
+            "above": value["high"] + 0.01,
         }[where]
         assert save(client, auth_headers, price=price).json()["price_position"] == where
 
@@ -216,9 +223,15 @@ class TestEnteringAPrice:
         assert str(TODAY) in body["price_rating"]["reason"]
         assert (body["entered"]["call"], body["accepts_price"]) == (before, True)
 
-    @pytest.mark.parametrize("found", [
-        None, statements(currency="JPY"), statements(form="20-F"), statements(end="2014-12-31"),
-    ])
+    @pytest.mark.parametrize(
+        "found",
+        [
+            None,
+            statements(currency="JPY"),
+            statements(form="20-F"),
+            statements(end="2014-12-31"),
+        ],
+    )
     def test_it_is_refused_when_it_could_not_be_compared(
         self, client, auth_headers, db, filings, found
     ):
@@ -229,9 +242,7 @@ class TestEnteringAPrice:
         assert response.json()["detail"] == rating.rate_price(found, None, TODAY).reason
         assert db.query(models.EnteredPrice).count() == 0
 
-    def test_the_same_day_is_replaced_and_the_latest_day_is_shown(
-        self, client, auth_headers, db
-    ):
+    def test_the_same_day_is_replaced_and_the_latest_day_is_shown(self, client, auth_headers, db):
         save(client, auth_headers, price=100)
         save(client, auth_headers, price=200)
         assert db.query(models.EnteredPrice).count() == 1
@@ -268,9 +279,11 @@ class TestEnteringAPrice:
     def test_the_database_allows_one_price_a_day(self, client, auth_headers, db):
         save(client, auth_headers)
         user = crud.get_user_by_email(db, email="test@example.com")
-        db.add(models.EnteredPrice(
-            user_id=user.id, ticker="AAPL", price=1, priced_on=TODAY, year_end=TODAY
-        ))
+        db.add(
+            models.EnteredPrice(
+                user_id=user.id, ticker="AAPL", price=1, priced_on=TODAY, year_end=TODAY
+            )
+        )
         with pytest.raises(IntegrityError):
             db.commit()
 

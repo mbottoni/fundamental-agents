@@ -137,7 +137,9 @@ class TestRetries:
             attempts["count"] += 1
             if attempts["count"] < 3:
                 raise httpx.ConnectError("boom")
-            return httpx.Response(200, json=[{"companyName": "Apple"}], request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, json=[{"companyName": "Apple"}], request=httpx.Request("GET", url)
+            )
 
         monkeypatch.setattr(market_data.httpx, "get", flaky)
         assert DataGatheringAgent().get_company_profile("AAPL") == {"companyName": "Apple"}
@@ -155,8 +157,14 @@ class TestRun:
         result = DataGatheringAgent().run("AAPL")
 
         for key in (
-            "ticker", "financials", "prices", "benchmark_prices",
-            "profile", "news", "revenue_segments", "dividend_history",
+            "ticker",
+            "financials",
+            "prices",
+            "benchmark_prices",
+            "profile",
+            "news",
+            "revenue_segments",
+            "dividend_history",
         ):
             assert key in result
         for key in ("income_statement", "balance_sheet", "cash_flow"):
@@ -164,18 +172,14 @@ class TestRun:
 
     def test_price_requests_are_date_bounded(self, http):
         DataGatheringAgent().run("AAPL")
-        price_calls = [
-            params for url, params in http.calls if "historical-price-eod/full" in url
-        ]
+        price_calls = [params for url, params in http.calls if "historical-price-eod/full" in url]
         assert price_calls
         assert all("from" in params and "to" in params for params in price_calls)
 
     def test_benchmark_prices_are_fetched(self, http):
         DataGatheringAgent().run("AAPL")
         symbols = {
-            params.get("symbol")
-            for url, params in http.calls
-            if "historical-price-eod/full" in url
+            params.get("symbol") for url, params in http.calls if "historical-price-eod/full" in url
         }
         assert DataGatheringAgent.BENCHMARK_TICKER in symbols
 
@@ -217,6 +221,7 @@ class TestRun:
                 in_flight["current"] += 1
                 in_flight["peak"] = max(in_flight["peak"], in_flight["current"])
             import time as real_time
+
             real_time.sleep(barrier_delay)
             with lock:
                 in_flight["current"] -= 1
@@ -239,7 +244,9 @@ class PeerProvider:
     the plan: HTTP 402 with a plain-text body.
     """
 
-    def __init__(self, listed: list[dict], refused: set[str] = frozenset(), empty: set[str] = frozenset()):
+    def __init__(
+        self, listed: list[dict], refused: set[str] = frozenset(), empty: set[str] = frozenset()
+    ):
         self.listed = listed
         self.refused = set(refused)
         self.empty = set(empty)
@@ -256,7 +263,7 @@ class PeerProvider:
                 return httpx.Response(
                     402,
                     text="Premium Query Parameter: 'Special Endpoint : This value set for "
-                         "'symbol' is not available under your current subscription",
+                    "'symbol' is not available under your current subscription",
                     request=request,
                 )
             if symbol in self.empty:
@@ -280,16 +287,30 @@ def peer(symbol: str, cap_billions: float = 10.0) -> dict:
 # What the provider returned for AAPL on 2026-11-27: alphabetical, and nine of
 # the ten are listings the plan answers 402 for.
 AAPL_PEERS = [
-    peer("002241.SZ", 77.4), peer("066570.KS", 23500.5), peer("300857.SZ", 67.7),
-    peer("300866.SZ", 60.0), peer("603296.SS", 96.2), peer("688036.SS", 67.5),
-    peer("PCRFF", 41.7), peer("SONY", 163.0), peer("SSNLF", 843.1), peer("XIACF", 90.5),
+    peer("002241.SZ", 77.4),
+    peer("066570.KS", 23500.5),
+    peer("300857.SZ", 67.7),
+    peer("300866.SZ", 60.0),
+    peer("603296.SS", 96.2),
+    peer("688036.SS", 67.5),
+    peer("PCRFF", 41.7),
+    peer("SONY", 163.0),
+    peer("SSNLF", 843.1),
+    peer("XIACF", 90.5),
 ]
 AAPL_REFUSED = {p["symbol"] for p in AAPL_PEERS} - {"SONY"}
 
 KO_PEERS = [
-    peer("CELH", 7.6), peer("COCO", 3.5), peer("EMBVF", 20.9), peer("FIZZ", 3.5),
-    peer("KDP", 48.2), peer("MNST", 83.4), peer("PEP", 197.1), peer("STBFF", 10.1),
-    peer("VBL.NS", 1437.2), peer("ZVIA", 0.1),
+    peer("CELH", 7.6),
+    peer("COCO", 3.5),
+    peer("EMBVF", 20.9),
+    peer("FIZZ", 3.5),
+    peer("KDP", 48.2),
+    peer("MNST", 83.4),
+    peer("PEP", 197.1),
+    peer("STBFF", 10.1),
+    peer("VBL.NS", 1437.2),
+    peer("ZVIA", 0.1),
 ]
 
 
@@ -475,9 +496,7 @@ class TestStoppingEarly:
         assert asked == ["profile"]
 
     def test_a_fund_costs_two_requests(self, monkeypatch):
-        asked = self.provider(
-            monkeypatch, {"profile": self.FOUND, "income-statement": (200, [])}
-        )
+        asked = self.provider(monkeypatch, {"profile": self.FOUND, "income-statement": (200, [])})
         result = DataGatheringAgent().run("SPY")
         assert result["unavailable"] == module.NO_STATEMENTS
         assert asked == ["profile", "income-statement"]

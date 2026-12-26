@@ -37,9 +37,7 @@ class TestWebhookSecurity:
         def raise_value_error(payload, sig_header, secret):
             raise ValueError("not json")
 
-        monkeypatch.setattr(
-            endpoints_stripe.stripe.Webhook, "construct_event", raise_value_error
-        )
+        monkeypatch.setattr(endpoints_stripe.stripe.Webhook, "construct_event", raise_value_error)
         response = client.post(
             "/api/v1/stripe/webhook", json={}, headers={"stripe-signature": "sig"}
         )
@@ -55,14 +53,18 @@ class TestCheckoutSession:
         response = client.post("/api/v1/stripe/create-checkout-session", headers=auth_headers)
         assert response.status_code == 503
 
-    def test_the_hosted_checkout_url_is_returned(self, client: TestClient, auth_headers, monkeypatch):
+    def test_the_hosted_checkout_url_is_returned(
+        self, client: TestClient, auth_headers, monkeypatch
+    ):
         monkeypatch.setattr(endpoints_stripe.settings, "STRIPE_PREMIUM_PRICE_ID", "price_123")
         monkeypatch.setattr(
             endpoints_stripe.stripe.checkout.Session,
             "create",
             classmethod(
                 lambda cls, **kwargs: type(
-                    "S", (), {"id": "cs_test_123", "url": "https://checkout.stripe.com/c/pay/cs_test_123"}
+                    "S",
+                    (),
+                    {"id": "cs_test_123", "url": "https://checkout.stripe.com/c/pay/cs_test_123"},
                 )()
             ),
         )
@@ -92,7 +94,9 @@ class TestCancelSubscription:
     def test_requires_authentication(self, client: TestClient):
         assert client.post("/api/v1/stripe/cancel-subscription").status_code == 401
 
-    def test_without_a_customer_id_it_reports_no_subscription(self, client: TestClient, auth_headers):
+    def test_without_a_customer_id_it_reports_no_subscription(
+        self, client: TestClient, auth_headers
+    ):
         response = client.post("/api/v1/stripe/cancel-subscription", headers=auth_headers)
         assert response.status_code == 400
 
@@ -127,9 +131,7 @@ class TestASecondSubscription:
 
         return start
 
-    @pytest.mark.parametrize(
-        "status", ["active", "past_due", "unpaid", "paused", "incomplete"]
-    )
+    @pytest.mark.parametrize("status", ["active", "past_due", "unpaid", "paused", "incomplete"])
     def test_it_is_refused_while_the_first_has_not_ended(self, checkout, status):
         assert checkout("sub_1", status) == 409
 
@@ -296,9 +298,7 @@ class TestPortal:
         monkeypatch.setattr(endpoints_stripe.stripe.billing_portal.Session, "create", create)
 
         def send(**body):
-            response = client.post(
-                "/api/v1/stripe/portal-session", headers=auth_headers, json=body
-            )
+            response = client.post("/api/v1/stripe/portal-session", headers=auth_headers, json=body)
             return response, customers
 
         return send
@@ -337,7 +337,9 @@ class TestPortal:
         assert (response.status_code, customers) == (404, [])
 
 
-@pytest.mark.parametrize("path", ["create-checkout-session", "cancel-subscription", "portal-session"])
+@pytest.mark.parametrize(
+    "path", ["create-checkout-session", "cancel-subscription", "portal-session"]
+)
 def test_stripes_message_is_neither_logged_nor_shown(
     client, auth_headers, db, monkeypatch, caplog, path
 ):

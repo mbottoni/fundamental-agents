@@ -32,38 +32,115 @@ logger = logging.getLogger("stock_analyzer.agents.news_sentiment")
 # VADER's own -4..+4 scale.
 FINANCE_LEXICON: dict[str, float] = {
     # Earnings and guidance
-    "beat": 2.6, "beats": 2.6, "outperform": 2.4, "outperformed": 2.4,
-    "exceeded": 2.4, "exceeds": 2.4, "topped": 1.9, "raised": 1.8,
-    "raises": 1.8, "upbeat": 2.0, "record": 1.6, "profitable": 2.2,
-    "miss": -2.4, "misses": -2.4, "missed": -2.4, "shortfall": -2.4,
-    "underperform": -2.4, "underperformed": -2.4, "disappointing": -2.4,
-    "lowered": -1.8, "lowers": -1.8, "slashed": -2.6, "warns": -2.2,
+    "beat": 2.6,
+    "beats": 2.6,
+    "outperform": 2.4,
+    "outperformed": 2.4,
+    "exceeded": 2.4,
+    "exceeds": 2.4,
+    "topped": 1.9,
+    "raised": 1.8,
+    "raises": 1.8,
+    "upbeat": 2.0,
+    "record": 1.6,
+    "profitable": 2.2,
+    "miss": -2.4,
+    "misses": -2.4,
+    "missed": -2.4,
+    "shortfall": -2.4,
+    "underperform": -2.4,
+    "underperformed": -2.4,
+    "disappointing": -2.4,
+    "lowered": -1.8,
+    "lowers": -1.8,
+    "slashed": -2.6,
+    "warns": -2.2,
     "warning": -2.0,
     # Analyst actions
-    "upgrade": 2.6, "upgraded": 2.6, "upgrades": 2.6, "bullish": 2.6,
-    "overweight": 1.4, "buy": 1.5,
-    "downgrade": -2.6, "downgraded": -2.6, "downgrades": -2.6, "bearish": -2.6,
+    "upgrade": 2.6,
+    "upgraded": 2.6,
+    "upgrades": 2.6,
+    "bullish": 2.6,
+    "overweight": 1.4,
+    "buy": 1.5,
+    "downgrade": -2.6,
+    "downgraded": -2.6,
+    "downgrades": -2.6,
+    "bearish": -2.6,
     "underweight": -1.4,
     # Price action
-    "surge": 2.5, "surged": 2.5, "surges": 2.5, "soared": 2.7, "soars": 2.7,
-    "rally": 2.2, "rallied": 2.2, "jumped": 1.9, "climbed": 1.5, "gains": 1.6,
-    "plunge": -2.8, "plunged": -2.8, "plunges": -2.8, "tumbled": -2.6,
-    "tumbles": -2.6, "slump": -2.5, "slumped": -2.5, "sank": -2.3,
-    "selloff": -2.4, "plummeted": -2.9, "slid": -1.7, "losses": -1.8,
+    "surge": 2.5,
+    "surged": 2.5,
+    "surges": 2.5,
+    "soared": 2.7,
+    "soars": 2.7,
+    "rally": 2.2,
+    "rallied": 2.2,
+    "jumped": 1.9,
+    "climbed": 1.5,
+    "gains": 1.6,
+    "plunge": -2.8,
+    "plunged": -2.8,
+    "plunges": -2.8,
+    "tumbled": -2.6,
+    "tumbles": -2.6,
+    "slump": -2.5,
+    "slumped": -2.5,
+    "sank": -2.3,
+    "selloff": -2.4,
+    "plummeted": -2.9,
+    "slid": -1.7,
+    "losses": -1.8,
     # Corporate events
-    "buyback": 1.8, "dividend": 1.2, "acquisition": 0.8, "expansion": 1.4,
-    "partnership": 1.2, "approval": 1.8, "breakthrough": 2.2,
-    "bankruptcy": -3.4, "insolvency": -3.4, "default": -2.6, "delisting": -3.0,
-    "fraud": -3.4, "probe": -2.0, "investigation": -1.9, "lawsuit": -2.0,
-    "subpoena": -2.2, "recall": -2.1, "layoffs": -2.2, "restructuring": -1.2,
-    "halted": -2.0, "downturn": -2.0, "headwinds": -1.6, "tailwinds": 1.6,
+    "buyback": 1.8,
+    "dividend": 1.2,
+    "acquisition": 0.8,
+    "expansion": 1.4,
+    "partnership": 1.2,
+    "approval": 1.8,
+    "breakthrough": 2.2,
+    "bankruptcy": -3.4,
+    "insolvency": -3.4,
+    "default": -2.6,
+    "delisting": -3.0,
+    "fraud": -3.4,
+    "probe": -2.0,
+    "investigation": -1.9,
+    "lawsuit": -2.0,
+    "subpoena": -2.2,
+    "recall": -2.1,
+    "layoffs": -2.2,
+    "restructuring": -1.2,
+    "halted": -2.0,
+    "downturn": -2.0,
+    "headwinds": -1.6,
+    "tailwinds": 1.6,
 }
 
 # Words to drop from a company name before matching it in article text.
 COMPANY_SUFFIXES = {
-    "inc", "inc.", "corp", "corp.", "corporation", "co", "co.", "company",
-    "ltd", "ltd.", "limited", "plc", "llc", "lp", "nv", "sa", "ag", "holdings",
-    "holding", "group", "the", "&",
+    "inc",
+    "inc.",
+    "corp",
+    "corp.",
+    "corporation",
+    "co",
+    "co.",
+    "company",
+    "ltd",
+    "ltd.",
+    "limited",
+    "plc",
+    "llc",
+    "lp",
+    "nv",
+    "sa",
+    "ag",
+    "holdings",
+    "holding",
+    "group",
+    "the",
+    "&",
 }
 
 
@@ -116,9 +193,7 @@ class NewsSentimentAgent:
 
         With nothing to match on, everything is kept rather than discarded.
         """
-        usable_ticker = (
-            ticker if ticker and len(ticker) >= self.MIN_TICKER_MATCH_LENGTH else None
-        )
+        usable_ticker = ticker if ticker and len(ticker) >= self.MIN_TICKER_MATCH_LENGTH else None
         if not usable_ticker and not tokens:
             return True
 
@@ -218,7 +293,8 @@ class NewsSentimentAgent:
         if not scored:
             logger.warning(
                 "No usable articles for sentiment (%d irrelevant, %d stale)",
-                skipped_irrelevant, skipped_stale,
+                skipped_irrelevant,
+                skipped_stale,
             )
             return self._empty_result(
                 "No recent articles about this company were found."
@@ -252,6 +328,10 @@ class NewsSentimentAgent:
         logger.info(
             "Sentiment complete: avg=%.4f (recency-weighted), pos=%d, neg=%d, neutral=%d, "
             "excluded=%d",
-            avg_compound, positive, negative, neutral, skipped_irrelevant + skipped_stale,
+            avg_compound,
+            positive,
+            negative,
+            neutral,
+            skipped_irrelevant + skipped_stale,
         )
         return result

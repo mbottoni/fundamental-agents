@@ -19,16 +19,30 @@ def statements(currency="USD", form="10-K", end="2025-12-31", **changes) -> Stat
     """A sound company earning $10 a share. None in `changes` removes a figure."""
     rows = {
         "income_statement": [
-            {"revenue": 1000 * M, "netIncome": 100 * M, "operatingIncome": 150 * M,
-             "ebitda": 200 * M, "interestExpense": 10 * M, "incomeBeforeTax": 130 * M,
-             "incomeTaxExpense": 30 * M, "eps": 10.0, "epsDiluted": 10.0,
-             "weightedAverageShsOut": 10 * M, "weightedAverageShsOutDil": 10 * M},
+            {
+                "revenue": 1000 * M,
+                "netIncome": 100 * M,
+                "operatingIncome": 150 * M,
+                "ebitda": 200 * M,
+                "interestExpense": 10 * M,
+                "incomeBeforeTax": 130 * M,
+                "incomeTaxExpense": 30 * M,
+                "eps": 10.0,
+                "epsDiluted": 10.0,
+                "weightedAverageShsOut": 10 * M,
+                "weightedAverageShsOutDil": 10 * M,
+            },
             {"revenue": 900 * M, "netIncome": 90 * M, "eps": 9.0},
         ],
         "balance_sheet": [
-            {"totalDebt": 200 * M, "cashAndCashEquivalents": 200 * M,
-             "totalStockholdersEquity": 500 * M, "totalAssets": 1200 * M,
-             "totalCurrentAssets": 600 * M, "totalCurrentLiabilities": 300 * M},
+            {
+                "totalDebt": 200 * M,
+                "cashAndCashEquivalents": 200 * M,
+                "totalStockholdersEquity": 500 * M,
+                "totalAssets": 1200 * M,
+                "totalCurrentAssets": 600 * M,
+                "totalCurrentLiabilities": 300 * M,
+            },
             {},
         ],
         "cash_flow": [{"freeCashFlow": 100 * M, "operatingCashFlow": 120 * M}, {}],
@@ -46,16 +60,17 @@ def statements(currency="USD", form="10-K", end="2025-12-31", **changes) -> Stat
 
 def test_the_approved_table():
     expected = {
-        ("strong", "cheap"): "strong buy", ("strong", "fair"): "buy",
+        ("strong", "cheap"): "strong buy",
+        ("strong", "fair"): "buy",
         ("strong", "expensive"): "hold",
-        ("average", "cheap"): "buy", ("average", "fair"): "hold",
+        ("average", "cheap"): "buy",
+        ("average", "fair"): "hold",
         ("average", "expensive"): "sell",
-        ("weak", "cheap"): "hold", ("weak", "fair"): "sell",
+        ("weak", "cheap"): "hold",
+        ("weak", "fair"): "sell",
         ("weak", "expensive"): "strong sell",
     }
-    assert {
-        (b, p): call(Rating(label=b), Rating(label=p)) for b, p in expected
-    } == expected
+    assert {(b, p): call(Rating(label=b), Rating(label=p)) for b, p in expected} == expected
 
 
 @pytest.mark.parametrize("business, price", [(None, "cheap"), ("strong", None), (None, None)])
@@ -65,7 +80,9 @@ def test_no_call_without_both_ratings(business, price):
 
 def test_the_approved_weights_and_cut_offs():
     assert rating.BUSINESS_WEIGHTS == {
-        "quality": 0.40, "growth": 0.30, "financial_health": 0.30,
+        "quality": 0.40,
+        "growth": 0.30,
+        "financial_health": 0.30,
     }
     assert rating.PRICE_WEIGHTS == {"pe_ratio": 0.40, "fcf_yield": 0.35, "ev_ebitda": 0.25}
     assert (rating.STRONG, rating.WEAK) == (0.60, 0.20)
@@ -73,16 +90,28 @@ def test_the_approved_weights_and_cut_offs():
 
 
 class TestLabels:
-    @pytest.mark.parametrize("score, label", [
-        (0.60, "strong"), (0.599, "average"), (0.20, "average"), (0.199, "weak"),
-    ])
+    @pytest.mark.parametrize(
+        "score, label",
+        [
+            (0.60, "strong"),
+            (0.599, "average"),
+            (0.20, "average"),
+            (0.199, "weak"),
+        ],
+    )
     def test_business(self, monkeypatch, score, label):
         monkeypatch.setattr(rating, "_weigh", lambda *args: score)
         assert rate_business(statements(), TODAY).label == label
 
-    @pytest.mark.parametrize("score, label", [
-        (0.25, "cheap"), (0.249, "fair"), (-0.249, "fair"), (-0.25, "expensive"),
-    ])
+    @pytest.mark.parametrize(
+        "score, label",
+        [
+            (0.25, "cheap"),
+            (0.249, "fair"),
+            (-0.249, "fair"),
+            (-0.25, "expensive"),
+        ],
+    )
     def test_price(self, monkeypatch, score, label):
         monkeypatch.setattr(rating, "_weigh", lambda *args: score)
         assert rate_price(statements(), 100, TODAY).label == label
@@ -119,7 +148,8 @@ class TestPrice:
         found = rate_price(statements(), 100, TODAY)
         # Ten times earnings, a 10% free cash flow yield, and EV of $1bn / $200m.
         assert found.drivers == [
-            "P/E of 10.0", "free cash flow yield of 10.0% (newest year only)",
+            "P/E of 10.0",
+            "free cash flow yield of 10.0% (newest year only)",
             "EV/EBITDA of 5.0",
         ]
         assert (found.score, found.label) == (1.0, "cheap")
@@ -128,28 +158,29 @@ class TestPrice:
     def with_years(*years):
         """Statements with these (free cash flow, revenue) pairs, newest first."""
         found = statements()
-        found.cash_flow[:] = [
-            {} if fcf is None else {"freeCashFlow": fcf * M} for fcf, _ in years
-        ]
+        found.cash_flow[:] = [{} if fcf is None else {"freeCashFlow": fcf * M} for fcf, _ in years]
         found.income_statement[1:] = [{} for _ in years[1:]]
         for row, (_, revenue) in zip(found.income_statement, years):
             row["revenue"] = revenue * M
         return found
 
-    @pytest.mark.parametrize("years, expected", [
-        # The middle margin (10%) of three, times the newest revenue.
-        ([(-20, 1000), (50, 500), (80, 400)], (100 * M, True)),
-        # A fall counts once it has lasted two years, whatever came before.
-        ([(-20, 1000), (-10, 1000), (200, 1000), (200, 1000), (200, 1000)], (-10 * M, True)),
-        # Older years are not used.
-        ([(50, 1000), (60, 1000), (70, 1000), (900, 1000), (900, 1000)], (60 * M, True)),
-        # Too few years in a row: the newest one alone.
-        ([(-20, 1000), (50, 500)], (-20 * M, False)),
-        ([(-20, 1000), (None, 500), (80, 400), (80, 400)], (-20 * M, False)),
-        ([(-20, 1000), (50, 0), (80, 400)], (-20 * M, False)),
-        # Never an older year in place of a missing newest one.
-        ([(None, 1000), (50, 500), (80, 400), (80, 400)], (None, False)),
-    ])
+    @pytest.mark.parametrize(
+        "years, expected",
+        [
+            # The middle margin (10%) of three, times the newest revenue.
+            ([(-20, 1000), (50, 500), (80, 400)], (100 * M, True)),
+            # A fall counts once it has lasted two years, whatever came before.
+            ([(-20, 1000), (-10, 1000), (200, 1000), (200, 1000), (200, 1000)], (-10 * M, True)),
+            # Older years are not used.
+            ([(50, 1000), (60, 1000), (70, 1000), (900, 1000), (900, 1000)], (60 * M, True)),
+            # Too few years in a row: the newest one alone.
+            ([(-20, 1000), (50, 500)], (-20 * M, False)),
+            ([(-20, 1000), (None, 500), (80, 400), (80, 400)], (-20 * M, False)),
+            ([(-20, 1000), (50, 0), (80, 400)], (-20 * M, False)),
+            # Never an older year in place of a missing newest one.
+            ([(None, 1000), (50, 500), (80, 400), (80, 400)], (None, False)),
+        ],
+    )
     def test_the_cash_flow_of_a_typical_year(self, years, expected):
         value, typical = rating._typical_fcf(self.with_years(*years))
         assert (value, typical) == (pytest.approx(expected[0]), expected[1])
@@ -218,16 +249,31 @@ class TestWhatCannotBeRated:
         assert rate_business(ferrari, TODAY).label is not None
 
 
-@pytest.mark.parametrize("forms, expected", [
-    (["10-K"], "10-K"), (["20-F"], "20-F"), (["10-K", "20-F"], "20-F"), (["20-F", "10-K"], "10-K"),
-])
+@pytest.mark.parametrize(
+    "forms, expected",
+    [
+        (["10-K"], "10-K"),
+        (["20-F"], "20-F"),
+        (["10-K", "20-F"], "20-F"),
+        (["20-F", "10-K"], "10-K"),
+    ],
+)
 def test_statements_say_which_form_last_reported_the_newest_year(forms, expected):
     def facts(value):
-        return {"units": {"USD": [
-            {"start": "2025-01-01", "end": "2025-12-31", "val": value,
-             "filed": f"2026-0{2 + i}-01", "form": form}
-            for i, form in enumerate(forms)
-        ]}}
+        return {
+            "units": {
+                "USD": [
+                    {
+                        "start": "2025-01-01",
+                        "end": "2025-12-31",
+                        "val": value,
+                        "filed": f"2026-0{2 + i}-01",
+                        "form": form,
+                    }
+                    for i, form in enumerate(forms)
+                ]
+            }
+        }
 
     built = build_statements(
         {"facts": {"us-gaap": {"Revenues": facts(100), "NetIncomeLoss": facts(10)}}}

@@ -255,9 +255,7 @@ class TestWhoMayAsk:
         assert me(client, tokens["access_token"]) == 200
 
     @pytest.mark.parametrize("what", ["password", "sessions"])
-    def test_a_change_after_the_password_was_checked_stops_it(
-        self, db, made_up, user, what
-    ):
+    def test_a_change_after_the_password_was_checked_stops_it(self, db, made_up, user, what):
         """Such as a reset by the owner, while someone else is deleting it."""
         has_bought(db, user)
         made_up.has("sub_1", "active")
@@ -398,9 +396,7 @@ class TestNothingIsDeletedUnlessStripeConfirms:
         assert made_up.pages["cs_1"]["status"] == "expired"
         assert db.query(User.id).count() == 0
 
-    @pytest.mark.parametrize(
-        "where", ["cancel sub_1", "cancel sub_2", "see cs_1", "close cs_1"]
-    )
+    @pytest.mark.parametrize("where", ["cancel sub_1", "cancel sub_2", "see cs_1", "close cs_1"])
     @pytest.mark.parametrize(
         "error",
         [
@@ -535,9 +531,7 @@ class TestAPaymentAfterTheAccountIsDeleted:
             {"account": "no-such-key"}, {"user_id": "1"},
         ],
     )  # fmt: skip
-    def test_an_account_we_cannot_find_is_not_proof(
-        self, deliver, db, made_up, gone, metadata
-    ):
+    def test_an_account_we_cannot_find_is_not_proof(self, deliver, db, made_up, gone, metadata):
         """
         After a restored backup, newer accounts are missing, and their owners
         may be paying. Other copies of the app can use the same numbers.
@@ -556,9 +550,7 @@ class TestAPaymentAfterTheAccountIsDeleted:
         deliver(event_type, {**thing, "metadata": {"checkout": "a-reference"}})
         assert made_up.cancelled == []
 
-    def test_someone_elses_checkout_is_never_cancelled(
-        self, deliver, db, made_up, gone, other
-    ):
+    def test_someone_elses_checkout_is_never_cancelled(self, deliver, db, made_up, gone, other):
         """Its reference is known too, but its account has not been deleted."""
         has_opened(db, other, "cs_9", "their-reference")
         made_up.has(
@@ -574,9 +566,7 @@ class TestAPaymentAfterTheAccountIsDeleted:
         assert other.subscription_status == "active"
 
     @pytest.mark.parametrize("how", ["error", "not ended"])
-    def test_if_it_cannot_be_cancelled_the_event_comes_again(
-        self, deliver, db, made_up, gone, how
-    ):
+    def test_if_it_cannot_be_cancelled_the_event_comes_again(self, deliver, db, made_up, gone, how):
         made_up.has("sub_1", "active", metadata={"checkout": "a-reference"})
         if how == "error":
             made_up.fail_on["cancel sub_1"] = stripe.APIConnectionError("slow")

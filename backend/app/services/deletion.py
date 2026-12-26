@@ -84,9 +84,7 @@ def delete_account(db: Session, user_id: int, hashed_password: str, token_versio
     subscriptions.end_everything(db, user)
     account_key = user.account_key
 
-    customers = select(StripeSubscription.customer_id).where(
-        StripeSubscription.user_id == user_id
-    )
+    customers = select(StripeSubscription.customer_id).where(StripeSubscription.user_id == user_id)
     customer_ids = set(db.execute(customers).scalars()) | {user.stripe_customer_id}
     # Reports point to an analysis, not to the account, so lock those too: the
     # worker may be about to save one.
@@ -110,9 +108,7 @@ def delete_account(db: Session, user_id: int, hashed_password: str, token_versio
             .values(user_id=None)
             .execution_options(synchronize_session=False)
         )
-    db.execute(
-        delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
-    )
+    db.execute(delete(User).where(User.id == user_id).execution_options(synchronize_session=False))
     db.expunge_all()  # what it still holds is gone
     deletion_record.start(db, account_key)
     db.commit()

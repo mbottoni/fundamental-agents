@@ -53,6 +53,7 @@ def _limit() -> int:
 
 # ── The key function ──────────────────────────────────────────
 
+
 class TestClientKey:
     def test_authenticated_request_keys_on_the_user(self):
         token = create_access_token({"sub": "someone@example.com"})
@@ -98,6 +99,7 @@ class TestClientKey:
 
 
 # ── Enforcement ───────────────────────────────────────────────
+
 
 class TestEnforcement:
     def test_limit_is_actually_enforced(self, client: TestClient, limited):
@@ -147,7 +149,6 @@ class TestEnforcement:
         assert 429 in codes, "precondition: the limiter must be active"
 
         health = [
-            client.get("/healthz").status_code
-            for _ in range(settings.RATE_LIMIT_PER_MINUTE + 10)
+            client.get("/healthz").status_code for _ in range(settings.RATE_LIMIT_PER_MINUTE + 10)
         ]
         assert set(health) == {200}

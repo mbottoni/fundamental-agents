@@ -42,9 +42,7 @@ def user(db, test_user):
 
 
 def watch(client, auth_headers, ticker="AAPL"):
-    return client.post(
-        "/api/v1/watchlist/", json={"ticker": ticker}, headers=auth_headers
-    ).json()
+    return client.post("/api/v1/watchlist/", json={"ticker": ticker}, headers=auth_headers).json()
 
 
 def snapshot(db, user_id, ticker, recommendation, *, score=0.2, age_days=1):
@@ -214,7 +212,9 @@ class TestAlertsApi:
         client.post("/api/v1/alerts/check", headers=auth_headers)
 
         alert_id = client.get("/api/v1/alerts/", headers=auth_headers).json()["alerts"][0]["id"]
-        assert client.post(f"/api/v1/alerts/{alert_id}/read", headers=auth_headers).status_code == 200
+        assert (
+            client.post(f"/api/v1/alerts/{alert_id}/read", headers=auth_headers).status_code == 200
+        )
         assert client.get("/api/v1/alerts/", headers=auth_headers).json()["unread_count"] == 0
 
     def test_read_all(self, client, auth_headers, db, user):

@@ -63,7 +63,9 @@ def payload() -> dict:
             "confidence": 70,
             "coverage": 1.0,
             "rationale": "supported by strong profitability, offset by valuation",
-            "factors": [{"label": "Valuation", "score": -0.5, "weight": 0.3, "drivers": ["P/E of 35"]}],
+            "factors": [
+                {"label": "Valuation", "score": -0.5, "weight": 0.3, "drivers": ["P/E of 35"]}
+            ],
         },
         valuation={
             "status": "ok",
@@ -111,8 +113,15 @@ class TestPayload:
 
     def test_an_unavailable_dcf_carries_its_reason(self):
         payload = NarrativeAgent(api_key="k").build_payload(
-            ticker="X", profile={}, assessment={}, metrics={}, risk={}, peers={},
-            earnings={}, sentiment={}, current_price=None,
+            ticker="X",
+            profile={},
+            assessment={},
+            metrics={},
+            risk={},
+            peers={},
+            earnings={},
+            sentiment={},
+            current_price=None,
             valuation={"status": "unavailable", "error": "negative free cash flow"},
         )
         assert payload["valuation"]["unavailable_reason"] == "negative free cash flow"
@@ -153,7 +162,9 @@ class TestGeneration:
     def test_a_truncated_summary_is_discarded(self, payload):
         """Prose cut mid-sentence reads worse than no prose."""
         agent = NarrativeAgent(api_key="test-key")
-        stub_client(agent, FakeResponse([FakeBlock("Apple is fairly val")], stop_reason="max_tokens"))
+        stub_client(
+            agent, FakeResponse([FakeBlock("Apple is fairly val")], stop_reason="max_tokens")
+        )
         assert agent.run(payload) is None
 
     def test_an_empty_response_yields_no_narrative(self, payload):
@@ -215,11 +226,11 @@ class TestReportRendering:
         # No blank-line gap where the section would have been. Scoped to that
         # junction: the disclaimer has its own leading rule and blank line.
         header_end = report.index("**Current Price:**")
-        gap = report[header_end:report.index("## Executive Summary")]
+        gap = report[header_end : report.index("## Executive Summary")]
         assert "\n\n\n" not in gap
 
     def test_the_rest_of_the_report_is_unchanged_either_way(self, raw_data):
         with_narrative = self.render(raw_data, "The summary.")
         without = self.render(raw_data, None)
         marker = "## Executive Summary"
-        assert with_narrative[with_narrative.index(marker):] == without[without.index(marker):]
+        assert with_narrative[with_narrative.index(marker) :] == without[without.index(marker) :]

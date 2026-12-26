@@ -37,7 +37,7 @@ class TechnicalAnalysisAgent:
         if len(values) < period:
             return None
         # Reverse so oldest is first for iterative EMA calc
-        ordered = list(reversed(values[:max(period * 3, len(values))]))
+        ordered = list(reversed(values[: max(period * 3, len(values))]))
         multiplier = 2 / (period + 1)
         ema = sum(ordered[:period]) / period
         for price in ordered[period:]:
@@ -85,9 +85,7 @@ class TechnicalAnalysisAgent:
         rs = avg_gain / avg_loss
         return round(100 - (100 / (1 + rs)), 2)
 
-    def compute_macd(
-        self, closes: list[float]
-    ) -> dict[str, Optional[float]]:
+    def compute_macd(self, closes: list[float]) -> dict[str, Optional[float]]:
         """MACD line, signal line, and histogram."""
         ema_12 = self._ema(closes, 12)
         ema_26 = self._ema(closes, 26)
@@ -194,7 +192,12 @@ class TechnicalAnalysisAgent:
     def compute_support_resistance(self, prices: list[dict]) -> dict[str, Optional[float]]:
         """Recent support and resistance from 52‑week high/low."""
         if not prices:
-            return {"resistance_52w": None, "support_52w": None, "resistance_20d": None, "support_20d": None}
+            return {
+                "resistance_52w": None,
+                "support_52w": None,
+                "resistance_20d": None,
+                "support_20d": None,
+            }
 
         highs_252 = [p.get("high", 0) for p in prices[:252] if p.get("high")]
         lows_252 = [p.get("low", 0) for p in prices[:252] if p.get("low")]

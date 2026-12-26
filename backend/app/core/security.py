@@ -16,6 +16,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # ── Password hashing ──────────────────────────────────────────
 
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify a plain text password against its hash."""
     return pwd_context.verify(plain_password, hashed_password)
@@ -28,14 +29,12 @@ def get_password_hash(password: str) -> str:
 
 # ── JWT tokens ────────────────────────────────────────────────
 
-def create_access_token(
-    data: dict, expires_delta: Optional[timedelta] = None
-) -> str:
+
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     """Create a JWT access token with an expiration claim."""
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (
-        expires_delta
-        or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     )
     to_encode.update({"exp": expire, "type": "access"})
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
@@ -81,6 +80,7 @@ def token_version(payload: dict) -> int:
 
 
 # ── Emailed links (password reset, email verification) ────────
+
 
 def generate_timed_token(
     email: str, purpose: str, expires_minutes: int = 60, *, version: int = 0

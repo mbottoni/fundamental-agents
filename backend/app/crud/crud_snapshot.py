@@ -36,7 +36,9 @@ def create_snapshot(
     db.refresh(snapshot)
     logger.info(
         "Recorded snapshot for %s: %s at %s",
-        snapshot.ticker, snapshot.recommendation, snapshot.price,
+        snapshot.ticker,
+        snapshot.recommendation,
+        snapshot.price,
     )
     return snapshot
 
@@ -70,7 +72,9 @@ def copy_snapshot(
     db.refresh(snapshot)
     logger.info(
         "Copied snapshot for %s (%s) to job %d",
-        snapshot.ticker, snapshot.recommendation, job_id,
+        snapshot.ticker,
+        snapshot.recommendation,
+        job_id,
     )
     return snapshot
 

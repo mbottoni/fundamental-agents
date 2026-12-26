@@ -58,7 +58,11 @@ def test_the_work_and_the_schema_have_every_step():
 
 
 def test_a_finished_job_has_every_step_in_order(
-    client, auth_headers, db, user, filings  # noqa: F811
+    client,
+    auth_headers,
+    db,
+    user,
+    filings,  # noqa: F811
 ):
     before = datetime.now(timezone.utc)
     job, _ = run(db, user)
@@ -69,9 +73,7 @@ def test_a_finished_job_has_every_step_in_order(
         (name, "done") for name in ("filings", "business", "value", "figures", "report")
     ]
     times = [
-        datetime.fromisoformat(step[when])
-        for step in steps
-        for when in ("started_at", "ended_at")
+        datetime.fromisoformat(step[when]) for step in steps for when in ("started_at", "ended_at")
     ]
     # One at a time: each ends before the next one starts.
     assert [before, *times, after] == sorted([before, *times, after])
@@ -79,7 +81,11 @@ def test_a_finished_job_has_every_step_in_order(
 
 @pytest.mark.parametrize("name", STEPS)
 def test_a_step_is_saved_before_its_work_starts(
-    db, user, filings, monkeypatch, name  # noqa: F811
+    db,
+    user,
+    filings,
+    monkeypatch,
+    name,  # noqa: F811
 ):
     target, attribute = WORK[name]
     real, seen = getattr(target, attribute), []
@@ -102,7 +108,13 @@ def test_a_step_is_saved_before_its_work_starts(
 
 @pytest.mark.parametrize("name", STEPS)
 def test_a_failure_is_in_the_step_where_it_happened(
-    client, auth_headers, db, user, filings, monkeypatch, name  # noqa: F811
+    client,
+    auth_headers,
+    db,
+    user,
+    filings,
+    monkeypatch,
+    name,  # noqa: F811
 ):
     def fail(*args, **kwargs):
         raise RuntimeError("secret detail")
@@ -135,7 +147,12 @@ def test_a_step_nobody_knows_is_refused(db, user):  # noqa: F811
 
 class TestAnotherTry:
     def test_it_has_only_its_own_steps(
-        self, client, auth_headers, db, user, filings  # noqa: F811
+        self,
+        client,
+        auth_headers,
+        db,
+        user,
+        filings,  # noqa: F811
     ):
         answer, filings["value"] = filings["value"], sec.SecUnavailable("down")
         new_job(db, user)
@@ -151,7 +168,11 @@ class TestAnotherTry:
         job = claim(db)
         assert job.attempts == 2
         claimed = progress(client, auth_headers, job.id)
-        assert (claimed["status"], claimed["steps"], claimed["attempts"]) == ("gathering_data", [], 2)
+        assert (claimed["status"], claimed["steps"], claimed["attempts"]) == (
+            "gathering_data",
+            [],
+            2,
+        )
         assert claimed["progress"] != waiting["progress"]
 
         filings["value"] = answer
@@ -160,7 +181,9 @@ class TestAnotherTry:
         assert states(job) == [(name, "done") for name in STEPS]
 
     def test_a_slow_worker_cannot_write_over_the_one_that_took_its_job(
-        self, db, user  # noqa: F811
+        self,
+        db,
+        user,  # noqa: F811
     ):
         new_job(db, user)
         job = claim(db)
@@ -217,7 +240,12 @@ def test_nothing_is_saved_for_a_job_that_was_deleted(db, user):  # noqa: F811
 
 class TestWithoutSteps:
     def test_a_copied_report_has_none(
-        self, client, auth_headers, db, user, filings  # noqa: F811
+        self,
+        client,
+        auth_headers,
+        db,
+        user,
+        filings,  # noqa: F811
     ):
         done, _ = run(db, user)
         assert len(done.steps) == len(STEPS)
@@ -229,7 +257,12 @@ class TestWithoutSteps:
         assert client.get(f"/api/v1/analysis/{done.id}", headers=headers).status_code == 403
 
     def test_starting_and_listing_do_not_give_steps_to_replay(
-        self, client, auth_headers, db, user, filings  # noqa: F811
+        self,
+        client,
+        auth_headers,
+        db,
+        user,
+        filings,  # noqa: F811
     ):
         done, _ = run(db, user)
         # Their own report, which is already on file.
@@ -247,7 +280,12 @@ class TestWithoutSteps:
         assert (answer["steps"], answer["progress"]) == ([], "1.0")
 
     def test_a_step_from_a_newer_version_is_left_out(
-        self, client, auth_headers, db, user, filings  # noqa: F811
+        self,
+        client,
+        auth_headers,
+        db,
+        user,
+        filings,  # noqa: F811
     ):
         job, _ = run(db, user)
         newer = {**job.step_log["steps"][0], "name": "something new"}

@@ -197,9 +197,7 @@ class Settings(BaseSettings):
                 "STRIPE_LIVE=true once the go-live checklist is done, or use a test key."
             )
         if self.STRIPE_LIVE and not live_key:
-            problems.append(
-                "STRIPE_LIVE is set but STRIPE_SECRET_KEY is not a live key."
-            )
+            problems.append("STRIPE_LIVE is set but STRIPE_SECRET_KEY is not a live key.")
         if problems:
             raise ValueError(
                 "Refusing to start with ENVIRONMENT=production:\n- " + "\n- ".join(problems)

@@ -42,9 +42,7 @@ def deliver(to: str, subject: str, html_body: str) -> None:
     msg["To"] = to
     msg.attach(MIMEText(html_body, "html"))
 
-    with smtplib.SMTP(
-        settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS
-    ) as server:
+    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=TIMEOUT_SECONDS) as server:
         # The default does not check the certificate, and the next line sends
         # the password.
         server.starttls(context=ssl.create_default_context())
@@ -67,7 +65,9 @@ def _send_email(to: str, subject: str, html_body: str) -> None:
             return
         logger.info(
             "📧 [DEV MODE] Email to=%s subject='%s'\n%s",
-            to, subject, html_body,
+            to,
+            subject,
+            html_body,
         )
         return
 

@@ -19,13 +19,20 @@ from app.core.market_data import PLAN_RESTRICTED, TTL_PRICES, fmp_get, not_in_pl
 logger = logging.getLogger("stock_analyzer.api.chart")
 router = APIRouter()
 
+
 def _fmp(endpoint: str, params: dict) -> Any:
     return fmp_get(endpoint, params, ttl=TTL_PRICES)
 
 
 # Trading sessions per timeframe; None means the full available history.
 TIMEFRAME_SESSIONS: dict[str, Optional[int]] = {
-    "1m": 21, "3m": 63, "6m": 126, "1y": 252, "2y": 504, "5y": 1260, "max": None,
+    "1m": 21,
+    "3m": 63,
+    "6m": 126,
+    "1y": 252,
+    "2y": 504,
+    "5y": 1260,
+    "max": None,
 }
 # Extra bars fetched so a 200-day average is defined at the left edge.
 INDICATOR_WARMUP_SESSIONS = 200
@@ -35,7 +42,7 @@ CALENDAR_DAYS_PER_SESSION = 1.45
 def _sma(prices: list[float], period: int) -> list[Optional[float]]:
     result: list[Optional[float]] = [None] * len(prices)
     for i in range(period - 1, len(prices)):
-        result[i] = round(sum(prices[i - period + 1: i + 1]) / period, 2)
+        result[i] = round(sum(prices[i - period + 1 : i + 1]) / period, 2)
     return result
 
 
@@ -108,7 +115,7 @@ def _bollinger(prices: list[float], period: int = 20, std_mult: float = 2.0) -> 
     upper: list[Optional[float]] = [None] * len(prices)
     lower: list[Optional[float]] = [None] * len(prices)
     for i in range(period - 1, len(prices)):
-        window = prices[i - period + 1: i + 1]
+        window = prices[i - period + 1 : i + 1]
         mean = sum(window) / period
         std = math.sqrt(sum((x - mean) ** 2 for x in window) / period)
         upper[i] = round(mean + std_mult * std, 2)
@@ -144,7 +151,9 @@ def get_chart_data(
     if raw is PLAN_RESTRICTED:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=not_in_plan(ticker))
     if not raw or not isinstance(raw, list):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No price data for {ticker}")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"No price data for {ticker}"
+        )
 
     # Sort chronologically (oldest first)
     raw.sort(key=lambda x: x.get("date", ""))
@@ -152,7 +161,7 @@ def get_chart_data(
     # Trim to the requested window; the warm-up bars have done their job by
     # the time the indicators are computed below.
     if sessions is not None:
-        raw = raw[-(sessions + INDICATOR_WARMUP_SESSIONS):]
+        raw = raw[-(sessions + INDICATOR_WARMUP_SESSIONS) :]
 
     closes = [float(r.get("close", 0)) for r in raw]
     dates = [r.get("date", "") for r in raw]
@@ -160,14 +169,16 @@ def get_chart_data(
     # Base OHLCV
     ohlcv = []
     for r in raw:
-        ohlcv.append({
-            "date": r.get("date"),
-            "open": r.get("open"),
-            "high": r.get("high"),
-            "low": r.get("low"),
-            "close": r.get("close"),
-            "volume": r.get("volume"),
-        })
+        ohlcv.append(
+            {
+                "date": r.get("date"),
+                "open": r.get("open"),
+                "high": r.get("high"),
+                "low": r.get("low"),
+                "close": r.get("close"),
+                "volume": r.get("volume"),
+            }
+        )
 
     ind_set = {s.strip().lower() for s in indicators.split(",")} if indicators else set()
     computed: dict[str, Any] = {}

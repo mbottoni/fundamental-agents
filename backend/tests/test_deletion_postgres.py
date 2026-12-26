@@ -239,9 +239,7 @@ def test_it_waits_for_a_report_that_is_being_saved_and_deletes_it_too(new, user_
 
 
 @pytest.mark.parametrize("when", ["before it starts", "while it is made", "before it is saved"])
-def test_a_running_analysis_stops_and_leaves_nothing(
-    new, user_id, monkeypatch, caplog, when
-):
+def test_a_running_analysis_stops_and_leaves_nothing(new, user_id, monkeypatch, caplog, when):
     with new() as db:
         job = AnalysisJob(user_id=user_id, ticker="KO")
         db.add(job)

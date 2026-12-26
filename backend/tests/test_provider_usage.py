@@ -105,7 +105,8 @@ class TestWhatIsCounted:
         base = market_data.FMP_BASE_URL
         assert identify(f"{base}/historical-price-eod/full") == ("fmp", "historical-price-eod/full")
         assert identify("https://newsapi.org/v2/everything?apiKey=secret") == (
-            "newsapi", "v2/everything",
+            "newsapi",
+            "v2/everything",
         )
 
 
@@ -185,9 +186,7 @@ class TestStorage:
             )
 
     def test_older_requests_fall_out(self, db: Session):
-        provider_usage.store(
-            db, {("fmp", "quote"): row(requests=5)}, now=NOW - timedelta(hours=25)
-        )
+        provider_usage.store(db, {("fmp", "quote"): row(requests=5)}, now=NOW - timedelta(hours=25))
         assert provider_usage.requests_in_window(db, now=NOW) == 0
 
     def test_old_rows_are_deleted(self, db: Session):

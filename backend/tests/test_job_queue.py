@@ -133,9 +133,7 @@ class TestLeaseExpiry:
 
         assert job_queue.reclaim_expired_jobs(db) == 0
 
-    def test_a_stranded_job_out_of_attempts_is_failed_not_looped(
-        self, db: Session, user
-    ):
+    def test_a_stranded_job_out_of_attempts_is_failed_not_looped(self, db: Session, user):
         job = _queue(db, user.id)
         job_queue.claim_next_job(db, worker_id="w1")
         job.attempts = settings.ANALYSIS_MAX_ATTEMPTS

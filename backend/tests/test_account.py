@@ -24,7 +24,10 @@ def change(client, tokens, current, new=NEW_PASSWORD):
 
 
 def ended(client, tokens) -> bool:
-    answers = {me(client, tokens["access_token"]), refresh(client, tokens["refresh_token"]).status_code}
+    answers = {
+        me(client, tokens["access_token"]),
+        refresh(client, tokens["refresh_token"]).status_code,
+    }
     assert len(answers) == 1, "a session is half ended"
     return answers == {401}
 

@@ -42,9 +42,7 @@ class TestOneAccountPerAddress:
 
     @pytest.mark.parametrize("typed", [LOWER, UPPER])
     def test_it_cannot_be_registered_twice(self, client, registered, typed):
-        response = client.post(
-            "/api/v1/auth/register", json={"email": typed, "password": PASSWORD}
-        )
+        response = client.post("/api/v1/auth/register", json={"email": typed, "password": PASSWORD})
         assert response.status_code == 409
 
     def test_password_reset(self, client, registered, monkeypatch):
@@ -85,9 +83,7 @@ class TestOneAccountPerAddress:
     def test_the_database_refuses_a_second_one_by_any_route(self, db: Session, registered):
         """Straight to the table, as older code during a rollback would."""
         with pytest.raises(IntegrityError):
-            db.execute(
-                models.User.__table__.insert().values(email=UPPER, hashed_password="x")
-            )
+            db.execute(models.User.__table__.insert().values(email=UPPER, hashed_password="x"))
         db.rollback()
 
 
@@ -118,9 +114,7 @@ def before(request, tmp_path):
         url = make_url(POSTGRES_URL).set(database="email_case_check")
 
     engine = create_engine(url)
-    command.upgrade(
-        migrate.alembic_config(url.render_as_string(hide_password=False)), "0007"
-    )
+    command.upgrade(migrate.alembic_config(url.render_as_string(hide_password=False)), "0007")
     yield engine
     engine.dispose()
     if admin is not None:

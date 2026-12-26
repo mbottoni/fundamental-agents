@@ -42,10 +42,16 @@ def upgrade() -> None:
             sa.Column("subscription_status", sa.String(), nullable=False, server_default="free"),
             sa.Column("is_verified", sa.Boolean(), nullable=False, server_default=sa.false()),
             sa.Column(
-                "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "created_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.Column(
-                "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "updated_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.PrimaryKeyConstraint("id"),
             sa.UniqueConstraint("email"),
@@ -63,10 +69,16 @@ def upgrade() -> None:
             sa.Column("status", sa.String(), nullable=False, server_default="pending"),
             sa.Column("error_message", sa.Text(), nullable=True),
             sa.Column(
-                "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "created_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.Column(
-                "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "updated_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
             sa.PrimaryKeyConstraint("id"),
@@ -83,10 +95,16 @@ def upgrade() -> None:
             sa.Column("chart_data", sa.Text(), nullable=True),
             sa.Column("job_id", sa.Integer(), nullable=False),
             sa.Column(
-                "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "created_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.Column(
-                "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "updated_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.ForeignKeyConstraint(["job_id"], ["analysisjobs.id"]),
             sa.PrimaryKeyConstraint("id"),
@@ -102,10 +120,16 @@ def upgrade() -> None:
             sa.Column("ticker", sa.String(length=10), nullable=False),
             sa.Column("notes", sa.String(length=500), nullable=True),
             sa.Column(
-                "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "created_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.Column(
-                "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+                "updated_at",
+                sa.DateTime(timezone=True),
+                server_default=sa.func.now(),
+                nullable=False,
             ),
             sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
             sa.PrimaryKeyConstraint("id"),

@@ -81,17 +81,23 @@ class SynthesisReportingAgent:
         industry = profile.get("industry", "N/A")
         sector = profile.get("sector", "N/A")
         exchange = profile.get("exchangeFullName", "N/A")
-        return "\n\n".join([
-            f"# Financial Analysis Report: {company} ({ticker})",
-            f"**Report Date:** {date.today().strftime('%B %d, %Y')}",
-            f"**Industry:** {industry} | **Sector:** {sector} | **Exchange:** {exchange}",
-            f"**Current Price:** {self._fc(current_price)}",
-        ])
+        return "\n\n".join(
+            [
+                f"# Financial Analysis Report: {company} ({ticker})",
+                f"**Report Date:** {date.today().strftime('%B %d, %Y')}",
+                f"**Industry:** {industry} | **Sector:** {sector} | **Exchange:** {exchange}",
+                f"**Current Price:** {self._fc(current_price)}",
+            ]
+        )
 
     def _section_executive_summary(
-        self, assessment: dict, risk_rating: str,
-        current_price: Optional[Number], dcf_value: Optional[Number],
-        metrics: dict, technical: dict,
+        self,
+        assessment: dict,
+        risk_rating: str,
+        current_price: Optional[Number],
+        dcf_value: Optional[Number],
+        metrics: dict,
+        technical: dict,
     ) -> str:
         lines = ["## Executive Summary", ""]
         lines.append(
@@ -109,7 +115,9 @@ class SynthesisReportingAgent:
 
         rsi = technical.get("rsi")
         if rsi is not None:
-            lines.append(f"- **RSI:** {self._fr(rsi)} ({'overbought' if rsi > 70 else 'oversold' if rsi < 30 else 'neutral'})")
+            lines.append(
+                f"- **RSI:** {self._fr(rsi)} ({'overbought' if rsi > 70 else 'oversold' if rsi < 30 else 'neutral'})"
+            )
 
         pe = metrics.get("pe_ratio")
         if pe is not None:
@@ -130,14 +138,16 @@ class SynthesisReportingAgent:
         if not narrative:
             return ""
 
-        return "\n".join([
-            "## Summary",
-            "",
-            narrative.strip(),
-            "",
-            "*Written by an AI model from the analysis below. The figures it cites "
-            "come from that analysis; the wording is its own.*",
-        ])
+        return "\n".join(
+            [
+                "## Summary",
+                "",
+                narrative.strip(),
+                "",
+                "*Written by an AI model from the analysis below. The figures it cites "
+                "come from that analysis; the wording is its own.*",
+            ]
+        )
 
     def _section_scorecard(self, assessment: dict) -> str:
         """The per-factor breakdown behind the recommendation."""
@@ -209,13 +219,13 @@ class SynthesisReportingAgent:
         if valuation.get("fcf_growth_rate") is not None:
             basis = valuation.get("fcf_growth_basis")
             suffix = f" (from {basis})" if basis else ""
-            lines.append(f"- **Projected FCF Growth:** {self._fp(valuation['fcf_growth_rate'])}{suffix}")
+            lines.append(
+                f"- **Projected FCF Growth:** {self._fp(valuation['fcf_growth_rate'])}{suffix}"
+            )
         if valuation.get("latest_fcf"):
             lines.append(f"- **Latest Free Cash Flow:** {self._fc(valuation['latest_fcf'])}")
         if valuation.get("latest_fcff"):
-            lines.append(
-                f"- **Latest Unlevered FCF (FCFF):** {self._fc(valuation['latest_fcff'])}"
-            )
+            lines.append(f"- **Latest Unlevered FCF (FCFF):** {self._fc(valuation['latest_fcff'])}")
         if valuation.get("base_fcff"):
             lines.append(
                 f"- **Starting FCFF (a typical year):** {self._fc(valuation['base_fcff'])}"
@@ -255,8 +265,10 @@ class SynthesisReportingAgent:
 
         val_group = metrics.get("groups", {}).get("valuation", {})
         for label, key in [
-            ("P/E Ratio", "pe_ratio"), ("P/B Ratio", "pb_ratio"),
-            ("P/S Ratio", "ps_ratio"), ("EV/EBITDA", "ev_ebitda"),
+            ("P/E Ratio", "pe_ratio"),
+            ("P/B Ratio", "pb_ratio"),
+            ("P/S Ratio", "ps_ratio"),
+            ("EV/EBITDA", "ev_ebitda"),
             ("PEG Ratio", "peg_ratio"),
         ]:
             v = val_group.get(key) or metrics.get(key)
@@ -301,7 +313,9 @@ class SynthesisReportingAgent:
                 f"{earnings.get('reports_assessed', 0)} reports"
             )
 
-        surprises = [s for s in earnings.get("recent_surprises", []) if s.get("surprise_pct") is not None]
+        surprises = [
+            s for s in earnings.get("recent_surprises", []) if s.get("surprise_pct") is not None
+        ]
         if surprises:
             lines.append("")
             lines.append("| Report Date | Actual EPS | Estimated | Surprise |")
@@ -332,9 +346,7 @@ class SynthesisReportingAgent:
 
         peer_list = peers.get("peers") or []
         if peer_list:
-            names = ", ".join(
-                f"{p['symbol']}" for p in peer_list if p.get("symbol")
-            )
+            names = ", ".join(f"{p['symbol']}" for p in peer_list if p.get("symbol"))
             lines.append(f"**Peer group ({len(peer_list)}):** {names}")
             lines.append("")
 
@@ -365,16 +377,15 @@ class SynthesisReportingAgent:
         sector = peers.get("sector") or {}
         sector_lines: list[str] = []
         for scope, label_key, default_label in (
-            ("sector", "sector", "Sector"), ("industry", "industry", "Industry"),
+            ("sector", "sector", "Sector"),
+            ("industry", "industry", "Industry"),
         ):
             benchmark = sector.get(f"{scope}_pe")
             if benchmark is None:
                 continue
             label = sector.get(label_key) or default_label
             phrase = self._relative_phrase(sector.get(f"vs_{scope}_pe"))
-            sector_lines.append(
-                f"- **{label} {scope} P/E:** {self._fr(benchmark)}{phrase}"
-            )
+            sector_lines.append(f"- **{label} {scope} P/E:** {self._fr(benchmark)}{phrase}")
         if sector_lines:
             lines.append("### Sector Benchmarks")
             lines.extend(sector_lines)
@@ -395,9 +406,12 @@ class SynthesisReportingAgent:
         lines.append("### Profitability")
         prof = groups.get("profitability", {})
         for label, key in [
-            ("Gross Margin", "gross_margin"), ("Operating Margin", "operating_margin"),
-            ("Net Margin", "net_margin"), ("ROE", "roe"),
-            ("ROA", "roa"), ("ROIC", "roic"),
+            ("Gross Margin", "gross_margin"),
+            ("Operating Margin", "operating_margin"),
+            ("Net Margin", "net_margin"),
+            ("ROE", "roe"),
+            ("ROA", "roa"),
+            ("ROIC", "roic"),
         ]:
             v = prof.get(key)
             lines.append(f"- **{label}:** {self._fp(v)}")
@@ -440,8 +454,10 @@ class SynthesisReportingAgent:
 
         # Three-year rates say more about the business than a single year that
         # one weak quarter or one-off charge can dominate.
-        if any(growth.get(k) is not None for k in
-               ("revenue_cagr_3y", "net_income_cagr_3y", "eps_cagr_3y")):
+        if any(
+            growth.get(k) is not None
+            for k in ("revenue_cagr_3y", "net_income_cagr_3y", "eps_cagr_3y")
+        ):
             lines.append("")
             lines.append("### Three‑Year Compound Growth")
             lines.append(f"- **Revenue CAGR:** {self._fp(growth.get('revenue_cagr_3y'))}")
@@ -468,8 +484,12 @@ class SynthesisReportingAgent:
         ma = technical.get("moving_averages", {})
         lines.append("### Moving Averages")
         for label, key in [
-            ("SMA 20", "sma_20"), ("SMA 50", "sma_50"), ("SMA 200", "sma_200"),
-            ("EMA 12", "ema_12"), ("EMA 26", "ema_26"), ("EMA 50", "ema_50"),
+            ("SMA 20", "sma_20"),
+            ("SMA 50", "sma_50"),
+            ("SMA 200", "sma_200"),
+            ("EMA 12", "ema_12"),
+            ("EMA 26", "ema_26"),
+            ("EMA 50", "ema_50"),
         ]:
             v = ma.get(key)
             lines.append(f"- **{label}:** {self._fc(v)}")
@@ -516,7 +536,9 @@ class SynthesisReportingAgent:
         vol = technical.get("volume_profile", {})
         lines.append(f"- **Avg Volume (20d):** {self._fn(vol.get('avg_volume_20'))}")
         lines.append(f"- **Avg Volume (50d):** {self._fn(vol.get('avg_volume_50'))}")
-        lines.append(f"- **Volume Trend:** {(vol.get('volume_trend', 'N/A')).replace('_', ' ').title()}")
+        lines.append(
+            f"- **Volume Trend:** {(vol.get('volume_trend', 'N/A')).replace('_', ' ').title()}"
+        )
 
         # Signals
         signals = technical.get("trend_signals", [])
@@ -595,7 +617,9 @@ class SynthesisReportingAgent:
         lines.append(f"- **Overall Mood:** {mood}")
         lines.append(f"- **Compound Score:** {self._fr(avg)} (recency‑weighted)")
         lines.append(f"- **Articles Analyzed:** {analyzed}")
-        lines.append(f"- **Breakdown:** {positive} positive, {negative} negative, {neutral} neutral")
+        lines.append(
+            f"- **Breakdown:** {positive} positive, {negative} negative, {neutral} neutral"
+        )
 
         excluded = (sentiment.get("excluded_irrelevant_count") or 0) + (
             sentiment.get("excluded_stale_count") or 0
@@ -612,8 +636,13 @@ class SynthesisReportingAgent:
 
         return "\n".join(lines)
 
-    def _section_thesis(self, assessment: dict, valuation: dict,
-                        current_price: Optional[Number], dcf_value: Optional[Number]) -> str:
+    def _section_thesis(
+        self,
+        assessment: dict,
+        valuation: dict,
+        current_price: Optional[Number],
+        dcf_value: Optional[Number],
+    ) -> str:
         scored = [f for f in assessment.get("factors", []) if f.get("score") is not None]
         names = ", ".join(f["label"].lower() for f in scored) or "no scored factors"
 
@@ -692,7 +721,12 @@ class SynthesisReportingAgent:
             self._section_header(profile, ticker, current_price),
             self._section_narrative(narrative),
             self._section_executive_summary(
-                assessment, risk_rating, current_price, dcf_value, metrics, technical,
+                assessment,
+                risk_rating,
+                current_price,
+                dcf_value,
+                metrics,
+                technical,
             ),
             self._section_scorecard(assessment),
             self._section_valuation(valuation, metrics),
@@ -718,6 +752,8 @@ class SynthesisReportingAgent:
         report = "\n\n".join(section for section in sections if section.strip())
         logger.info(
             "Synthesis report generated (%d characters, recommendation=%s, confidence=%d%%)",
-            len(report), assessment["recommendation"], assessment["confidence"],
+            len(report),
+            assessment["recommendation"],
+            assessment["confidence"],
         )
         return report

@@ -52,6 +52,8 @@ target-version = "py311"
 # These import to export, or so that every model is registered.
 "__init__.py" = ["F401"]
 "app/db/base.py" = ["F401"]
+# Fixtures imported from another test file share their parameters' names.
+"tests/*" = ["F811"]
 
 [tool.uv]
 # An application, not a package to install.

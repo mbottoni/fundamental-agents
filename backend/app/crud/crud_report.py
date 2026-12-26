@@ -22,7 +22,12 @@ def create_report(
     db.add(db_report)
     db.commit()
     db.refresh(db_report)
-    logger.info("Created report %d for job %d (chart_data=%s)", db_report.id, job_id, "yes" if chart_data else "no")
+    logger.info(
+        "Created report %d for job %d (chart_data=%s)",
+        db_report.id,
+        job_id,
+        "yes" if chart_data else "no",
+    )
     return db_report
 
 

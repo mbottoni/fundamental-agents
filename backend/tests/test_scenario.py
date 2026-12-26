@@ -21,10 +21,15 @@ class TestValue:
         assert found.defaults["terminal_growth"] == 0.025
         assert run(**found.defaults).value == found.value
 
-    @pytest.mark.parametrize("name, lower_is_worth_more", [
-        ("discount_rate", True), ("growth", False), ("terminal_growth", False),
-        ("margin", False),
-    ])
+    @pytest.mark.parametrize(
+        "name, lower_is_worth_more",
+        [
+            ("discount_rate", True),
+            ("growth", False),
+            ("terminal_growth", False),
+            ("margin", False),
+        ],
+    )
     def test_each_assumption_moves_the_value_the_right_way(self, name, lower_is_worth_more):
         usual = run().defaults[name]
         low, high = run(**{name: usual - 0.01}).value, run(**{name: usual + 0.01}).value
@@ -75,12 +80,15 @@ class TestLimits:
 
 
 class TestCompany:
-    @pytest.mark.parametrize("found, defaults", [
-        (valued(freeCashFlow=-100 * M), False),  # whatever the margin chosen
-        (valued(totalDebt=None), False),
-        (statements(), False),  # one year of cash flow
-        (valued(end="2014-12-31"), False),
-    ])
+    @pytest.mark.parametrize(
+        "found, defaults",
+        [
+            (valued(freeCashFlow=-100 * M), False),  # whatever the margin chosen
+            (valued(totalDebt=None), False),
+            (statements(), False),  # one year of cash flow
+            (valued(end="2014-12-31"), False),
+        ],
+    )
     def test_a_company_the_dcf_does_not_suit_has_no_scenario(self, found, defaults):
         result = run(found, margin=0.5)
         assert result.value is None and result.reason
@@ -95,7 +103,6 @@ class TestCompany:
         assert usual.value is None and "net debt" in usual.reason
         assert usual.defaults is not None
         assert run(found, margin=0.5).value > 0
-
 
     def test_a_value_that_rounds_to_zero_has_a_reason_instead(self, monkeypatch):
         real = ValuationAgent.run
@@ -120,10 +127,16 @@ class TestEndpoint:
         assert chosen["value"] > usual["value"]
         assert chosen["defaults"] == usual["defaults"]
 
-    @pytest.mark.parametrize("query", [
-        "?growth=9", "?margin=nan", "?discount_rate=inf", "?growth=1e999",
-        "?discount_rate=0.06&terminal_growth=0.04",
-    ])
+    @pytest.mark.parametrize(
+        "query",
+        [
+            "?growth=9",
+            "?margin=nan",
+            "?discount_rate=inf",
+            "?growth=1e999",
+            "?discount_rate=0.06&terminal_growth=0.04",
+        ],
+    )
     def test_a_refused_scenario_is_an_answer_with_a_reason(self, client, auth_headers, query):
         response = self.get(client, auth_headers, query)
         assert response.status_code == 200

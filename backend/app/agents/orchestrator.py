@@ -120,7 +120,13 @@ class Orchestrator:
 
         # Price history (newest first → reverse for chronological charts)
         price_series = [
-            {"date": p["date"], "close": p["close"], "high": p.get("high"), "low": p.get("low"), "volume": p.get("volume")}
+            {
+                "date": p["date"],
+                "close": p["close"],
+                "high": p.get("high"),
+                "low": p.get("low"),
+                "volume": p.get("volume"),
+            }
             for p in prices[:CHART_PRICE_LIMIT]
             if p.get("date") and p.get("close")
         ]
@@ -155,9 +161,21 @@ class Orchestrator:
 
         # Sentiment donut
         sentiment_donut = [
-            {"name": "Positive", "value": sentiment.get("positive_articles_count", 0), "color": "#34d399"},
-            {"name": "Neutral", "value": sentiment.get("neutral_articles_count", 0), "color": "#9ca3af"},
-            {"name": "Negative", "value": sentiment.get("negative_articles_count", 0), "color": "#f87171"},
+            {
+                "name": "Positive",
+                "value": sentiment.get("positive_articles_count", 0),
+                "color": "#34d399",
+            },
+            {
+                "name": "Neutral",
+                "value": sentiment.get("neutral_articles_count", 0),
+                "color": "#9ca3af",
+            },
+            {
+                "name": "Negative",
+                "value": sentiment.get("negative_articles_count", 0),
+                "color": "#f87171",
+            },
         ]
 
         # Growth bars
@@ -367,14 +385,20 @@ class Orchestrator:
             if crud.update_job_status(db, job_id=job_id, status="generating_report") is None:
                 raise JobDeleted()
             report_id = crud.create_report(
-                db, content=made.content, job_id=job_id, chart_data=made.chart_data,
+                db,
+                content=made.content,
+                job_id=job_id,
+                chart_data=made.chart_data,
             ).id
             # Before the status, so that a finished job has all its steps.
             steps.finish()
             crud.update_job_status(db, job_id=job_id, status="complete")
 
             logger.info(
-                "Analysis complete for %s (job %d, report %d)", self.ticker, job_id, report_id,
+                "Analysis complete for %s (job %d, report %d)",
+                self.ticker,
+                job_id,
+                report_id,
             )
 
         except Exception as e:
@@ -386,7 +410,9 @@ class Orchestrator:
                 return None
             logger.error(
                 "Analysis pipeline failed for %s (job %d): %s",
-                self.ticker, job_id, e,
+                self.ticker,
+                job_id,
+                e,
                 exc_info=True,
             )
             steps.finish(failed=True)

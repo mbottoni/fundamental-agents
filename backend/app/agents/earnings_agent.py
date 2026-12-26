@@ -100,6 +100,9 @@ class EarningsAgent:
 
         logger.info(
             "Earnings summary: next=%s (%s days), beat rate %s over %d reports",
-            result["next_date"], days_until, result["beat_rate"], len(scored),
+            result["next_date"],
+            days_until,
+            result["beat_rate"],
+            len(scored),
         )
         return result

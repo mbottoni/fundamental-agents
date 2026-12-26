@@ -66,6 +66,7 @@ if settings.SENTRY_DSN:
 
 # ── Security Headers Middleware ───────────────────────────────
 
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """Add standard security headers to every response."""
 
@@ -146,6 +147,7 @@ async def _watchlist_sweep() -> None:
 
 # ── Lifespan ──────────────────────────────────────────────────
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting StockAnalyzer...")
@@ -158,7 +160,8 @@ async def lifespan(app: FastAPI):
         logger.warning(
             "The database is at revision %s, newer than this code (%s). Running "
             "as a rollback: no migration was applied.",
-            current_revision(engine), head_revision(),
+            current_revision(engine),
+            head_revision(),
         )
     else:
         logger.info("Database schema is at revision %s.", head_revision())
@@ -280,19 +283,38 @@ app.include_router(endpoints_auth.router, prefix="/api/v1/auth", tags=["Authenti
 app.include_router(endpoints_analysis.router, prefix="/api/v1/analysis", tags=["Analysis"])
 app.include_router(endpoints_reports.router, prefix="/api/v1/reports", tags=["Reports"])
 app.include_router(endpoints_stripe.router, prefix="/api/v1/stripe", tags=["Stripe"])
-app.include_router(endpoints_dashboard.router, prefix="/api/v1/dashboard", tags=["Dashboard"], dependencies=spends_quota)
+app.include_router(
+    endpoints_dashboard.router,
+    prefix="/api/v1/dashboard",
+    tags=["Dashboard"],
+    dependencies=spends_quota,
+)
 app.include_router(endpoints_watchlist.router, prefix="/api/v1/watchlist", tags=["Watchlist"])
-app.include_router(endpoints_compare.router, prefix="/api/v1/compare", tags=["Compare"], dependencies=spends_quota)
-app.include_router(endpoints_screener.router, prefix="/api/v1/screener", tags=["Screener"], dependencies=spends_quota)
-app.include_router(endpoints_chart.router, prefix="/api/v1/chart", tags=["Chart"], dependencies=spends_quota)
-app.include_router(endpoints_market.router, prefix="/api/v1/market", tags=["Market"], dependencies=spends_quota)
-app.include_router(endpoints_history.router, prefix="/api/v1/history", tags=["History"], dependencies=spends_quota)
+app.include_router(
+    endpoints_compare.router, prefix="/api/v1/compare", tags=["Compare"], dependencies=spends_quota
+)
+app.include_router(
+    endpoints_screener.router,
+    prefix="/api/v1/screener",
+    tags=["Screener"],
+    dependencies=spends_quota,
+)
+app.include_router(
+    endpoints_chart.router, prefix="/api/v1/chart", tags=["Chart"], dependencies=spends_quota
+)
+app.include_router(
+    endpoints_market.router, prefix="/api/v1/market", tags=["Market"], dependencies=spends_quota
+)
+app.include_router(
+    endpoints_history.router, prefix="/api/v1/history", tags=["History"], dependencies=spends_quota
+)
 app.include_router(endpoints_portfolio.router, prefix="/api/v1/portfolio", tags=["Portfolio"])
 app.include_router(endpoints_ratings.router, prefix="/api/v1/ratings", tags=["Ratings"])
 app.include_router(endpoints_alerts.router, prefix="/api/v1/alerts", tags=["Alerts"])
 
 
 # ── Root & Health ─────────────────────────────────────────────
+
 
 @app.get("/", tags=["Health"])
 def root():

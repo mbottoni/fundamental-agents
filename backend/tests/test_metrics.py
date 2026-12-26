@@ -24,22 +24,45 @@ def raw_data(
         "prices": [{"date": "2026-08-14", "close": 100.0}],
         "profile": profile if profile is not None else {"marketCap": 1_000_000_000, "price": 100.0},
         "financials": {
-            "income_statement": income if income is not None else [
-                {"revenue": 1_000_000_000, "netIncome": 100_000_000, "eps": 10.0,
-                 "weightedAverageShsOut": 10_000_000, "ebitda": 200_000_000,
-                 "operatingIncome": 150_000_000, "grossProfit": 500_000_000,
-                 "incomeBeforeTax": 130_000_000, "incomeTaxExpense": 30_000_000,
-                 "interestExpense": 10_000_000, "costOfRevenue": 500_000_000},
+            "income_statement": income
+            if income is not None
+            else [
+                {
+                    "revenue": 1_000_000_000,
+                    "netIncome": 100_000_000,
+                    "eps": 10.0,
+                    "weightedAverageShsOut": 10_000_000,
+                    "ebitda": 200_000_000,
+                    "operatingIncome": 150_000_000,
+                    "grossProfit": 500_000_000,
+                    "incomeBeforeTax": 130_000_000,
+                    "incomeTaxExpense": 30_000_000,
+                    "interestExpense": 10_000_000,
+                    "costOfRevenue": 500_000_000,
+                },
             ],
-            "balance_sheet": balance if balance is not None else [
-                {"totalDebt": 400_000_000, "totalStockholdersEquity": 500_000_000,
-                 "totalEquity": 600_000_000, "totalAssets": 2_000_000_000,
-                 "totalCurrentAssets": 600_000_000, "totalCurrentLiabilities": 300_000_000,
-                 "inventory": 100_000_000, "cashAndCashEquivalents": 200_000_000},
+            "balance_sheet": balance
+            if balance is not None
+            else [
+                {
+                    "totalDebt": 400_000_000,
+                    "totalStockholdersEquity": 500_000_000,
+                    "totalEquity": 600_000_000,
+                    "totalAssets": 2_000_000_000,
+                    "totalCurrentAssets": 600_000_000,
+                    "totalCurrentLiabilities": 300_000_000,
+                    "inventory": 100_000_000,
+                    "cashAndCashEquivalents": 200_000_000,
+                },
             ],
-            "cash_flow": cash_flow if cash_flow is not None else [
-                {"freeCashFlow": 90_000_000, "operatingCashFlow": 120_000_000,
-                 "commonDividendsPaid": -20_000_000},
+            "cash_flow": cash_flow
+            if cash_flow is not None
+            else [
+                {
+                    "freeCashFlow": 90_000_000,
+                    "operatingCashFlow": 120_000_000,
+                    "commonDividendsPaid": -20_000_000,
+                },
             ],
         },
         "dividend_history": dividend_history or [],
@@ -64,8 +87,9 @@ class TestTTMOverlay:
     def test_ttm_ratios_replace_annual_ones(self):
         """Annual filings can be fifteen months stale by the time they are latest."""
         result = FinancialMetricsAgent().run(
-            raw_data(ttm={"ratios": {"priceToEarningsRatioTTM": 34.92,
-                                     "netProfitMarginTTM": 0.276}})
+            raw_data(
+                ttm={"ratios": {"priceToEarningsRatioTTM": 34.92, "netProfitMarginTTM": 0.276}}
+            )
         )
         assert result["groups"]["valuation"]["pe_ratio"] == 34.92
         assert result["groups"]["profitability"]["net_margin"] == 0.276
@@ -73,8 +97,9 @@ class TestTTMOverlay:
 
     def test_key_metrics_overlay_is_applied(self):
         result = FinancialMetricsAgent().run(
-            raw_data(ttm={"key_metrics": {"returnOnInvestedCapitalTTM": 0.52,
-                                          "evToEBITDATTM": 26.9}})
+            raw_data(
+                ttm={"key_metrics": {"returnOnInvestedCapitalTTM": 0.52, "evToEBITDATTM": 26.9}}
+            )
         )
         assert result["groups"]["profitability"]["roic"] == 0.52
         assert result["groups"]["valuation"]["ev_ebitda"] == 26.9
@@ -86,8 +111,9 @@ class TestTTMOverlay:
 
     def test_malformed_ttm_payload_is_ignored(self):
         result = FinancialMetricsAgent().run(
-            raw_data(ttm={"ratios": {"priceToEarningsRatioTTM": "not a number"},
-                          "key_metrics": None})
+            raw_data(
+                ttm={"ratios": {"priceToEarningsRatioTTM": "not a number"}, "key_metrics": None}
+            )
         )
         assert result["groups"]["valuation"]["pe_ratio"] == 10.0
 
@@ -137,9 +163,13 @@ class TestMissingFigures:
     """A figure that was not found is unknown. Only a reported 0 is zero."""
 
     BALANCE = {
-        "totalDebt": 0, "cashAndCashEquivalents": 0, "inventory": 0,
-        "totalStockholdersEquity": 500_000_000, "totalAssets": 2_000_000_000,
-        "totalCurrentAssets": 600_000_000, "totalCurrentLiabilities": 300_000_000,
+        "totalDebt": 0,
+        "cashAndCashEquivalents": 0,
+        "inventory": 0,
+        "totalStockholdersEquity": 500_000_000,
+        "totalAssets": 2_000_000_000,
+        "totalCurrentAssets": 600_000_000,
+        "totalCurrentLiabilities": 300_000_000,
     }
 
     def groups(self, without: str | None = None) -> dict:
@@ -181,7 +211,10 @@ class TestGrowth:
         """A compound rate through zero is meaningless."""
         agent = FinancialMetricsAgent()
         statements = [
-            {"netIncome": 100.0}, {"netIncome": 50.0}, {"netIncome": -10.0}, {"netIncome": -80.0},
+            {"netIncome": 100.0},
+            {"netIncome": 50.0},
+            {"netIncome": -10.0},
+            {"netIncome": -80.0},
         ]
         assert agent._cagr(statements, "netIncome") is None
 
@@ -191,13 +224,16 @@ class TestGrowth:
         )
         assert result["groups"]["growth"]["revenue_growth"] == pytest.approx(0.10)
 
-    @pytest.mark.parametrize("before, now, rate, repeated_loss", [
-        (100.0, 120.0, 0.20, False),
-        (100.0, -50.0, -1.50, False),  # into a loss: still a fall
-        (-11_800.0, 2_200.0, None, False),  # Boeing, 2024 to 2025
-        (-20.0, -10.0, None, True),
-        (0.0, 10.0, None, False),
-    ])
+    @pytest.mark.parametrize(
+        "before, now, rate, repeated_loss",
+        [
+            (100.0, 120.0, 0.20, False),
+            (100.0, -50.0, -1.50, False),  # into a loss: still a fall
+            (-11_800.0, 2_200.0, None, False),  # Boeing, 2024 to 2025
+            (-20.0, -10.0, None, True),
+            (0.0, 10.0, None, False),
+        ],
+    )
     def test_there_is_no_growth_rate_from_a_loss(self, before, now, rate, repeated_loss):
         income = [{"netIncome": now, "eps": now}, {"netIncome": before, "eps": before}]
         growth = FinancialMetricsAgent()._growth_metrics(income)
@@ -251,9 +287,12 @@ class TestPayload:
         result = FinancialMetricsAgent().run(raw_data())
         for key in ("pe_ratio", "roe", "current_ratio", "de_ratio", "revenue_growth"):
             assert key in result
-            assert result[key] == result["groups"][
-                next(g for g, values in result["groups"].items() if key in values)
-            ][key]
+            assert (
+                result[key]
+                == result["groups"][
+                    next(g for g, values in result["groups"].items() if key in values)
+                ][key]
+            )
 
     def test_empty_input_does_not_raise(self):
         result = FinancialMetricsAgent().run({})

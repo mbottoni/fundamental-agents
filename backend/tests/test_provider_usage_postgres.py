@@ -55,7 +55,7 @@ def test_overlapping_writers_lose_nothing_and_do_not_deadlock(pg_sessions):
     def write(index: int) -> None:
         # Each writer lists the rows in a different order, as two processes
         # would: taken in that order, they could each wait for the other.
-        order = endpoints[index % 4:] + endpoints[: index % 4]
+        order = endpoints[index % 4 :] + endpoints[: index % 4]
         counts = {("fmp", e): {**dict.fromkeys(FIELDS, 0), "requests": 1} for e in order}
         start.wait()
         for _ in range(rounds):

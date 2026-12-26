@@ -59,9 +59,9 @@ class TestSurpriseRecord:
     def test_beat_rate_counts_only_scoreable_reports(self):
         raw = {
             "earnings": [
-                entry(TODAY - timedelta(days=30), actual=2.0, estimated=1.8),   # beat
+                entry(TODAY - timedelta(days=30), actual=2.0, estimated=1.8),  # beat
                 entry(TODAY - timedelta(days=120), actual=1.5, estimated=1.6),  # miss
-                entry(TODAY - timedelta(days=210), actual=1.4, estimated=None), # unscoreable
+                entry(TODAY - timedelta(days=210), actual=1.4, estimated=None),  # unscoreable
             ]
         }
         result = EarningsAgent().run(raw, today=TODAY)
@@ -84,7 +84,13 @@ class TestSurpriseRecord:
         assert dates == sorted(dates, reverse=True)
 
     def test_malformed_rows_are_skipped(self):
-        raw = {"earnings": [{"date": "not-a-date"}, "junk", entry(TODAY + timedelta(days=3), estimated=1.0)]}
+        raw = {
+            "earnings": [
+                {"date": "not-a-date"},
+                "junk",
+                entry(TODAY + timedelta(days=3), estimated=1.0),
+            ]
+        }
         result = EarningsAgent().run(raw, today=TODAY)
         assert result["days_until"] == 3
 

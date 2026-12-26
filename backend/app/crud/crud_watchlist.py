@@ -22,9 +22,7 @@ def get_watchlist_item(db: Session, item_id: int) -> Optional[WatchlistItem]:
     return db.query(WatchlistItem).filter(WatchlistItem.id == item_id).first()
 
 
-def get_watchlist_item_by_ticker(
-    db: Session, user_id: int, ticker: str
-) -> Optional[WatchlistItem]:
+def get_watchlist_item_by_ticker(db: Session, user_id: int, ticker: str) -> Optional[WatchlistItem]:
     """Check if a ticker is already in the user's watchlist."""
     return (
         db.query(WatchlistItem)
@@ -33,9 +31,7 @@ def get_watchlist_item_by_ticker(
     )
 
 
-def add_to_watchlist(
-    db: Session, item: WatchlistItemCreate, user_id: int
-) -> WatchlistItem:
+def add_to_watchlist(db: Session, item: WatchlistItemCreate, user_id: int) -> WatchlistItem:
     """Add a ticker to the user's watchlist."""
     db_item = WatchlistItem(
         user_id=user_id,

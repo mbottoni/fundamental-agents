@@ -144,9 +144,7 @@ def ticker_history(
             current["price_change_pct"] = round(
                 (current["price"] - previous["price"]) / previous["price"], 4
             )
-        current["recommendation_changed"] = (
-            previous["recommendation"] != current["recommendation"]
-        )
+        current["recommendation_changed"] = previous["recommendation"] != current["recommendation"]
 
     latest_change = entries[-1] if len(entries) > 1 else None
     return {

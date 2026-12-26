@@ -79,10 +79,7 @@ HTTP_PAYMENT_REQUIRED = 402
 
 def not_in_plan(ticker: str) -> str:
     """What to tell a user who asked for a symbol the subscription excludes."""
-    return (
-        f"{ticker} is not covered by the current market data plan. "
-        "Trying again will not help."
-    )
+    return f"{ticker} is not covered by the current market data plan. Trying again will not help."
 
 
 # What a refusal is stored as. The sentinel itself cannot go through a JSON
@@ -192,7 +189,7 @@ def cache_key(endpoint: str, params: dict[str, Any]) -> str:
 def identify(url: str) -> tuple[str, str]:
     """Which provider and endpoint a URL belongs to, for the usage counters."""
     if url.startswith(FMP_BASE_URL + "/"):
-        return "fmp", url[len(FMP_BASE_URL) + 1:]
+        return "fmp", url[len(FMP_BASE_URL) + 1 :]
     parsed = httpx.URL(url)
     provider = "newsapi" if parsed.host.endswith("newsapi.org") else parsed.host
     return provider, parsed.path.strip("/")
@@ -258,7 +255,9 @@ class MarketDataClient:
                     USAGE.add(provider, endpoint, "restricted")
                     logger.warning(
                         "%s: not included in the current provider plan (HTTP %d: %s)",
-                        label, status_code, head[:120],
+                        label,
+                        status_code,
+                        head[:120],
                     )
                     return PLAN_RESTRICTED
                 USAGE.add(provider, endpoint, "throttled" if status_code == 429 else "errors")
@@ -266,7 +265,7 @@ class MarketDataClient:
                 if not retryable or attempt == MAX_RETRIES - 1:
                     logger.error("%s: HTTP %d (giving up)", label, status_code)
                     return None
-                delay = BACKOFF_BASE_SECONDS * (2 ** attempt)
+                delay = BACKOFF_BASE_SECONDS * (2**attempt)
                 logger.warning("%s: HTTP %d, retrying in %.1fs", label, status_code, delay)
                 time.sleep(delay)
             except httpx.RequestError as e:
@@ -274,7 +273,7 @@ class MarketDataClient:
                 if attempt == MAX_RETRIES - 1:
                     logger.error("%s: request failed (giving up): %s", label, e)
                     return None
-                delay = BACKOFF_BASE_SECONDS * (2 ** attempt)
+                delay = BACKOFF_BASE_SECONDS * (2**attempt)
                 logger.warning("%s: request error, retrying in %.1fs: %s", label, delay, e)
                 time.sleep(delay)
         return None
@@ -339,9 +338,7 @@ class MarketDataClient:
             # A pool thread starts with an empty context, where a premium
             # request would count as a free one. Each call needs its own copy:
             # one context cannot be entered by two threads at once.
-            futures = {
-                key: pool.submit(copy_context().run, call) for key, call in calls.items()
-            }
+            futures = {key: pool.submit(copy_context().run, call) for key, call in calls.items()}
             for key, future in futures.items():
                 try:
                     results[key] = future.result()

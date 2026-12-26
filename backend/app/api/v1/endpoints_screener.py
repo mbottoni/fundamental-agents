@@ -21,12 +21,20 @@ router = APIRouter()
 def screen_stocks(
     sector: Optional[str] = Query(None, description="Sector filter (e.g. Technology, Healthcare)"),
     industry: Optional[str] = Query(None, description="Industry filter"),
-    market_cap_min: Optional[float] = Query(None, alias="marketCapMin", description="Minimum market cap"),
-    market_cap_max: Optional[float] = Query(None, alias="marketCapMax", description="Maximum market cap"),
+    market_cap_min: Optional[float] = Query(
+        None, alias="marketCapMin", description="Minimum market cap"
+    ),
+    market_cap_max: Optional[float] = Query(
+        None, alias="marketCapMax", description="Maximum market cap"
+    ),
     price_min: Optional[float] = Query(None, alias="priceMin", description="Minimum price"),
     price_max: Optional[float] = Query(None, alias="priceMax", description="Maximum price"),
-    dividend_min: Optional[float] = Query(None, alias="dividendMin", description="Minimum dividend yield"),
-    volume_min: Optional[float] = Query(None, alias="volumeMin", description="Minimum average volume"),
+    dividend_min: Optional[float] = Query(
+        None, alias="dividendMin", description="Minimum dividend yield"
+    ),
+    volume_min: Optional[float] = Query(
+        None, alias="volumeMin", description="Minimum average volume"
+    ),
     beta_min: Optional[float] = Query(None, alias="betaMin"),
     beta_max: Optional[float] = Query(None, alias="betaMax"),
     country: Optional[str] = Query(None, description="Country (e.g. US, GB)"),
@@ -88,9 +96,17 @@ def screen_stocks(
 def list_sectors(current_user: models.User = Depends(get_current_user)):
     """Return available sectors for the screener filter."""
     return [
-        "Technology", "Healthcare", "Financial Services", "Consumer Cyclical",
-        "Industrials", "Communication Services", "Consumer Defensive",
-        "Energy", "Real Estate", "Utilities", "Basic Materials",
+        "Technology",
+        "Healthcare",
+        "Financial Services",
+        "Consumer Cyclical",
+        "Industrials",
+        "Communication Services",
+        "Consumer Defensive",
+        "Energy",
+        "Real Estate",
+        "Utilities",
+        "Basic Materials",
     ]
 
 

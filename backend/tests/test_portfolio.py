@@ -17,6 +17,7 @@ URL = "/api/v1/portfolio/"
 @pytest.fixture(autouse=True)
 def no_requests(monkeypatch):
     """Nothing here may ask a provider for anything."""
+
     def refuse(*args, **kwargs):
         raise AssertionError("a provider was asked for data")
 
@@ -57,7 +58,11 @@ class TestValue:
         assert get(client, auth_headers) == {
             "holdings": [],
             "summary": {
-                "counted": 0, "left_out": 0, "cost": None, "value": None, "gain": None,
+                "counted": 0,
+                "left_out": 0,
+                "cost": None,
+                "value": None,
+                "gain": None,
                 "gain_fraction": None,
             },
         }
@@ -72,7 +77,11 @@ class TestValue:
         assert coke["gain_fraction"] == pytest.approx(-1 / 6)
         assert (apple["weight"], coke["weight"]) == (0.75, 0.25)
         assert body["summary"] == {
-            "counted": 2, "left_out": 0, "cost": 1600, "value": 2000, "gain": 400,
+            "counted": 2,
+            "left_out": 0,
+            "cost": 1600,
+            "value": 2000,
+            "gain": 400,
             "gain_fraction": 0.25,
         }
 
@@ -167,13 +176,24 @@ class TestChanging:
         assert {name: body["holdings"][0][name] for name in cleared} == cleared
         assert body["summary"]["counted"] == 0
 
-    @pytest.mark.parametrize("changes", [
-        {"price": None}, {"priced_on": None}, {"price": 5}, {"priced_on": str(TODAY)},
-        {"price": 5, "priced_on": None}, {"price": None, "priced_on": str(TODAY)},
-        {"quantity": None}, {"cost_per_share": None}, {"quantity": 0},
-        {"opened_on": str(TODAY + timedelta(days=2))}, priced(5, OLD),
-        priced(5, TODAY + timedelta(days=2)), {"notes": "x" * 501},
-    ])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"price": None},
+            {"priced_on": None},
+            {"price": 5},
+            {"priced_on": str(TODAY)},
+            {"price": 5, "priced_on": None},
+            {"price": None, "priced_on": str(TODAY)},
+            {"quantity": None},
+            {"cost_per_share": None},
+            {"quantity": 0},
+            {"opened_on": str(TODAY + timedelta(days=2))},
+            priced(5, OLD),
+            priced(5, TODAY + timedelta(days=2)),
+            {"notes": "x" * 501},
+        ],
+    )
     def test_a_change_that_cannot_be_made_changes_nothing(
         self, client, auth_headers, holding, changes
     ):
@@ -193,11 +213,24 @@ class TestChanging:
 
 
 class TestAdding:
-    @pytest.mark.parametrize("bad", [
-        {"ticker": "TOOLONGTICKER"}, {"ticker": ""}, {"ticker": "A B"}, {"quantity": 0},
-        {"quantity": -1}, {"quantity": 1e10}, {"cost": -1}, {"cost": 1e8}, {"price": 5},
-        {"priced_on": str(TODAY)}, priced(0), priced(5, OLD), {"opened_on": "2026-06-03"},
-    ])
+    @pytest.mark.parametrize(
+        "bad",
+        [
+            {"ticker": "TOOLONGTICKER"},
+            {"ticker": ""},
+            {"ticker": "A B"},
+            {"quantity": 0},
+            {"quantity": -1},
+            {"quantity": 1e10},
+            {"cost": -1},
+            {"cost": 1e8},
+            {"price": 5},
+            {"priced_on": str(TODAY)},
+            priced(0),
+            priced(5, OLD),
+            {"opened_on": "2026-06-03"},
+        ],
+    )
     def test_what_cannot_be_a_holding_is_refused(self, client, auth_headers, db, bad):
         assert add(client, auth_headers, **bad).status_code == 422
         assert db.query(models.Holding).count() == 0
@@ -205,7 +238,8 @@ class TestAdding:
     @pytest.mark.parametrize("number", ["NaN", "Infinity", "1e999"])
     def test_numbers_must_be_finite(self, client, auth_headers, number):
         response = client.post(
-            URL, content=f'{{"ticker": "AAPL", "quantity": {number}, "cost_per_share": 1}}',
+            URL,
+            content=f'{{"ticker": "AAPL", "quantity": {number}, "cost_per_share": 1}}',
             headers={**auth_headers, "Content-Type": "application/json"},
         )
         assert response.status_code == 422

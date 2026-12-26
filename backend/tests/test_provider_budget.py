@@ -6,7 +6,6 @@ still be made. The usual ways to break it are a path to the provider that nobody
 limited, a premium request mistaken for a free one, and the reverse.
 """
 
-
 import httpx
 import pytest
 from fastapi.routing import APIRoute
@@ -59,9 +58,7 @@ def provider(monkeypatch) -> list[str]:
 
 def spend(db: Session, requests: int) -> None:
     """Record requests as spent, the way another process would have."""
-    provider_usage.store(
-        db, {("fmp", "quote"): {**dict.fromkeys(FIELDS, 0), "requests": requests}}
-    )
+    provider_usage.store(db, {("fmp", "quote"): {**dict.fromkeys(FIELDS, 0), "requests": requests}})
     BUDGET.refresh(provider_usage.requests_in_window(db))
 
 
@@ -166,10 +163,12 @@ class TestInteractiveEndpoints:
             text = inspect.getsource(module)
             if "fmp_get" in text:
                 spending.append(module_info.name)
+                # The whole call, which can be on several lines.
                 include = next(
-                    line for line in source.splitlines()
-                    if f"include_router({module_info.name}.router" in line
-                )
+                    call
+                    for call in source.split("include_router(")[1:]
+                    if call.lstrip().startswith(f"{module_info.name}.router")
+                ).split("\n)")[0]
                 assert "spends_quota" in include, f"{module_info.name} lacks note_premium"
         assert len(spending) >= 6
         assert main.spends_quota[0].dependency is note_premium
@@ -200,9 +199,7 @@ class TestKeepingTheTotalFresh:
         flusher = UsageFlusher(TestSessionLocal, UsageCounter())
         flusher.flush()
         assert BUDGET.used() == 0
-        provider_usage.store(
-            db, {("fmp", "quote"): {**dict.fromkeys(FIELDS, 0), "requests": 7}}
-        )
+        provider_usage.store(db, {("fmp", "quote"): {**dict.fromkeys(FIELDS, 0), "requests": 7}})
         flusher.flush()
         assert BUDGET.used() == 7
 

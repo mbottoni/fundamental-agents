@@ -145,7 +145,11 @@ def fake_smtp(monkeypatch):
     monkeypatch.setattr(FakeSmtp, "refuse", False)
     # try_gmail changes these. Setting them here puts them back afterwards.
     for name in (
-        "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "EMAILS_FROM_ADDRESS",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_USER",
+        "SMTP_PASSWORD",
+        "EMAILS_FROM_ADDRESS",
     ):
         monkeypatch.setattr(settings, name, getattr(settings, name))
     return FakeSmtp
@@ -164,9 +168,7 @@ def test_the_emailed_link_sets_a_new_password(client, test_user, smtp, fake_smtp
         "/api/v1/auth/reset-password", json={"token": token, "new_password": NEW_PASSWORD}
     )
     assert response.status_code == 200
-    login = client.post(
-        "/api/v1/auth/login", data={"username": ADDRESS, "password": NEW_PASSWORD}
-    )
+    login = client.post("/api/v1/auth/login", data={"username": ADDRESS, "password": NEW_PASSWORD})
     assert login.status_code == 200
 
 

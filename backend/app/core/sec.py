@@ -104,9 +104,7 @@ class SecClient:
                 raise SecUnavailable(f"{endpoint}: paused after a refusal")
             USAGE.add("sec", endpoint, "requests")
             try:
-                response = httpx.get(
-                    url, headers=headers, timeout=TIMEOUT, follow_redirects=False
-                )
+                response = httpx.get(url, headers=headers, timeout=TIMEOUT, follow_redirects=False)
             except httpx.RequestError as e:
                 USAGE.add("sec", endpoint, "errors")
                 problem = type(e).__name__

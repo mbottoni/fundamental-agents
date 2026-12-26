@@ -312,9 +312,7 @@ class RecommendationEngine:
         # a couple of upbeat headlines.
         factor.score = self._scale(compound, -0.35, 0.35)
         if compound is not None:
-            factor.drivers.append(
-                f"average sentiment {compound:+.2f} across {analyzed} articles"
-            )
+            factor.drivers.append(f"average sentiment {compound:+.2f} across {analyzed} articles")
 
     # ── aggregation ───────────────────────────────────────────
 
@@ -406,9 +404,7 @@ class RecommendationEngine:
 
     def _rationale(self, factors: list[Factor], composite: float) -> str:
         """Name the factors that actually moved the result."""
-        contributions = [
-            (f, f.score * f.weight) for f in factors if f.available
-        ]
+        contributions = [(f, f.score * f.weight) for f in factors if f.available]
         if not contributions:
             return "no factor had sufficient data to support a view"
 
@@ -419,12 +415,16 @@ class RecommendationEngine:
         if positive:
             parts.append(
                 "supported by "
-                + " and ".join(f"{self._describe(f.score)} {f.label.lower()}" for f, _ in positive[:2])
+                + " and ".join(
+                    f"{self._describe(f.score)} {f.label.lower()}" for f, _ in positive[:2]
+                )
             )
         if negative:
             parts.append(
                 "offset by "
-                + " and ".join(f"{self._describe(f.score)} {f.label.lower()}" for f, _ in negative[:2])
+                + " and ".join(
+                    f"{self._describe(f.score)} {f.label.lower()}" for f, _ in negative[:2]
+                )
             )
         if not parts:
             return "every factor scored close to neutral"
@@ -494,10 +494,15 @@ class RecommendationEngine:
 
         recommendation = self._classify(composite)
         recommendation, limit_note = self._apply_valuation_limit(
-            recommendation, by_key["valuation"],
+            recommendation,
+            by_key["valuation"],
         )
         confidence = self._confidence(
-            factors, composite, coverage, risk.get("risk_rating", "unknown"), earnings,
+            factors,
+            composite,
+            coverage,
+            risk.get("risk_rating", "unknown"),
+            earnings,
         )
         rationale = self._rationale(available, composite)
         if earnings.get("is_imminent") and earnings.get("days_until") is not None:
@@ -507,7 +512,10 @@ class RecommendationEngine:
 
         logger.info(
             "Recommendation: %s (score %.3f, confidence %d%%, coverage %.0f%%)%s",
-            recommendation, composite, confidence, coverage * 100,
+            recommendation,
+            composite,
+            confidence,
+            coverage * 100,
             f" [{limit_note}]" if limit_note else "",
         )
 

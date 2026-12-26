@@ -133,8 +133,16 @@ def test_the_report_still_gives_the_mood_when_there_are_articles():
 def test_the_written_summary_is_given_no_score(no_source):
     def given(sentiment: dict) -> dict:
         return NarrativeAgent(api_key="").build_payload(
-            ticker="AAPL", profile={}, assessment={}, metrics={}, valuation={},
-            risk={}, peers={}, earnings={}, sentiment=sentiment, current_price=None,
+            ticker="AAPL",
+            profile={},
+            assessment={},
+            metrics={},
+            valuation={},
+            risk={},
+            peers={},
+            earnings={},
+            sentiment=sentiment,
+            current_price=None,
         )["sentiment"]
 
     assert given(no_source) == {"score": None, "articles": 0}

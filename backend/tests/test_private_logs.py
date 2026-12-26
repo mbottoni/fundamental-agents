@@ -27,9 +27,7 @@ def production_log(monkeypatch, caplog):
 
 
 def register(client) -> int:
-    response = client.post(
-        "/api/v1/auth/register", json={"email": ADDRESS, "password": PASSWORD}
-    )
+    response = client.post("/api/v1/auth/register", json={"email": ADDRESS, "password": PASSWORD})
     assert response.status_code == 201
     return response.json()["id"]
 
@@ -58,9 +56,7 @@ def test_an_account_is_logged_by_its_id(client, db, production_log):
 
 def test_reaching_the_request_limit_does_not_log_who_did(client, monkeypatch, production_log):
     register(client)
-    login = client.post(
-        "/api/v1/auth/login", data={"username": ADDRESS, "password": PASSWORD}
-    )
+    login = client.post("/api/v1/auth/login", data={"username": ADDRESS, "password": PASSWORD})
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
     monkeypatch.setattr(rate_limit.limiter, "enabled", True)

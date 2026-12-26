@@ -51,9 +51,7 @@ def _view(holding: Holding, rated: Optional[EnteredPrice], today: date) -> Holdi
     )
 
 
-def build(
-    holdings: list[Holding], rated: dict[str, EnteredPrice], today: date
-) -> Portfolio:
+def build(holdings: list[Holding], rated: dict[str, EnteredPrice], today: date) -> Portfolio:
     views = [_view(holding, rated.get(holding.ticker), today) for holding in holdings]
     counted = [view for view in views if view.is_current]
     summary = PortfolioSummary(counted=len(counted), left_out=len(views) - len(counted))

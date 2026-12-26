@@ -62,7 +62,11 @@ def test_a_failure_that_is_tried_again_is_never_shown(db, job, seen, filings):  
 
 
 def test_an_error_nobody_expected_is_not_shown_either(
-    db, job, seen, filings, monkeypatch  # noqa: F811
+    db,
+    job,
+    seen,
+    filings,
+    monkeypatch,  # noqa: F811
 ):
     def fail(*args, **kwargs):
         raise KeyError("a bug")

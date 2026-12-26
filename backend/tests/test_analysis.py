@@ -32,7 +32,9 @@ class TestAnalysisEndpoints:
 
     def test_get_job_status(self, client: TestClient, auth_headers):
         create_resp = client.post(
-            "/api/v1/analysis/", json={"ticker": "GOOG"}, headers=auth_headers,
+            "/api/v1/analysis/",
+            json={"ticker": "GOOG"},
+            headers=auth_headers,
         )
         job_id = create_resp.json()["id"]
 

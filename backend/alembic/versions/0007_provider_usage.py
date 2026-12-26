@@ -25,10 +25,7 @@ def upgrade() -> None:
         sa.Column("hour", sa.DateTime(timezone=True), nullable=False),
         sa.Column("provider", sa.String(), nullable=False),
         sa.Column("endpoint", sa.String(), nullable=False),
-        *(
-            sa.Column(name, sa.Integer(), nullable=False, server_default="0")
-            for name in COUNTERS
-        ),
+        *(sa.Column(name, sa.Integer(), nullable=False, server_default="0") for name in COUNTERS),
         sa.PrimaryKeyConstraint("hour", "provider", "endpoint"),
     )
 
