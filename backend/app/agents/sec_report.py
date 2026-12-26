@@ -130,6 +130,98 @@ def _call_note(ticker: str, statements: Statements, today: date) -> str:
     )
 
 
+# A change smaller than this is not listed in What Changed: one percentage
+# point for a percentage, a tenth of the value for the others.
+POINT, TENTH = 0.01, 0.10
+
+# What Worth Checking looks for. Written out in the report, so that a reader
+# knows what was checked when nothing was found.
+CHECKS = (
+    "a loss, negative free cash flow, falling revenue, current assets below current "
+    "liabilities, interest coverage below 3x, debt over twice equity, negative equity, "
+    "and operating cash flow below 80% of net income"
+)
+
+
+def _changes(groups: dict[str, Any], before: dict[str, Any], year_end: str) -> str:
+    """Each profitability and health measure that moved, in words."""
+    lines, compared = [], 0
+    for heading, figures in MEASURES:
+        if heading == "Growth":
+            continue
+        for group, key, label, kind in figures:
+            now, then = groups[group].get(key), before[group].get(key)
+            if now is None or then is None:
+                continue
+            compared += 1
+            if kind == PERCENT:
+                if abs(now - then) < POINT:
+                    continue
+            elif then == 0 or abs(now - then) < TENTH * abs(then):
+                continue
+            way = "rose" if now > then else "fell"
+            lines.append(f"- {label} {way} from {_measure(then, kind)} to {_measure(now, kind)}.")
+    if not compared:
+        return "No measure could be compared: the figures needed were not found for both years."
+    if not lines:
+        return (
+            f"Of the {compared} measures that could be compared, none moved by much in the "
+            f"year ended {year_end}: none by a percentage point or more, and no ratio by a "
+            "tenth or more."
+        )
+    return (
+        f"In the year ended {year_end}, compared with the year before. Only changes of a "
+        "percentage point or more, or of a tenth or more for a ratio, are listed.\n\n"
+        + "\n".join(lines)
+    )
+
+
+def _checks(statements: Statements, groups: dict[str, Any], currency: Optional[str]) -> str:
+    """Facts from the newest year that a reader may want to look into."""
+    newest_income = statements.income_statement[0]
+    net = newest_income.get("netIncome")
+    fcf = statements.cash_flow[0].get("freeCashFlow") if statements.cash_flow else None
+    growth = groups["growth"].get("revenue_growth")
+    current = groups["liquidity"].get("current_ratio")
+    coverage = groups["leverage"].get("interest_coverage")
+    leverage = groups["leverage"].get("de_ratio")
+    cash = groups["cash_flow"].get("ocf_to_net_income")
+    found = []
+    if net is not None and net < 0:
+        found.append(f"It made a loss: net income was {_amount(net, currency)}.")
+    if fcf is not None and fcf < 0:
+        found.append(f"Free cash flow was negative: {_amount(fcf, currency)}.")
+    if growth is not None and growth < 0:
+        found.append(f"Revenue fell by {_measure(-growth, PERCENT)}.")
+    if current is not None and current < 1:
+        found.append(
+            f"Current liabilities were larger than current assets (current ratio {_measure(current, RATIO)})."
+        )
+    if coverage is not None and coverage < 3:
+        found.append(f"Operating income covered interest only {_measure(coverage, TIMES)}.")
+    if leverage is not None and leverage < 0:
+        found.append("Shareholders' equity was negative, so debt to equity means little.")
+    elif leverage is not None and leverage > 2:
+        found.append(f"Debt was over twice equity (debt to equity {_measure(leverage, RATIO)}).")
+    if cash is not None and net is not None and net > 0 and cash < 0.8:
+        found.append(
+            f"Operating cash flow was well below net income ({_measure(cash, TIMES)}), so less "
+            "of the profit came in as cash."
+        )
+    unknown = sum(value is None for value in (net, fcf, growth, current, coverage, leverage))
+    missing = (
+        f" Not everything could be checked: {unknown} of the figures they use were not found."
+        if unknown
+        else ""
+    )
+    if not found:
+        return f"Nothing that these checks look for was found in the newest year: {CHECKS}.{missing}"
+    return (
+        "\n".join(f"- {line}" for line in found)
+        + f"\n\nThese are facts to look into, not a verdict. The checks look for {CHECKS}.{missing}"
+    )
+
+
 def _business_section(business: rating.Rating) -> str:
     if business.label is None:
         lines = [f"**No rating.** {business.reason}"]
@@ -227,6 +319,8 @@ def build(
         "## Summary",
         summary,
         _call_note(ticker, statements, today),
+        "## Worth Checking",
+        _checks(statements, groups, currency),
         _business_section(business),
         _value_section(value, currency),
         "## Past Years",
@@ -238,6 +332,8 @@ def build(
             ],
         ),
     ]
+    if before is not None:
+        sections += ["## What Changed", _changes(groups, before, year_end)]
     for heading, figures in MEASURES:
         sections.append(f"## {heading}")
         if before is None:
