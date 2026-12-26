@@ -28,10 +28,10 @@ const MADE_BY: Record<string, PersonId> = {
 };
 
 const PROSE =
-  'prose max-w-none text-[#2b1b2e] prose-headings:text-[#2b1b2e] prose-a:text-[#2a4d8f] prose-strong:text-[#2b1b2e] prose-h2:mt-10 prose-h2:border-b-2 prose-h2:border-[#d8bd90] prose-h2:pb-2 prose-h2:scroll-mt-4 prose-h2:border-l-8 prose-h2:border-l-[#d98a4e] prose-h2:pl-3 prose-th:text-[#2b1b2e] prose-td:text-[#2b1b2e] prose-table:w-auto prose-table:min-w-[min(100%,36rem)] [&_td]:tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right';
+  'prose max-w-none text-[#2b1b2e] prose-headings:text-[#2b1b2e] prose-a:text-[#2a4d8f] prose-strong:text-[#2b1b2e] prose-h2:mt-10 prose-h2:border-b-2 prose-h2:border-[#d8bd90] prose-h2:pb-2 prose-h2:scroll-mt-4 prose-h2:border-l-8 prose-h2:border-l-[#d98a4e] prose-h2:pl-3 prose-th:text-[#2b1b2e] prose-td:text-[#2b1b2e] prose-table:w-auto prose-table:min-w-[min(100%,36rem)] prose-table:border-2 prose-table:border-[#d8bd90] prose-table:bg-white prose-thead:bg-[#f3dfb8] prose-th:px-3 prose-th:py-2 prose-td:px-3 [&_tbody_tr:nth-child(even)]:bg-[#fbf0d8] [&_td]:tabular-nums [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right';
 
 const LINK =
-  'text-[#2a4d8f] underline underline-offset-4 aria-[current=location]:font-bold aria-[current=location]:text-[#2b1b2e] aria-[current=location]:no-underline';
+  'text-[#2a4d8f] underline underline-offset-4 lg:block lg:border-l-4 lg:border-transparent lg:py-1 lg:pl-2 aria-[current=location]:font-bold aria-[current=location]:text-[#2b1b2e] aria-[current=location]:no-underline lg:aria-[current=location]:border-[#d98a4e] lg:aria-[current=location]:bg-[#f3dfb8]';
 
 /** The part of the report being read: the last one whose top has gone past near the top. */
 function useCurrentSection(ids: string[]): string | null {
@@ -69,7 +69,11 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
   const rest = cut === -1 ? '' : content.slice(cut);
   const byWhom = (title: string) =>
     isNew && MADE_BY[title] ? (
-      <p className="!-mt-2 text-sm text-[#66495a]">By the {PEOPLE[MADE_BY[title]].toLowerCase()}</p>
+      <p className="!-mt-2">
+        <span className="inline-block bg-[#f3dfb8] px-2 py-0.5 text-xs font-semibold text-[#66495a]">
+          By the {PEOPLE[MADE_BY[title]].toLowerCase()}
+        </span>
+      </p>
     ) : null;
   // A report has its own title, which names the page: only one may be its heading.
   const Title = report ? 'p' : 'h1';
@@ -117,7 +121,7 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
                     <p className="mb-2 hidden text-sm font-semibold text-[#66495a] lg:block">
                       In this report
                     </p>
-                    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm lg:flex-col">
+                    <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm lg:flex-col lg:gap-y-0">
                       {sections.map(({ id, title }) => (
                         <li key={id}>
                           <a
@@ -152,11 +156,11 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
                     </Message>
                   </div>
                 )}
-                {/* The charts are drawn for a dark page, so they get one: a screen. */}
+                {/* The charts are drawn for a dark page, so they get one: a screen in a frame. */}
                 {chartData && (
                   <div
                     id="charts"
-                    className="-mx-5 mb-8 scroll-mt-4 bg-gray-950 px-3 py-1 text-white sm:mx-0 sm:p-6 print:bg-white print:p-0"
+                    className="-mx-5 mb-8 scroll-mt-4 border-y-8 border-[#5a3a4f] bg-[#1d1420] px-3 py-1 text-white shadow-[inset_0_0_0_2px_#000] sm:mx-0 sm:border-8 sm:p-6 print:border-0 print:bg-white print:p-0 print:shadow-none"
                   >
                     <ReportCharts data={chartData} />
                   </div>
