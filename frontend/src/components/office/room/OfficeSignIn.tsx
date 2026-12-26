@@ -3,9 +3,15 @@
 import Link from 'next/link';
 import React from 'react';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
-import { useLoginForm, useRegisterForm } from '@/hooks/useSignInForms';
+import {
+  useForgotPasswordForm,
+  useLoginForm,
+  useRegisterForm,
+  useResetPasswordForm,
+  useVerifyEmail,
+} from '@/hooks/useSignInForms';
 import PixelText from '../art/PixelText';
-import { Button, Field, Kit, Message, Panel } from '../kit';
+import { Button, ButtonLink, Field, Kit, Message, Panel } from '../kit';
 
 /**
  * Signing in and creating an account in the office (#156). What they do is
@@ -153,6 +159,134 @@ export function OfficeRegister() {
           Sign in
         </Link>
       </p>
+    </Frame>
+  );
+}
+
+export function OfficeForgotPassword() {
+  const form = useForgotPasswordForm();
+  return (
+    <Frame title="Reset password">
+      {form.error && (
+        <div className="mb-5">
+          <Message kind="bad">{form.error}</Message>
+        </div>
+      )}
+      {form.sent ? (
+        <Message kind="good">
+          If an account exists with <strong>{form.email}</strong>, a reset link has been sent.
+        </Message>
+      ) : (
+        <form onSubmit={form.handleSubmit} className="space-y-5">
+          <p>Enter the email address of your account.</p>
+          <Field
+            label="Email"
+            type="email"
+            name="email"
+            autoComplete="email"
+            value={form.email}
+            onChange={(e) => form.setEmail(e.target.value)}
+            required
+            disabled={form.isSubmitting}
+          />
+          <Button type="submit" kind="primary" disabled={form.isSubmitting}>
+            {form.isSubmitting ? 'Sending...' : 'Send Reset Link'}
+          </Button>
+        </form>
+      )}
+      <p className="mt-6">
+        <Link href="/login" className={LINK}>
+          Back to login
+        </Link>
+      </p>
+    </Frame>
+  );
+}
+
+export function OfficeResetPassword() {
+  const form = useResetPasswordForm();
+  return (
+    <Frame title={form.success ? 'Password reset' : 'New password'}>
+      {form.error && (
+        <div className="mb-5">
+          <Message kind="bad">{form.error}</Message>
+        </div>
+      )}
+      {form.success ? (
+        <>
+          <Message kind="good">Your password has been reset successfully.</Message>
+          <div className="mt-6">
+            <ButtonLink href="/login" kind="primary">
+              Sign In
+            </ButtonLink>
+          </div>
+        </>
+      ) : !form.token ? (
+        <>
+          <Message kind="bad">Invalid or missing reset token.</Message>
+          <p className="mt-6">
+            <Link href="/forgot-password" className={LINK}>
+              Request a new reset link
+            </Link>
+          </p>
+        </>
+      ) : (
+        <form onSubmit={form.handleSubmit} className="space-y-5">
+          <Field
+            label="New Password"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            hint="At least 8 characters."
+            minLength={8}
+            value={form.password}
+            onChange={(e) => form.setPassword(e.target.value)}
+            required
+            disabled={form.isSubmitting}
+          />
+          <Field
+            label="Confirm Password"
+            type="password"
+            name="confirm-password"
+            autoComplete="new-password"
+            minLength={8}
+            value={form.confirm}
+            onChange={(e) => form.setConfirm(e.target.value)}
+            required
+            disabled={form.isSubmitting}
+          />
+          <Button type="submit" kind="primary" disabled={form.isSubmitting}>
+            {form.isSubmitting ? 'Resetting...' : 'Reset Password'}
+          </Button>
+        </form>
+      )}
+    </Frame>
+  );
+}
+
+export function OfficeVerifyEmail() {
+  const { status, message } = useVerifyEmail();
+  if (status === 'loading') {
+    return (
+      <Frame title="Email">
+        <p role="status">Verifying your email...</p>
+      </Frame>
+    );
+  }
+  return (
+    <Frame title={status === 'success' ? 'Email Verified!' : 'Verification Failed'}>
+      <Message kind={status === 'success' ? 'good' : 'bad'}>{message}</Message>
+      <div className="mt-6">
+        {status === 'success' ? (
+          <ButtonLink href="/office" kind="primary">
+            Go to the office
+          </ButtonLink>
+        ) : (
+          <Link href="/login" className={LINK}>
+            Back to login
+          </Link>
+        )}
+      </div>
     </Frame>
   );
 }
