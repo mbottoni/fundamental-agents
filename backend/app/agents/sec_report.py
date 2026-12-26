@@ -14,7 +14,7 @@ figure that was not found is shown as not available, never as 0.
 
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Any, Optional
 
@@ -193,6 +193,17 @@ def build(
     value = rating.estimate_value(statements, today)
     begin("figures")
     groups = rating.measure(statements)
+    # The same measures a year earlier, to show which way each is going. The
+    # rows are consecutive years, so the year before is the next row.
+    before = None
+    if len(statements.income_statement) > 1:
+        before_end = statements.income_statement[1]["date"]
+        before = rating.measure(replace(
+            statements,
+            income_statement=statements.income_statement[1:],
+            balance_sheet=statements.balance_sheet[1:],
+            cash_flow=statements.cash_flow[1:],
+        ))
     history = _history(statements)
     begin("report")
 
@@ -229,8 +240,14 @@ def build(
     ]
     for heading, figures in MEASURES:
         sections.append(f"## {heading}")
-        sections.append(_table(["Measure", "Newest year"], [
-            [label, _measure(groups[group].get(key), kind)]
+        if before is None:
+            sections.append(_table(["Measure", "Newest year"], [
+                [label, _measure(groups[group].get(key), kind)]
+                for group, key, label, kind in figures
+            ]))
+            continue
+        sections.append(_table(["Measure", f"Year ended {year_end}", f"Year ended {before_end}"], [
+            [label, _measure(groups[group].get(key), kind), _measure(before[group].get(key), kind)]
             for group, key, label, kind in figures
         ]))
     sections += [
