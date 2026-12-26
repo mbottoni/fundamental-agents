@@ -7,7 +7,6 @@ address there; and "held" meant only "registered it first", because nothing
 checked the address had been verified.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 

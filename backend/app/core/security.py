@@ -3,7 +3,6 @@ Security utilities: password hashing, JWT creation/verification,
 and token generation for password reset & email verification.
 """
 
-import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 

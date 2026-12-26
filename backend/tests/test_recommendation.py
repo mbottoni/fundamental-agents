@@ -143,7 +143,9 @@ class TestPeerRelativeValuation:
             **args, peers={"relative_valuation_score": 0.8, "peer_count": 5}
         )
 
-        factor = lambda r: next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+        def factor(r):
+            return next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+
         assert factor(with_discount) > factor(without)
 
     def test_a_premium_to_peers_lowers_the_valuation_factor(self):
@@ -161,7 +163,9 @@ class TestPeerRelativeValuation:
             **args, peers={"relative_valuation_score": -0.8, "peer_count": 5}
         )
 
-        factor = lambda r: next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+        def factor(r):
+            return next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+
         assert factor(with_premium) < factor(without)
 
     def test_a_high_multiple_in_a_high_multiple_sector_is_not_condemned(self):

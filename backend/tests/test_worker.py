@@ -17,7 +17,6 @@ from app import crud, models
 from app.agents.orchestrator import Failure
 from app.core.config import settings
 from app.schemas.analysis_job import AnalysisJobCreate
-from app.services import job_queue
 from app.worker import Worker
 
 

@@ -19,7 +19,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
-from app.core.config import settings
 from app.core.rate_limit import client_key, limiter
 from app.core.security import create_access_token, create_refresh_token
 
