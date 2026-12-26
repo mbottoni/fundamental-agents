@@ -196,7 +196,7 @@ test('a report from SEC filings shows losses, gaps and its currency as they are'
   api.expectNothingUnexpected();
 });
 
-for (const [path, ui] of [['/', 'office'], ['/', 'classic'], ['/pricing', null]] as const) {
+for (const [path, ui] of [['/', 'office'], ['/', 'classic'], ['/pricing', 'office'], ['/pricing', 'classic']] as const) {
   test(`${path}${ui ? ` in the ${ui}` : ''} promises only what a report has`, async ({ page }) => {
     await FakeApi.start(page);
     if (ui) await chooseInterface(page, ui);

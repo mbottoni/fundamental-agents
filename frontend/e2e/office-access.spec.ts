@@ -187,13 +187,11 @@ for (const [width, height] of [
           title: size('h1 svg'),
         };
       });
+    // With reduced motion, the site's own rule gives every change a very short
+    // transition, and each element has its own, so turn them off.
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
     const before = await sizes();
     await page.evaluate(() => document.documentElement.style.setProperty('font-size', '200%'));
-    // With reduced motion, the site's own rule gives every change a very short
-    // transition, so wait for it to end.
-    await expect
-      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-      .toBe('32px');
     const after = await sizes();
     expect(after.field).toBe(before.field * 2);
     // A title only shrinks to fit a narrow screen.
