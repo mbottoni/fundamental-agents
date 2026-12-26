@@ -179,7 +179,9 @@ class FinancialMetricsAgent:
         if operating_income is not None:
             # Approximate effective tax rate
             income_before_tax = self._get_latest(income, "incomeBeforeTax")
-            eff_tax = self._safe_divide(tax_expense, income_before_tax) if income_before_tax else 0.21
+            eff_tax = (
+                self._safe_divide(tax_expense, income_before_tax) if income_before_tax else 0.21
+            )
             nopat = operating_income * (1 - (eff_tax or 0.21))
         invested_capital = equity + net_debt if equity and net_debt is not None else None
         roic = self._safe_divide(nopat, invested_capital)
@@ -226,7 +228,9 @@ class FinancialMetricsAgent:
 
         return {
             "de_ratio": self._safe_divide(total_debt, equity),
-            "interest_coverage": self._safe_divide(operating_income, interest_expense) if interest_expense else None,
+            "interest_coverage": self._safe_divide(operating_income, interest_expense)
+            if interest_expense
+            else None,
         }
 
     # ── efficiency ────────────────────────────────────────────
@@ -271,9 +275,7 @@ class FinancialMetricsAgent:
         return {
             # This has no growth rate, but it is not unknown. It takes two
             # years: one loss by itself says nothing about growth.
-            "repeated_loss": (
-                None if now is None or before is None else now < 0 and before <= 0
-            ),
+            "repeated_loss": (None if now is None or before is None else now < 0 and before <= 0),
             "revenue_growth": self._growth_rate(
                 self._get_latest(income, "revenue"),
                 self._get_prev(income, "revenue"),
@@ -424,7 +426,10 @@ class FinancialMetricsAgent:
         metrics["growth"] = self._growth_metrics(income)
         metrics["cash_flow"] = self._cashflow_metrics(cash_flow, income, profile)
         metrics["dividends"] = self._dividend_metrics(
-            cash_flow, income, profile, dividend_history,
+            cash_flow,
+            income,
+            profile,
+            dividend_history,
         )
 
         ttm_applied = self._apply_ttm_overlay(metrics, ttm)
@@ -445,7 +450,9 @@ class FinancialMetricsAgent:
         computed = sum(1 for v in flat.values() if v is not None)
         logger.info(
             "Computed %d/%d financial metrics (%d from TTM data)",
-            computed, len(flat), len(ttm_applied),
+            computed,
+            len(flat),
+            len(ttm_applied),
         )
 
         return {

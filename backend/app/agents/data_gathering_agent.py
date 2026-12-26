@@ -85,7 +85,10 @@ class DataGatheringAgent:
     # ── HTTP ──────────────────────────────────────────────────
 
     def _fmp_get(
-        self, endpoint: str, params: Optional[dict[str, str]] = None, ttl: float = STATEMENT_TTL,
+        self,
+        endpoint: str,
+        params: Optional[dict[str, str]] = None,
+        ttl: float = STATEMENT_TTL,
     ) -> Any:
         """GET from the Financial Modeling Prep /stable API, via the cache."""
         return self.client.get(endpoint, params, ttl)
@@ -277,8 +280,7 @@ class DataGatheringAgent:
         if not isinstance(data, list):
             return []
         peers = [
-            p for p in data
-            if isinstance(p, dict) and p.get("symbol") and p["symbol"] != ticker
+            p for p in data if isinstance(p, dict) and p.get("symbol") and p["symbol"] != ticker
         ]
         return self.rank_peers(peers, company_market_cap)
 
@@ -410,7 +412,8 @@ class DataGatheringAgent:
         profile_response = self._fmp_get("profile", params, ttl=PROFILE_TTL)
         profile = (
             profile_response[0]
-            if isinstance(profile_response, list) and profile_response
+            if isinstance(profile_response, list)
+            and profile_response
             and isinstance(profile_response[0], dict)
             else None
         )
@@ -433,7 +436,9 @@ class DataGatheringAgent:
             "prices": lambda: self.get_stock_price_history(ticker),
             "benchmark_prices": self.get_benchmark_prices,
             "news": lambda: self.get_news(ticker, company_name),
-            "revenue_product": lambda: self._fmp_get("revenue-product-segmentation", segment_params),
+            "revenue_product": lambda: self._fmp_get(
+                "revenue-product-segmentation", segment_params
+            ),
             "revenue_geographic": lambda: self._fmp_get(
                 "revenue-geographic-segmentation", segment_params
             ),
@@ -442,7 +447,9 @@ class DataGatheringAgent:
             "earnings": lambda: self.get_earnings(ticker),
             "peers": lambda: self.get_peers(ticker, profile.get("marketCap")),
             "sector_valuation": lambda: self.get_sector_valuation(
-                profile.get("sector"), profile.get("industry"), profile.get("exchange"),
+                profile.get("sector"),
+                profile.get("industry"),
+                profile.get("exchange"),
             ),
         }
 
@@ -495,7 +502,9 @@ class DataGatheringAgent:
         """The payload for a ticker that was given up on before the fan-out."""
         logger.warning(
             "Data gathering for %s stopped before the fan-out: %s (profile %s)",
-            ticker, reason, "found" if profile else "missing",
+            ticker,
+            reason,
+            "found" if profile else "missing",
         )
         payload = self._payload(ticker, profile, {}, [], None)
         payload["unavailable"] = reason

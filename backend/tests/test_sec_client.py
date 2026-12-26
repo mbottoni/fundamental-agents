@@ -90,8 +90,13 @@ class TestContact:
 
     @pytest.mark.parametrize(
         "answer",
-        [(403, "blocked"), (500, "down"), (302, "moved"), (200, "<html>"),
-         httpx.ConnectError(f"cannot connect as {CONTACT}")],
+        [
+            (403, "blocked"),
+            (500, "down"),
+            (302, "moved"),
+            (200, "<html>"),
+            httpx.ConnectError(f"cannot connect as {CONTACT}"),
+        ],
     )
     def test_it_is_never_logged_or_put_in_an_error(self, fake, client, caplog, answer):
         fake.facts = [answer]

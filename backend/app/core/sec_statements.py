@@ -197,7 +197,9 @@ IFRS_DEBT: dict[str, Tags] = {"long_all": ("Borrowings",)}
 # and a bank's can leave out its bonds.
 IFRS_DEBT_CHECKS: Tags = ("BondsIssued", "NetDebt")
 IFRS_DEBT_PARTS: Tags = (
-    "LongtermBorrowings", "CurrentPortionOfLongtermBorrowings", "ShorttermBorrowings",
+    "LongtermBorrowings",
+    "CurrentPortionOfLongtermBorrowings",
+    "ShorttermBorrowings",
 )
 
 
@@ -215,24 +217,56 @@ class Standard:
 
 
 STANDARDS = (
-    Standard("us-gaap", US_GAAP_FLOWS, US_GAAP_PER_SHARE, US_GAAP_SHARES,
-             US_GAAP_BALANCES, US_GAAP_DEBT, US_GAAP_DEBT_CHECKS,
-             depreciation_parts=US_GAAP_DEPRECIATION_PARTS),
-    Standard("ifrs-full", IFRS_FLOWS, IFRS_PER_SHARE, IFRS_SHARES,
-             IFRS_BALANCES, IFRS_DEBT, IFRS_DEBT_CHECKS, IFRS_DEBT_PARTS),
+    Standard(
+        "us-gaap",
+        US_GAAP_FLOWS,
+        US_GAAP_PER_SHARE,
+        US_GAAP_SHARES,
+        US_GAAP_BALANCES,
+        US_GAAP_DEBT,
+        US_GAAP_DEBT_CHECKS,
+        depreciation_parts=US_GAAP_DEPRECIATION_PARTS,
+    ),
+    Standard(
+        "ifrs-full",
+        IFRS_FLOWS,
+        IFRS_PER_SHARE,
+        IFRS_SHARES,
+        IFRS_BALANCES,
+        IFRS_DEBT,
+        IFRS_DEBT_CHECKS,
+        IFRS_DEBT_PARTS,
+    ),
 )
 
 INCOME_FIELDS = (
-    "revenue", "costOfRevenue", "grossProfit", "operatingIncome", "incomeBeforeTax",
-    "incomeTaxExpense", "interestExpense", "netIncome", "depreciationAndAmortization", "ebitda",
-    "eps", "epsDiluted", "weightedAverageShsOut", "weightedAverageShsOutDil",
+    "revenue",
+    "costOfRevenue",
+    "grossProfit",
+    "operatingIncome",
+    "incomeBeforeTax",
+    "incomeTaxExpense",
+    "interestExpense",
+    "netIncome",
+    "depreciationAndAmortization",
+    "ebitda",
+    "eps",
+    "epsDiluted",
+    "weightedAverageShsOut",
+    "weightedAverageShsOutDil",
 )
 BALANCE_FIELDS = (
-    *US_GAAP_BALANCES, "cashAndShortTermInvestments", "totalDebt",
+    *US_GAAP_BALANCES,
+    "cashAndShortTermInvestments",
+    "totalDebt",
 )
 CASH_FLOW_FIELDS = (
-    "netIncome", "operatingCashFlow", "capitalExpenditure", "freeCashFlow",
-    "depreciationAndAmortization", "commonDividendsPaid",
+    "netIncome",
+    "operatingCashFlow",
+    "capitalExpenditure",
+    "freeCashFlow",
+    "depreciationAndAmortization",
+    "commonDividendsPaid",
 )
 # Without these a year says too little to be worth a row.
 REQUIRED = ("revenue", "netIncome")
@@ -531,20 +565,14 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         for name, tags in standard.debt.items()
     }
 
-    debt_checks = [
-        _annual_values(facts, tag, currency, flow=False) for tag in standard.debt_checks
-    ]
+    debt_checks = [_annual_values(facts, tag, currency, flow=False) for tag in standard.debt_checks]
 
-    debt_parts = [
-        _annual_values(facts, tag, currency, flow=False) for tag in standard.debt_parts
-    ]
+    debt_parts = [_annual_values(facts, tag, currency, flow=False) for tag in standard.debt_parts]
     depreciation_parts = [
         _annual_values(facts, tag, currency, flow=True) for tag in standard.depreciation_parts
     ]
 
-    ends = sorted(
-        set.intersection(*(set(series[name]) for name in REQUIRED)), reverse=True
-    )
+    ends = sorted(set.intersection(*(set(series[name]) for name in REQUIRED)), reverse=True)
     # If one of them goes on for longer, the newest years were not found, and
     # older ones must not pass for the newest. Morgan Stanley's stopped at 2014.
     if not ends or any(max(series[name]) > ends[0] for name in REQUIRED):

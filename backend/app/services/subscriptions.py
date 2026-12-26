@@ -215,9 +215,7 @@ def billing_pages(db: Session, user: User) -> list[BillingPage]:
     )
     pages: dict[Optional[str], BillingPage] = {}
     for row in rows:
-        page = pages.setdefault(
-            row.customer_id, BillingPage(subscription=row.id, subscriptions=[])
-        )
+        page = pages.setdefault(row.customer_id, BillingPage(subscription=row.id, subscriptions=[]))
         page.subscriptions.append(SubscriptionView(status=row.status, period_end=row.period_end))
 
     without_a_row = set(waiting) - {row.stripe_id for row in rows}
@@ -362,9 +360,7 @@ def _find_user(db: Session, event: dict, customer: str, subscription_id: str) ->
 
 
 def _save(db: Session, user_id: int, found: dict) -> None:
-    row = (
-        db.query(StripeSubscription).filter(StripeSubscription.stripe_id == found["id"]).first()
-    )
+    row = db.query(StripeSubscription).filter(StripeSubscription.stripe_id == found["id"]).first()
     if row is None:
         row = StripeSubscription(stripe_id=found["id"], user_id=user_id)
         db.add(row)

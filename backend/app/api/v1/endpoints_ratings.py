@@ -71,8 +71,10 @@ def _response(
         price = rating.rate_price(statements, entered.price, today)
         if value.reason is None:
             position = (
-                "below" if entered.price < value.low
-                else "above" if entered.price > value.high
+                "below"
+                if entered.price < value.low
+                else "above"
+                if entered.price > value.high
                 else "within"
             )
     return schemas.CompanyRating(
@@ -128,7 +130,11 @@ def save_price(
     """Save a share price in US dollars. Only you can see it, or the call it gives."""
     today = _today()
     # It can already be tomorrow where the user is.
-    if not today - timedelta(days=MAX_PRICE_AGE_DAYS) <= body.priced_on <= today + timedelta(days=1):
+    if (
+        not today - timedelta(days=MAX_PRICE_AGE_DAYS)
+        <= body.priced_on
+        <= today + timedelta(days=1)
+    ):
         raise HTTPException(
             status_code=422,
             detail=f"The price must be from the last {MAX_PRICE_AGE_DAYS} days.",

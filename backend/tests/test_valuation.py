@@ -80,9 +80,7 @@ class TestEquityBridge:
         assert with_cash["net_debt"] == 0
 
     def test_bridge_is_internally_consistent(self):
-        result = ValuationAgent().run(
-            build_raw_data(total_debt=250_000_000, cash=50_000_000)
-        )
+        result = ValuationAgent().run(build_raw_data(total_debt=250_000_000, cash=50_000_000))
         expected_equity = result["enterprise_value"] - result["net_debt"]
         assert result["equity_value"] == pytest.approx(expected_equity, rel=1e-6)
         assert result["dcf_intrinsic_value_per_share"] == pytest.approx(
@@ -205,12 +203,15 @@ class TestGuardRails:
         assert result["dcf_intrinsic_value_per_share"] is None
         assert "typical year" in result["error"]
 
-    @pytest.mark.parametrize("fcf, revenue", [
-        ([1e8, 1e8], [1e9] * 5),
-        ([1e8] * 5, [1e9, 1e9]),
-        ([1e8, 1e8, None, 1e8, 1e8], [1e9] * 5),  # a gap is not one year
-        ([1e8] * 5, [1e9, 1e9, 0.0, 1e9, 1e9]),
-    ])
+    @pytest.mark.parametrize(
+        "fcf, revenue",
+        [
+            ([1e8, 1e8], [1e9] * 5),
+            ([1e8] * 5, [1e9, 1e9]),
+            ([1e8, 1e8, None, 1e8, 1e8], [1e9] * 5),  # a gap is not one year
+            ([1e8] * 5, [1e9, 1e9, 0.0, 1e9, 1e9]),
+        ],
+    )
     def test_three_years_in_a_row_are_needed(self, fcf, revenue):
         result = ValuationAgent().run(build_raw_data(fcf=fcf, revenue=revenue))
         assert result["dcf_intrinsic_value_per_share"] is None
@@ -263,16 +264,24 @@ class TestOneUnusualYear:
         assert self.value(fcf) == usual
 
     def test_it_starts_from_newest_revenue_and_the_middle_margin(self):
-        result = ValuationAgent().run(build_raw_data(
-            fcf=[50e6, 200e6, 100e6], revenue=[2000e6, 1000e6, 1000e6]
-        ))
+        result = ValuationAgent().run(
+            build_raw_data(fcf=[50e6, 200e6, 100e6], revenue=[2000e6, 1000e6, 1000e6])
+        )
         assert result["base_fcff"] == pytest.approx(200e6)  # 10%, between 2.5% and 20%
         assert result["latest_fcff"] == pytest.approx(50e6)
 
-    @pytest.mark.parametrize("net_income, warned", [
-        (100e6, False), (51e6, False), (199e6, False),
-        (49e6, True), (201e6, True), (-5e6, True), (None, False),
-    ])
+    @pytest.mark.parametrize(
+        "net_income, warned",
+        [
+            (100e6, False),
+            (51e6, False),
+            (199e6, False),
+            (49e6, True),
+            (201e6, True),
+            (-5e6, True),
+            (None, False),
+        ],
+    )
     def test_a_value_far_from_earnings_has_a_warning(self, net_income, warned):
         data = build_raw_data()
         data["financials"]["income_statement"][0]["netIncome"] = net_income
@@ -296,7 +305,9 @@ class TestSensitivity:
 
         assert sensitivity["low"] <= value <= sensitivity["high"]
         assert len(sensitivity["grid"]) == len(sensitivity["wacc_values"])
-        assert all(len(row) == len(sensitivity["terminal_growth_values"]) for row in sensitivity["grid"])
+        assert all(
+            len(row) == len(sensitivity["terminal_growth_values"]) for row in sensitivity["grid"]
+        )
 
     def test_higher_wacc_lowers_value(self):
         agent = ValuationAgent()

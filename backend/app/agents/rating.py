@@ -112,15 +112,17 @@ _metrics = FinancialMetricsAgent()
 def measure(statements: Statements, price: Optional[float] = None) -> dict[str, Any]:
     shares = statements.income_statement[0].get("weightedAverageShsOutDil")
     market = {"marketCap": price * shares} if price and shares else {}
-    return _metrics.run({
-        "financials": {
-            "income_statement": statements.income_statement,
-            "balance_sheet": statements.balance_sheet,
-            "cash_flow": statements.cash_flow,
-        },
-        "prices": [{"close": price}] if price else [],
-        "profile": market,
-    })["groups"]
+    return _metrics.run(
+        {
+            "financials": {
+                "income_statement": statements.income_statement,
+                "balance_sheet": statements.balance_sheet,
+                "cash_flow": statements.cash_flow,
+            },
+            "prices": [{"close": price}] if price else [],
+            "profile": market,
+        }
+    )["groups"]
 
 
 def _typical_fcf(statements: Statements) -> tuple[Optional[float], bool]:
@@ -154,9 +156,7 @@ def unusable(statements: Optional[Statements], today: date) -> Optional[str]:
     return None
 
 
-def _weigh(
-    parts: dict[str, Optional[float]], weights: dict[str, float]
-) -> Optional[float]:
+def _weigh(parts: dict[str, Optional[float]], weights: dict[str, float]) -> Optional[float]:
     if sum(score is not None for score in parts.values()) < MIN_PARTS:
         return None
     return _engine._blend([(parts[name], weight) for name, weight in weights.items()])
@@ -194,9 +194,7 @@ def rate_business(statements: Optional[Statements], today: date) -> Rating:
     return Rating(label, score, None, parts, drivers)
 
 
-def rate_price(
-    statements: Optional[Statements], price: Optional[float], today: date
-) -> Rating:
+def rate_price(statements: Optional[Statements], price: Optional[float], today: date) -> Rating:
     """How a price in dollars compares with what the company earns."""
     reason = unusable(statements, today)
     if reason:
@@ -244,11 +242,14 @@ def rate_price(
 
 def dcf_input(statements: Statements) -> dict[str, Any]:
     """What `ValuationAgent` reads, with no market data."""
-    return {"profile": {}, "financials": {
-        "income_statement": statements.income_statement,
-        "balance_sheet": statements.balance_sheet,
-        "cash_flow": statements.cash_flow,
-    }}
+    return {
+        "profile": {},
+        "financials": {
+            "income_statement": statements.income_statement,
+            "balance_sheet": statements.balance_sheet,
+            "cash_flow": statements.cash_flow,
+        },
+    }
 
 
 def estimate_value(statements: Optional[Statements], today: date) -> EstimatedValue:

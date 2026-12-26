@@ -90,13 +90,16 @@ def test_a_change_ends_the_wait(client, auth_headers, db, job, monkeypatch, look
     assert took < 15
 
 
-@pytest.mark.parametrize("now, known", [
-    ("analyzing", "pending"),  # it changed before the request
-    ("pending", "analyzing"),  # a retry goes back to the queue
-    ("complete", "complete"),  # nothing more will change
-    ("failed", "failed"),
-    ("pending", "nonsense"),
-])
+@pytest.mark.parametrize(
+    "now, known",
+    [
+        ("analyzing", "pending"),  # it changed before the request
+        ("pending", "analyzing"),  # a retry goes back to the queue
+        ("complete", "complete"),  # nothing more will change
+        ("failed", "failed"),
+        ("pending", "nonsense"),
+    ],
+)
 def test_there_is_no_wait_when_there_is_nothing_to_wait_for(
     client, auth_headers, db, job, looks, now, known
 ):
@@ -121,9 +124,7 @@ def step_starts(db, job, monkeypatch, looks):
     monkeypatch.setattr(endpoints_analysis, "_own_job", look_then_start)
 
 
-def test_a_change_of_step_ends_the_wait(
-    client, auth_headers, job, monkeypatch, looks, step_starts
-):
+def test_a_change_of_step_ends_the_wait(client, auth_headers, job, monkeypatch, looks, step_starts):
     monkeypatch.setattr(endpoints_analysis, "MAX_WAIT_SECONDS", 30)
     response, took = ask(client, auth_headers, job, "analyzing", seen="0.0")
     answer = response.json()
@@ -172,9 +173,7 @@ def test_a_job_deleted_during_the_wait_is_not_found(client, auth_headers, db, jo
     assert ask(client, auth_headers, job, "pending")[0].status_code == 404
 
 
-def test_a_waiting_request_holds_no_database_connection(
-    client, auth_headers, job, monkeypatch
-):
+def test_a_waiting_request_holds_no_database_connection(client, auth_headers, job, monkeypatch):
     """Otherwise a few people watching would use up the pool."""
     from sqlalchemy import event
 
@@ -279,7 +278,8 @@ def test_a_real_server_stops_without_finishing_the_wait(tmp_path):
         account = {"email": "a@example.com", "password": "TestPass123"}
         httpx.post(f"{url}/api/v1/auth/register", json=account, timeout=30)
         login = httpx.post(
-            f"{url}/api/v1/auth/login", timeout=30,
+            f"{url}/api/v1/auth/login",
+            timeout=30,
             data={"username": account["email"], "password": account["password"]},
         )
         headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
@@ -290,9 +290,11 @@ def test_a_real_server_stops_without_finishing_the_wait(tmp_path):
         answers = []
 
         def wait():
-            answers.append(httpx.get(
-                f"{url}/api/v1/analysis/{job}?wait_while=pending", headers=headers, timeout=120
-            ))
+            answers.append(
+                httpx.get(
+                    f"{url}/api/v1/analysis/{job}?wait_while=pending", headers=headers, timeout=120
+                )
+            )
 
         waiting = threading.Thread(target=wait)
         waiting.start()

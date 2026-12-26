@@ -15,11 +15,7 @@ def get_holdings(db: Session, user_id: int) -> list[Holding]:
 
 def get_holding(db: Session, user_id: int, holding_id: int) -> Optional[Holding]:
     """The user's own holding, or None. Another user's looks like it does not exist."""
-    return (
-        db.query(Holding)
-        .filter(Holding.user_id == user_id, Holding.id == holding_id)
-        .first()
-    )
+    return db.query(Holding).filter(Holding.user_id == user_id, Holding.id == holding_id).first()
 
 
 def add_holding(db: Session, user_id: int, **values: Any) -> Optional[Holding]:

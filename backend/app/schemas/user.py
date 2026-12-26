@@ -38,6 +38,7 @@ class User(UserBase):
 
 # --- Password Reset / Email Verification ---
 
+
 class PasswordResetRequest(BaseModel):
     email: EmailStr
 

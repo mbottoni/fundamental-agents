@@ -84,9 +84,7 @@ class NarrativeAgent:
             try:
                 import anthropic
             except ImportError as e:  # pragma: no cover - dependency is installed
-                raise NarrativeUnavailable(
-                    "The anthropic package is not installed."
-                ) from e
+                raise NarrativeUnavailable("The anthropic package is not installed.") from e
             self._client = anthropic.Anthropic(api_key=self.api_key)
         return self._client
 
@@ -267,6 +265,8 @@ class NarrativeAgent:
 
         logger.info(
             "Narrative generated (%d chars, %d output tokens, model %s)",
-            len(text), response.usage.output_tokens, response.model,
+            len(text),
+            response.usage.output_tokens,
+            response.model,
         )
         return text

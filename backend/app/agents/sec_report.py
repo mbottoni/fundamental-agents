@@ -36,27 +36,36 @@ PERCENT, RATIO, TIMES = "percent", "ratio", "times"
 
 # Each table: its heading, then the group, key, name and kind of each figure.
 MEASURES = (
-    ("Profitability", (
-        ("profitability", "gross_margin", "Gross margin", PERCENT),
-        ("profitability", "operating_margin", "Operating margin", PERCENT),
-        ("profitability", "net_margin", "Net margin", PERCENT),
-        ("profitability", "roe", "Return on equity", PERCENT),
-        ("profitability", "roa", "Return on assets", PERCENT),
-        ("profitability", "roic", "Return on invested capital", PERCENT),
-    )),
-    ("Growth", (
-        ("growth", "revenue_growth", "Revenue, one year", PERCENT),
-        ("growth", "net_income_growth", "Net income, one year", PERCENT),
-        ("growth", "eps_growth", "Earnings per share, one year", PERCENT),
-        ("growth", "revenue_cagr_3y", "Revenue, yearly over three years", PERCENT),
-        ("growth", "net_income_cagr_3y", "Net income, yearly over three years", PERCENT),
-    )),
-    ("Financial Health", (
-        ("liquidity", "current_ratio", "Current ratio", RATIO),
-        ("leverage", "de_ratio", "Debt to equity", RATIO),
-        ("leverage", "interest_coverage", "Interest coverage", TIMES),
-        ("cash_flow", "ocf_to_net_income", "Operating cash flow to net income", TIMES),
-    )),
+    (
+        "Profitability",
+        (
+            ("profitability", "gross_margin", "Gross margin", PERCENT),
+            ("profitability", "operating_margin", "Operating margin", PERCENT),
+            ("profitability", "net_margin", "Net margin", PERCENT),
+            ("profitability", "roe", "Return on equity", PERCENT),
+            ("profitability", "roa", "Return on assets", PERCENT),
+            ("profitability", "roic", "Return on invested capital", PERCENT),
+        ),
+    ),
+    (
+        "Growth",
+        (
+            ("growth", "revenue_growth", "Revenue, one year", PERCENT),
+            ("growth", "net_income_growth", "Net income, one year", PERCENT),
+            ("growth", "eps_growth", "Earnings per share, one year", PERCENT),
+            ("growth", "revenue_cagr_3y", "Revenue, yearly over three years", PERCENT),
+            ("growth", "net_income_cagr_3y", "Net income, yearly over three years", PERCENT),
+        ),
+    ),
+    (
+        "Financial Health",
+        (
+            ("liquidity", "current_ratio", "Current ratio", RATIO),
+            ("leverage", "de_ratio", "Debt to equity", RATIO),
+            ("leverage", "interest_coverage", "Interest coverage", TIMES),
+            ("cash_flow", "ocf_to_net_income", "Operating cash flow to net income", TIMES),
+        ),
+    ),
 )
 
 
@@ -127,20 +136,25 @@ MARGINS = (
 
 def _margins(history: list[dict[str, Any]]) -> str:
     """Each year's margins, newest first. Not available without a revenue above zero."""
+
     def margin(year: dict[str, Any], key: str) -> str:
         revenue, part = year["revenue"], year[key]
         if revenue is None or revenue <= 0 or part is None:
             return NOT_AVAILABLE
         return _measure(part / revenue, PERCENT)
 
-    return "\n\n".join([
-        "Each as a share of that year's revenue, to show how they moved over the years.",
-        _table(
-            ["Year ended", *(label for _, label in MARGINS)],
-            [[year["year_end"], *(margin(year, key) for key, _ in MARGINS)]
-             for year in reversed(history)],
-        ),
-    ])
+    return "\n\n".join(
+        [
+            "Each as a share of that year's revenue, to show how they moved over the years.",
+            _table(
+                ["Year ended", *(label for _, label in MARGINS)],
+                [
+                    [year["year_end"], *(margin(year, key) for key, _ in MARGINS)]
+                    for year in reversed(history)
+                ],
+            ),
+        ]
+    )
 
 
 def _call_note(ticker: str, statements: Statements, today: date) -> str:
@@ -243,7 +257,10 @@ def _checks(
         else ""
     )
     if not found:
-        return f"Nothing that these checks look for was found in the newest year: {CHECKS}.{missing}", []
+        return (
+            f"Nothing that these checks look for was found in the newest year: {CHECKS}.{missing}",
+            [],
+        )
     return (
         "\n".join(f"- {line}" for line in found)
         + f"\n\nThese are facts to look into, not a verdict. The checks look for {CHECKS}.{missing}"
@@ -260,10 +277,19 @@ def _business_section(business: rating.Rating) -> str:
             f"{rating.STRONG:.2f} or more is strong, and below {rating.WEAK:.2f} is weak."
         ]
     if business.parts:
-        lines.append(_table(["Part", "Weight", "Score"], [
-            [rating.BUSINESS_LABELS[name], f"{rating.BUSINESS_WEIGHTS[name]:.0%}", _score(score)]
-            for name, score in business.parts.items()
-        ]))
+        lines.append(
+            _table(
+                ["Part", "Weight", "Score"],
+                [
+                    [
+                        rating.BUSINESS_LABELS[name],
+                        f"{rating.BUSINESS_WEIGHTS[name]:.0%}",
+                        _score(score),
+                    ]
+                    for name, score in business.parts.items()
+                ],
+            )
+        )
     if business.drivers:
         lines.append("Based on: " + ", ".join(business.drivers) + ".")
     return "\n\n".join(["## Business Rating", *lines])
@@ -318,12 +344,14 @@ def build(
     before = None
     if len(statements.income_statement) > 1:
         before_end = statements.income_statement[1]["date"]
-        before = rating.measure(replace(
-            statements,
-            income_statement=statements.income_statement[1:],
-            balance_sheet=statements.balance_sheet[1:],
-            cash_flow=statements.cash_flow[1:],
-        ))
+        before = rating.measure(
+            replace(
+                statements,
+                income_statement=statements.income_statement[1:],
+                balance_sheet=statements.balance_sheet[1:],
+                cash_flow=statements.cash_flow[1:],
+            )
+        )
     history = _history(statements)
     begin("report")
     checks_text, checks = _checks(statements, groups, currency)
@@ -368,15 +396,29 @@ def build(
     for heading, figures in MEASURES:
         sections.append(f"## {heading}")
         if before is None:
-            sections.append(_table(["Measure", "Newest year"], [
-                [label, _measure(groups[group].get(key), kind)]
-                for group, key, label, kind in figures
-            ]))
+            sections.append(
+                _table(
+                    ["Measure", "Newest year"],
+                    [
+                        [label, _measure(groups[group].get(key), kind)]
+                        for group, key, label, kind in figures
+                    ],
+                )
+            )
             continue
-        sections.append(_table(["Measure", f"Year ended {year_end}", f"Year ended {before_end}"], [
-            [label, _measure(groups[group].get(key), kind), _measure(before[group].get(key), kind)]
-            for group, key, label, kind in figures
-        ]))
+        sections.append(
+            _table(
+                ["Measure", f"Year ended {year_end}", f"Year ended {before_end}"],
+                [
+                    [
+                        label,
+                        _measure(groups[group].get(key), kind),
+                        _measure(before[group].get(key), kind),
+                    ]
+                    for group, key, label, kind in figures
+                ],
+            )
+        )
     sections += [
         "## About This Report",
         f"All the figures come from the company's annual reports to the SEC, and the newest "

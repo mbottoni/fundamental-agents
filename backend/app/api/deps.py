@@ -12,6 +12,7 @@ from app.core.security import decode_access_token, token_version
 
 reusable_oauth2 = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
+
 def premium_emails() -> set[str]:
     """The addresses configured to always have premium, lower-cased."""
     return {e.strip().lower() for e in settings.PREMIUM_EMAILS.split(",") if e.strip()}

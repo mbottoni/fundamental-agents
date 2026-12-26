@@ -91,9 +91,7 @@ class TestWritingIt:
         assert test_user["email"] not in file.read_text()
         assert oct(file.stat().st_mode & 0o777) == "0o600"
 
-    def test_it_is_on_the_disk_before_the_deletion_is_saved(
-        self, file, ask, user, monkeypatch
-    ):
+    def test_it_is_on_the_disk_before_the_deletion_is_saved(self, file, ask, user, monkeypatch):
         """After every delete, and just before the commit."""
         steps: list[str] = []
         real_sync = os.fsync
@@ -215,9 +213,7 @@ class TestWritingIt:
         assert "UNCONFIRMED" in text and key in text
         assert "DELETED ACCOUNTS THAT ARE BACK" not in text
 
-    def test_nothing_is_written_when_the_deletion_is_refused(
-        self, db, file, user
-    ):
+    def test_nothing_is_written_when_the_deletion_is_refused(self, db, file, user):
         with pytest.raises(deletion.AccountChanged):
             deletion.delete_account(db, user.id, "another", 0)
         db.rollback()
@@ -234,9 +230,7 @@ class TestWritingIt:
     def test_lines_added_at_once_are_all_kept(self, db, file):
         keys = [uuid.uuid4().hex for _ in range(40)]
         threads = [
-            threading.Thread(
-                target=deletion_record._append, args=(file, line("done", key))
-            )
+            threading.Thread(target=deletion_record._append, args=(file, line("done", key)))
             for key in keys
         ]
         [t.start() for t in threads]
@@ -256,8 +250,7 @@ class TestOpeningIt:
     def test_opening_it_at_once_still_opens_it_once(self, file):
         opened = {"state": "opened", "at": WHEN}
         threads = [
-            threading.Thread(target=deletion_record._append, args=(file, opened))
-            for _ in range(20)
+            threading.Thread(target=deletion_record._append, args=(file, opened)) for _ in range(20)
         ]
         [t.start() for t in threads]
         [t.join() for t in threads]
@@ -307,9 +300,7 @@ class TestTheCommand:
         assert "No account in the record exists" in text
         assert "WARNING" not in text
 
-    def test_only_accounts_in_the_record_are_listed_by_key(
-        self, client, db, file, command, user
-    ):
+    def test_only_accounts_in_the_record_are_listed_by_key(self, client, db, file, command, user):
         other = {"email": "other@example.com", "password": "OtherPass123"}
         assert client.post("/api/v1/auth/register", json=other).status_code == 201
         third = {**other, "email": "third@example.com"}

@@ -17,7 +17,6 @@ from app import crud, models
 from app.agents.orchestrator import Failure
 from app.core.config import settings
 from app.schemas.analysis_job import AnalysisJobCreate
-from app.services import job_queue
 from app.worker import Worker
 
 
@@ -122,9 +121,9 @@ class TestWorkerRunsJobs:
         finally:
             hold.set()
 
-        remaining = db.query(models.AnalysisJob).filter(
-            models.AnalysisJob.status == "pending"
-        ).count()
+        remaining = (
+            db.query(models.AnalysisJob).filter(models.AnalysisJob.status == "pending").count()
+        )
         assert remaining == 2, "the jobs it had no room for stay queued"
 
 
@@ -160,6 +159,7 @@ class TestWorkerHandlesFailure:
         Most pipeline failures are provider timeouts, which usually succeed on a
         second attempt.
         """
+
         class FailingOrchestrator:
             def __init__(self, ticker):
                 pass

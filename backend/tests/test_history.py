@@ -112,9 +112,7 @@ class TestTickerHistory:
         latest = client.get("/api/v1/history/AAPL", headers=auth_headers).json()
         assert latest["latest_change"]["recommendation_changed"] is False
 
-    def test_a_ticker_with_no_history_is_empty_not_an_error(
-        self, client: TestClient, auth_headers
-    ):
+    def test_a_ticker_with_no_history_is_empty_not_an_error(self, client: TestClient, auth_headers):
         body = client.get("/api/v1/history/NFLX", headers=auth_headers).json()
         assert body["snapshots"] == []
         assert body["latest_change"] is None

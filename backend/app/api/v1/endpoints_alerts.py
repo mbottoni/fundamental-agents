@@ -46,9 +46,7 @@ def list_alerts(
 
     alerts = query.order_by(Alert.created_at.desc()).limit(limit).all()
     unread = (
-        db.query(Alert)
-        .filter(Alert.user_id == current_user.id, Alert.read_at.is_(None))
-        .count()
+        db.query(Alert).filter(Alert.user_id == current_user.id, Alert.read_at.is_(None)).count()
     )
     return {"unread_count": unread, "alerts": [_serialise(a) for a in alerts]}
 

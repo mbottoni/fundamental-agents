@@ -48,16 +48,17 @@ class TestTickerValidation:
 
 
 class TestFailureReporting:
-    def test_failure_message_is_persisted_and_returned(
-        self, client: TestClient, auth_headers, db
-    ):
+    def test_failure_message_is_persisted_and_returned(self, client: TestClient, auth_headers, db):
         create_resp = client.post(
             "/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers
         )
         job_id = create_resp.json()["id"]
 
         crud.update_job_status(
-            db, job_id=job_id, status="failed", error_message="No company profile was returned.",
+            db,
+            job_id=job_id,
+            status="failed",
+            error_message="No company profile was returned.",
         )
 
         resp = client.get(f"/api/v1/analysis/{job_id}", headers=auth_headers)
@@ -194,9 +195,12 @@ class TestQuotaAccounting:
 
     def test_limit_still_applies_to_non_failed_jobs(self, client, auth_headers, db):
         for ticker in ("AAPL", "MSFT", "GOOG"):
-            assert client.post(
-                "/api/v1/analysis/", json={"ticker": ticker}, headers=auth_headers
-            ).status_code == 202
+            assert (
+                client.post(
+                    "/api/v1/analysis/", json={"ticker": ticker}, headers=auth_headers
+                ).status_code
+                == 202
+            )
 
         blocked = client.post("/api/v1/analysis/", json={"ticker": "AMZN"}, headers=auth_headers)
         assert blocked.status_code == 429
@@ -287,9 +291,12 @@ class TestAnalysisReuse:
         for _ in range(3):
             client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers)
 
-        assert client.post(
-            "/api/v1/analysis/", json={"ticker": "MSFT"}, headers=auth_headers
-        ).status_code == 202
+        assert (
+            client.post(
+                "/api/v1/analysis/", json={"ticker": "MSFT"}, headers=auth_headers
+            ).status_code
+            == 202
+        )
 
 
 class TestInterruptedJobRecovery:

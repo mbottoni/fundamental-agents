@@ -161,9 +161,7 @@ def test_it_has_no_secrets(client, db, test_user, users):
         assert name not in text
 
 
-def test_it_is_a_private_download_and_nothing_private_is_logged(
-    client, test_user, users, caplog
-):
+def test_it_is_a_private_download_and_nothing_private_is_logged(client, test_user, users, caplog):
     tokens = sign_in(client, **test_user)
     with caplog.at_level(logging.DEBUG, logger="stock_analyzer"):
         response = download(client, tokens)
@@ -212,7 +210,11 @@ def test_it_is_always_valid_json(client, db, test_user):
         db.add(Report(job_id=job.id, content='"Quotes"\n  日本', chart_data=chart))
     db.add(
         Alert(
-            user_id=user.id, ticker="KO", kind="x", message="</script>", triggered_value=float("inf")
+            user_id=user.id,
+            ticker="KO",
+            kind="x",
+            message="</script>",
+            triggered_value=float("inf"),
         )
     )
     db.commit()
@@ -229,9 +231,7 @@ def test_it_is_always_valid_json(client, db, test_user):
     assert data["alerts"][0]["triggered_value"] is None
 
 
-def test_an_error_part_of_the_way_through_is_not_a_download(
-    client, test_user, users, monkeypatch
-):
+def test_an_error_part_of_the_way_through_is_not_a_download(client, test_user, users, monkeypatch):
     """Half a file would look like all of it."""
     files = []
     make = tempfile.TemporaryFile
@@ -257,4 +257,3 @@ def test_an_error_part_of_the_way_through_is_not_a_download(
     monkeypatch.setattr(export, "_entry", real)
     assert download(client, tokens).status_code == 200
     assert [f.closed for f in files] == [True, True]
-

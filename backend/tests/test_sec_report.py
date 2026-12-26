@@ -160,13 +160,17 @@ class TestWhatChanged:
 
 class TestWorthChecking:
     def test_it_names_a_loss_and_negative_free_cash_flow(self):
-        checks = section(build(valued(netIncome=-250 * M, freeCashFlow=-40 * M)).content, "Worth Checking")
+        checks = section(
+            build(valued(netIncome=-250 * M, freeCashFlow=-40 * M)).content, "Worth Checking"
+        )
         assert "- It made a loss: net income was -USD 250.00M." in checks
         assert "- Free cash flow was negative: -USD 40.00M." in checks
         assert "not a verdict" in checks
 
     def test_heavy_debt_and_thin_cover(self):
-        checks = section(build(valued(totalDebt=2_000 * M, interestExpense=100 * M)).content, "Worth Checking")
+        checks = section(
+            build(valued(totalDebt=2_000 * M, interestExpense=100 * M)).content, "Worth Checking"
+        )
         assert "Debt was over twice equity" in checks
         assert "covered interest only 1.50x" in checks
 
@@ -229,7 +233,10 @@ class TestOtherCurrencies:
 class TestPrivacy:
     def test_it_cannot_be_given_a_price(self):
         assert list(inspect.signature(sec_report.build).parameters) == [
-            "ticker", "statements", "today", "begin",
+            "ticker",
+            "statements",
+            "today",
+            "begin",
         ]
 
     def test_it_holds_no_price_and_no_call(self):
@@ -255,11 +262,15 @@ class TestPrivacy:
     def test_it_says_where_to_get_a_call(self):
         assert "[Ratings page](/rating/BRK-B)" in build(ticker="BRK-B").content
 
-
-    @pytest.mark.parametrize("changes", [
-        {"currency": "JPY"}, {"form": "20-F"}, {"end": "2014-12-31"},
-        {"totalCurrentAssets": None, "totalCurrentLiabilities": None},
-    ])
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"currency": "JPY"},
+            {"form": "20-F"},
+            {"end": "2014-12-31"},
+            {"totalCurrentAssets": None, "totalCurrentLiabilities": None},
+        ],
+    )
     def test_it_does_not_ask_for_a_price_that_would_be_refused(self, changes):
         found = valued(**changes)
         reason = rating.rate_price(found, None, TODAY).reason
@@ -284,12 +295,22 @@ class TestTheCompanysName:
         assert report.content.startswith("# AAPL (AAPL)")
         assert report.chart_data["company_name"] == "AAPL"
 
-    @pytest.mark.parametrize("name", [
-        "[click](https://example.com)", "![x](https://example.com/a.png)",
-        "<https://example.com>", "https://example.com", "www.example.com",
-        "A\n\n# A heading", "A | B", "**bold**", "<script>alert(1)</script>",
-        "a@example.com", "x" * 500,
-    ])
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "[click](https://example.com)",
+            "![x](https://example.com/a.png)",
+            "<https://example.com>",
+            "https://example.com",
+            "www.example.com",
+            "A\n\n# A heading",
+            "A | B",
+            "**bold**",
+            "<script>alert(1)</script>",
+            "a@example.com",
+            "x" * 500,
+        ],
+    )
     def test_it_cannot_add_anything_to_the_report(self, name):
         found = valued()
         found.name = name

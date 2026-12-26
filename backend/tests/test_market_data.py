@@ -188,7 +188,7 @@ class TestClient:
             return httpx.Response(
                 402,
                 text="Premium Query Parameter: 'Special Endpoint : This value set for "
-                     "'symbol' is not available under your current subscription",
+                "'symbol' is not available under your current subscription",
                 request=httpx.Request("GET", url),
             )
 

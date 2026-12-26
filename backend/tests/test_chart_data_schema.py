@@ -52,8 +52,14 @@ def price_history(sessions: int = 300) -> list[dict]:
 def segment_rows(newest: dict) -> list[dict]:
     """Two years, newest first, with the provider's fields (seen 2026-11-28)."""
     return [
-        {"symbol": "AAPL", "fiscalYear": year, "period": "FY", "reportedCurrency": "USD",
-         "date": f"{year}-09-26", "data": data}
+        {
+            "symbol": "AAPL",
+            "fiscalYear": year,
+            "period": "FY",
+            "reportedCurrency": "USD",
+            "date": f"{year}-09-26",
+            "data": data,
+        }
         for year, data in ((2026, newest), (2025, {"Last year": 1}))
     ]
 
@@ -66,8 +72,20 @@ def built_payload() -> dict:
         raw_data={
             "profile": {"companyName": "Apple Inc."},
             "prices": [
-                {"date": "2026-03-02", "close": 190.5, "high": 191.0, "low": 188.0, "volume": 5_000_000},
-                {"date": "2026-03-01", "close": 188.0, "high": 189.0, "low": 187.0, "volume": 4_000_000},
+                {
+                    "date": "2026-03-02",
+                    "close": 190.5,
+                    "high": 191.0,
+                    "low": 188.0,
+                    "volume": 5_000_000,
+                },
+                {
+                    "date": "2026-03-01",
+                    "close": 188.0,
+                    "high": 189.0,
+                    "low": 187.0,
+                    "volume": 4_000_000,
+                },
             ],
             "revenue_segments": {
                 "product": segment_rows({"iPhone": 200_000, "Mac": 40_000}),
@@ -78,12 +96,19 @@ def built_payload() -> dict:
         metrics={
             "groups": {
                 "profitability": {
-                    "gross_margin": 0.45, "operating_margin": 0.30, "net_margin": 0.25,
-                    "roe": 1.5, "roa": 0.28, "roic": 0.55,
+                    "gross_margin": 0.45,
+                    "operating_margin": 0.30,
+                    "net_margin": 0.25,
+                    "roe": 1.5,
+                    "roa": 0.28,
+                    "roic": 0.55,
                 },
                 "valuation": {
-                    "pe_ratio": 30.1, "pb_ratio": 45.0, "ps_ratio": 7.5,
-                    "ev_ebitda": 22.0, "peg_ratio": 2.4,
+                    "pe_ratio": 30.1,
+                    "pb_ratio": 45.0,
+                    "ps_ratio": 7.5,
+                    "ev_ebitda": 22.0,
+                    "peg_ratio": 2.4,
                 },
                 "growth": {"revenue_growth": 0.08, "net_income_growth": 0.11, "eps_growth": 0.13},
                 "liquidity": {"current_ratio": 1.1, "quick_ratio": 0.9},
@@ -205,8 +230,15 @@ class TestSchemaToleratesThinData:
     def test_a_minimal_payload_validates(self):
         orchestrator = Orchestrator("XYZ")
         payload = orchestrator._build_chart_data(
-            raw_data={}, metrics={}, technical={}, risk={}, sentiment={},
-            valuation={}, assessment={}, peers={}, earnings={},
+            raw_data={},
+            metrics={},
+            technical={},
+            risk={},
+            sentiment={},
+            valuation={},
+            assessment={},
+            peers={},
+            earnings={},
         )
         ChartData.model_validate(payload)
 
@@ -244,8 +276,15 @@ def test_revenue_segments_are_the_latest_years_and_nothing_else(built_payload):
 
 @pytest.mark.parametrize(
     "rows",
-    [None, [], {}, ["x"], [{"fiscalYear": 2026}], [{"fiscalYear": 2026, "data": None}],
-     [{"fiscalYear": 2026, "data": {"iPhone": None, "Mac": "n/a"}}]],
+    [
+        None,
+        [],
+        {},
+        ["x"],
+        [{"fiscalYear": 2026}],
+        [{"fiscalYear": 2026, "data": None}],
+        [{"fiscalYear": 2026, "data": {"iPhone": None, "Mac": "n/a"}}],
+    ],
 )
 def test_without_usable_segments_there_is_no_chart(rows):
     """No chart is better than a wrong one."""

@@ -204,14 +204,9 @@ def report(db: Session) -> tuple[list[str], bool]:
             "backup may have been restored, which can give every account a new key. Then these "
             "accounts could be back and NOT be listed below."
         )
-        lines += [
-            f"  {key}  {record.done.get(key) or record.started[key]}" for key in others
-        ]
+        lines += [f"  {key}  {record.done.get(key) or record.started[key]}" for key in others]
 
-    back = {
-        key
-        for (key,) in db.query(User.account_key).filter(User.account_key.in_(recorded))
-    }
+    back = {key for (key,) in db.query(User.account_key).filter(User.account_key.in_(recorded))}
     confirmed = sorted(back & set(record.done))
     unconfirmed = sorted(back - set(record.done))
     if confirmed:

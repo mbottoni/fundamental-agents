@@ -41,6 +41,7 @@ def _require_email_delivery() -> None:
 
 # ── Registration ──────────────────────────────────────────────
 
+
 def _invited(email: str) -> bool:
     allowlist = {e.strip().lower() for e in settings.REGISTRATION_ALLOWLIST.split(",") if e.strip()}
     return email.strip().lower() in allowlist
@@ -86,6 +87,7 @@ def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 # ── Login ─────────────────────────────────────────────────────
 
+
 def _tokens(user: models.User, version: int, session_id: str, turn: int) -> schemas.Token:
     """
     `version` is the one that was checked. Do not read it from `user` here:
@@ -122,6 +124,7 @@ def login(
 
 # ── Refresh Token ─────────────────────────────────────────────
 
+
 @router.post("/refresh", response_model=schemas.Token)
 def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
     """
@@ -136,14 +139,18 @@ def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_d
         if not email:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token.")
     except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid."
+        )
 
     user = crud.get_user_by_email(db, email=email)
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found.")
     version = security.token_version(payload)
     if version != user.token_version:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid."
+        )
 
     session_id = payload.get("sid")
     if not session_id:
@@ -151,11 +158,14 @@ def refresh_token(body: schemas.RefreshTokenRequest, db: Session = Depends(get_d
         return _start_session(db, user, version)
     turn = crud.renew_session(db, session_id, user.id, payload["turn"])
     if turn is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid.")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expired or invalid."
+        )
     return _tokens(user, version, session_id, turn)
 
 
 # ── Log Out ───────────────────────────────────────────────────
+
 
 @router.post("/log-out", status_code=status.HTTP_204_NO_CONTENT)
 def log_out(body: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
@@ -178,6 +188,7 @@ def log_out(body: schemas.RefreshTokenRequest, db: Session = Depends(get_db)):
 
 # ── Current User ──────────────────────────────────────────────
 
+
 @router.get("/me", response_model=schemas.User)
 def read_current_user(current_user: models.User = Depends(get_current_user)):
     """Return the currently authenticated user's profile."""
@@ -186,12 +197,15 @@ def read_current_user(current_user: models.User = Depends(get_current_user)):
 
 # ── Email Verification ────────────────────────────────────────
 
+
 @router.post("/verify-email")
 def verify_email(body: schemas.EmailVerifyRequest, db: Session = Depends(get_db)):
     """Verify a user's email with a signed token."""
     link = security.verify_timed_token(body.token, "email_verify")
     if not link:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired verification link.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired verification link."
+        )
 
     user = crud.verify_user_email(db, link["sub"])
     if not user:
@@ -213,6 +227,7 @@ def resend_verification(current_user: models.User = Depends(get_current_user)):
 
 
 # ── Password Reset ────────────────────────────────────────────
+
 
 @router.post("/forgot-password")
 def forgot_password(
@@ -261,6 +276,7 @@ def reset_password(body: schemas.PasswordResetConfirm, db: Session = Depends(get
 
 
 # ── Account ───────────────────────────────────────────────────
+
 
 @router.post("/change-password", response_model=schemas.Token)
 def change_password(
@@ -382,9 +398,7 @@ def delete_account(
         ) from None
     except (stripe.StripeError, subscriptions.NotConfirmed) as e:
         db.rollback()
-        reason = (
-            subscriptions.describe(e) if isinstance(e, stripe.StripeError) else "not confirmed"
-        )
+        reason = subscriptions.describe(e) if isinstance(e, stripe.StripeError) else "not confirmed"
         logger.error("Account of user %d not deleted: %s", user_id, reason)
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,

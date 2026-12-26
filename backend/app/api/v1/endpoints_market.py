@@ -34,11 +34,14 @@ def _fmp(endpoint: str, params: dict | None = None) -> Any:
 
 # ── Market Movers ─────────────────────────────────────────────
 
+
 @router.get("/gainers")
 def top_gainers(current_user: models.User = Depends(get_current_user)):
     data = _fmp("biggest-gainers")
     if not data:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch gainers.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch gainers."
+        )
     return data[:20] if isinstance(data, list) else data
 
 
@@ -46,7 +49,9 @@ def top_gainers(current_user: models.User = Depends(get_current_user)):
 def top_losers(current_user: models.User = Depends(get_current_user)):
     data = _fmp("biggest-losers")
     if not data:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch losers.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch losers."
+        )
     return data[:20] if isinstance(data, list) else data
 
 
@@ -54,7 +59,9 @@ def top_losers(current_user: models.User = Depends(get_current_user)):
 def most_active(current_user: models.User = Depends(get_current_user)):
     data = _fmp("most-actives")
     if not data:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch active stocks.")
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch active stocks."
+        )
     return data[:20] if isinstance(data, list) else data
 
 
@@ -89,7 +96,9 @@ def sector_performance(current_user: models.User = Depends(get_current_user)):
         if sectors:
             return sectors
         day -= timedelta(days=1)
-    raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch sector performance.")
+    raise HTTPException(
+        status_code=status.HTTP_502_BAD_GATEWAY, detail="Could not fetch sector performance."
+    )
 
 
 # ── Curated Stock Lists (Themes) ─────────────────────────────
@@ -159,7 +168,9 @@ def get_stock_list_detail(list_id: str, current_user: models.User = Depends(get_
     """
     theme = STOCK_THEMES.get(list_id)
     if not theme:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"List '{list_id}' not found.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"List '{list_id}' not found."
+        )
 
     profiles = client.get_many(
         {
@@ -175,15 +186,17 @@ def get_stock_list_detail(list_id: str, current_user: models.User = Depends(get_
     for t in theme["tickers"]:
         found = profiles.get(t)
         p = found[0] if isinstance(found, list) and found else {}
-        stocks.append({
-            "ticker": t,
-            "name": p.get("companyName") or t,
-            "price": p.get("price"),
-            "change": p.get("change"),
-            "change_pct": p.get("changePercentage"),
-            "market_cap": p.get("marketCap"),
-            "volume": p.get("volume"),
-        })
+        stocks.append(
+            {
+                "ticker": t,
+                "name": p.get("companyName") or t,
+                "price": p.get("price"),
+                "change": p.get("change"),
+                "change_pct": p.get("changePercentage"),
+                "market_cap": p.get("marketCap"),
+                "volume": p.get("volume"),
+            }
+        )
 
     return {
         "id": list_id,

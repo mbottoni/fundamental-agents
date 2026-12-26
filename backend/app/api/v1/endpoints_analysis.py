@@ -93,7 +93,9 @@ def start_analysis(
         if recent is not None:
             logger.info(
                 "Reusing analysis job %d for %s (user %d)",
-                recent.id, request.ticker, current_user.id,
+                recent.id,
+                request.ticker,
+                current_user.id,
             )
             return recent
 
@@ -126,7 +128,10 @@ def start_analysis(
             )
             logger.info(
                 "Copied analysis job %d to job %d for %s (user %d) — no provider calls",
-                shared.id, job.id, request.ticker, current_user.id,
+                shared.id,
+                job.id,
+                request.ticker,
+                current_user.id,
             )
             return job
 

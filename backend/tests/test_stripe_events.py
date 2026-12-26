@@ -454,9 +454,7 @@ class TestWhoseItIs:
         assert subscriptions.unfinished(db, them) == []
         assert subscriptions.unfinished(db, two) == ["sub_1", "sub_2"]
 
-    def test_nobody_gets_premium_from_someone_elses(
-        self, client, deliver, made_up, db, subscribed
-    ):
+    def test_nobody_gets_premium_from_someone_elses(self, client, deliver, made_up, db, subscribed):
         """One that is better and newer, but belongs to another account."""
         other = {"email": "other@example.com", "password": "OtherPass123"}
         assert client.post("/api/v1/auth/register", json=other).status_code == 201
@@ -623,9 +621,7 @@ class TestIgnored:
         db.refresh(subscribed)
         assert subscribed.stripe_subscription_id == "sub_1"
 
-    def test_a_customer_who_belongs_to_someone_else(
-        self, client, deliver, db, made_up, subscribed
-    ):
+    def test_a_customer_who_belongs_to_someone_else(self, client, deliver, db, made_up, subscribed):
         other = {"email": "other@example.com", "password": "OtherPass123"}
         assert client.post("/api/v1/auth/register", json=other).status_code == 201
         them = crud.get_user_by_email(db, other["email"])

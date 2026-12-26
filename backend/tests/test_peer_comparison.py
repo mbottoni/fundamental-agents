@@ -11,8 +11,9 @@ import pytest
 from app.agents.peer_comparison_agent import PeerComparisonAgent
 
 
-def ratios(pe=None, pb=None, ps=None, p_fcf=None, net_margin=None,
-           operating_margin=None, de=None) -> dict:
+def ratios(
+    pe=None, pb=None, ps=None, p_fcf=None, net_margin=None, operating_margin=None, de=None
+) -> dict:
     """A TTM ratios payload shaped like FMP's."""
     return {
         "priceToEarningsRatioTTM": pe,
@@ -25,24 +26,42 @@ def ratios(pe=None, pb=None, ps=None, p_fcf=None, net_margin=None,
     }
 
 
-def raw_data(company: dict | None = None, peers: dict | None = None,
-             sector_valuation: dict | None = None) -> dict:
-    peers = peers if peers is not None else {
-        "AAA": ratios(pe=30, pb=8, ps=6, p_fcf=28, net_margin=0.20, operating_margin=0.25, de=0.6),
-        "BBB": ratios(pe=40, pb=10, ps=8, p_fcf=35, net_margin=0.25, operating_margin=0.30, de=0.9),
-        "CCC": ratios(pe=50, pb=12, ps=10, p_fcf=45, net_margin=0.30, operating_margin=0.35, de=1.2),
-    }
+def raw_data(
+    company: dict | None = None, peers: dict | None = None, sector_valuation: dict | None = None
+) -> dict:
+    peers = (
+        peers
+        if peers is not None
+        else {
+            "AAA": ratios(
+                pe=30, pb=8, ps=6, p_fcf=28, net_margin=0.20, operating_margin=0.25, de=0.6
+            ),
+            "BBB": ratios(
+                pe=40, pb=10, ps=8, p_fcf=35, net_margin=0.25, operating_margin=0.30, de=0.9
+            ),
+            "CCC": ratios(
+                pe=50, pb=12, ps=10, p_fcf=45, net_margin=0.30, operating_margin=0.35, de=1.2
+            ),
+        }
+    )
     return {
-        "ttm": {"ratios": company if company is not None else ratios(
-            pe=35, pb=9, ps=7, p_fcf=30, net_margin=0.22, operating_margin=0.28, de=0.8
-        )},
+        "ttm": {
+            "ratios": company
+            if company is not None
+            else ratios(pe=35, pb=9, ps=7, p_fcf=30, net_margin=0.22, operating_margin=0.28, de=0.8)
+        },
         "peers": {
             "companies": [{"symbol": s, "companyName": f"{s} Corp", "mktCap": 1e11} for s in peers],
             "ratios": peers,
         },
-        "sector_valuation": sector_valuation if sector_valuation is not None else {
-            "sector": "Technology", "industry": "Software",
-            "sector_pe": 46.6, "industry_pe": 35.0, "date": "2026-08-14",
+        "sector_valuation": sector_valuation
+        if sector_valuation is not None
+        else {
+            "sector": "Technology",
+            "industry": "Software",
+            "sector_pe": 46.6,
+            "industry_pe": 35.0,
+            "date": "2026-08-14",
         },
     }
 
@@ -55,7 +74,9 @@ class TestRelativePositioning:
     def test_median_is_used_not_the_mean(self):
         """One extreme peer should not define the benchmark."""
         peers = {
-            "AAA": ratios(pe=20), "BBB": ratios(pe=22), "CCC": ratios(pe=24),
+            "AAA": ratios(pe=20),
+            "BBB": ratios(pe=22),
+            "CCC": ratios(pe=24),
             "DDD": ratios(pe=500),
         }
         result = PeerComparisonAgent().run(raw_data(company=ratios(pe=23), peers=peers))
@@ -63,9 +84,14 @@ class TestRelativePositioning:
 
     def test_premium_and_discount_are_reported(self):
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=20), peers={
-                "AAA": ratios(pe=40), "BBB": ratios(pe=40), "CCC": ratios(pe=40),
-            })
+            raw_data(
+                company=ratios(pe=20),
+                peers={
+                    "AAA": ratios(pe=40),
+                    "BBB": ratios(pe=40),
+                    "CCC": ratios(pe=40),
+                },
+            )
         )
         pe = comparison(result, "pe_ratio")
         assert pe["premium_discount"] == pytest.approx(-0.5)
@@ -73,35 +99,47 @@ class TestRelativePositioning:
 
     def test_close_to_the_median_reads_as_in_line(self):
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=41), peers={
-                "AAA": ratios(pe=40), "BBB": ratios(pe=40), "CCC": ratios(pe=40),
-            })
+            raw_data(
+                company=ratios(pe=41),
+                peers={
+                    "AAA": ratios(pe=40),
+                    "BBB": ratios(pe=40),
+                    "CCC": ratios(pe=40),
+                },
+            )
         )
         assert comparison(result, "pe_ratio")["verdict"] == "in line with peers"
 
     def test_percentile_treats_cheap_as_better_for_multiples(self):
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=10), peers={
-                "AAA": ratios(pe=30), "BBB": ratios(pe=40), "CCC": ratios(pe=50),
-            })
+            raw_data(
+                company=ratios(pe=10),
+                peers={
+                    "AAA": ratios(pe=30),
+                    "BBB": ratios(pe=40),
+                    "CCC": ratios(pe=50),
+                },
+            )
         )
         assert comparison(result, "pe_ratio")["percentile"] == 100.0
 
     def test_percentile_treats_fat_as_better_for_margins(self):
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(net_margin=0.40), peers={
-                "AAA": ratios(net_margin=0.10), "BBB": ratios(net_margin=0.20),
-                "CCC": ratios(net_margin=0.30),
-            })
+            raw_data(
+                company=ratios(net_margin=0.40),
+                peers={
+                    "AAA": ratios(net_margin=0.10),
+                    "BBB": ratios(net_margin=0.20),
+                    "CCC": ratios(net_margin=0.30),
+                },
+            )
         )
         assert comparison(result, "net_margin")["percentile"] == 100.0
 
 
 class TestRelativeValuationScore:
     def test_cheaper_than_peers_scores_positive(self):
-        cheap = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=15, pb=4, ps=3, p_fcf=14))
-        )
+        cheap = PeerComparisonAgent().run(raw_data(company=ratios(pe=15, pb=4, ps=3, p_fcf=14)))
         assert cheap["relative_valuation_score"] > 0
 
     def test_more_expensive_than_peers_scores_negative(self):
@@ -116,18 +154,19 @@ class TestRelativeValuationScore:
         group trades at 40x.
         """
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=35, pb=9, ps=7, p_fcf=30), peers={
-                "AAA": ratios(pe=34, pb=9, ps=7, p_fcf=29),
-                "BBB": ratios(pe=36, pb=9, ps=7, p_fcf=31),
-                "CCC": ratios(pe=40, pb=10, ps=8, p_fcf=33),
-            })
+            raw_data(
+                company=ratios(pe=35, pb=9, ps=7, p_fcf=30),
+                peers={
+                    "AAA": ratios(pe=34, pb=9, ps=7, p_fcf=29),
+                    "BBB": ratios(pe=36, pb=9, ps=7, p_fcf=31),
+                    "CCC": ratios(pe=40, pb=10, ps=8, p_fcf=33),
+                },
+            )
         )
         assert abs(result["relative_valuation_score"]) < 0.2
 
     def test_score_is_bounded(self):
-        result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=1, pb=0.1, ps=0.1, p_fcf=1))
-        )
+        result = PeerComparisonAgent().run(raw_data(company=ratios(pe=1, pb=0.1, ps=0.1, p_fcf=1)))
         assert -1.0 <= result["relative_valuation_score"] <= 1.0
 
 
@@ -135,9 +174,14 @@ class TestDataQuality:
     def test_loss_making_peers_are_excluded_from_multiples(self):
         """A negative P/E means losses, not a cheap stock."""
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe=20), peers={
-                "AAA": ratios(pe=-15), "BBB": ratios(pe=30), "CCC": ratios(pe=40),
-            })
+            raw_data(
+                company=ratios(pe=20),
+                peers={
+                    "AAA": ratios(pe=-15),
+                    "BBB": ratios(pe=30),
+                    "CCC": ratios(pe=40),
+                },
+            )
         )
         assert comparison(result, "pe_ratio")["peer_median"] == 35.0
 
@@ -163,9 +207,14 @@ class TestDataQuality:
 
     def test_malformed_values_are_ignored(self):
         result = PeerComparisonAgent().run(
-            raw_data(company=ratios(pe="n/a"), peers={
-                "AAA": ratios(pe=None), "BBB": ratios(pe=30), "CCC": ratios(pe=40),
-            })
+            raw_data(
+                company=ratios(pe="n/a"),
+                peers={
+                    "AAA": ratios(pe=None),
+                    "BBB": ratios(pe=30),
+                    "CCC": ratios(pe=40),
+                },
+            )
         )
         assert comparison(result, "pe_ratio")["company"] is None
 
@@ -196,12 +245,14 @@ class TestSectorBenchmarks:
 
 class TestSummary:
     def test_summary_describes_the_stance(self):
-        cheap = PeerComparisonAgent().run(raw_data(company=ratios(
-            pe=15, pb=4, ps=3, p_fcf=14, operating_margin=0.40)))
+        cheap = PeerComparisonAgent().run(
+            raw_data(company=ratios(pe=15, pb=4, ps=3, p_fcf=14, operating_margin=0.40))
+        )
         assert "discount" in cheap["summary"]
 
-        expensive = PeerComparisonAgent().run(raw_data(company=ratios(
-            pe=90, pb=30, ps=25, p_fcf=80, operating_margin=0.10)))
+        expensive = PeerComparisonAgent().run(
+            raw_data(company=ratios(pe=90, pb=30, ps=25, p_fcf=80, operating_margin=0.10))
+        )
         assert "premium" in expensive["summary"]
 
     def test_summary_without_data_says_so(self):

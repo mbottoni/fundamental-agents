@@ -40,7 +40,9 @@ def alembic_config(url: Optional[str] = None) -> Config:
 
 
 def _known_revisions() -> set[str]:
-    return {script.revision for script in ScriptDirectory.from_config(alembic_config()).walk_revisions()}
+    return {
+        script.revision for script in ScriptDirectory.from_config(alembic_config()).walk_revisions()
+    }
 
 
 def head_revision() -> Optional[str]:

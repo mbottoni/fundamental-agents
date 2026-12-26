@@ -124,11 +124,7 @@ def fail_stale_jobs(db: Session, message: str) -> int:
     Analyses run as in-process background tasks, so a restart leaves them
     stranded in a non-terminal status and the frontend polls them forever.
     """
-    stale = (
-        db.query(AnalysisJob)
-        .filter(AnalysisJob.status.in_(IN_PROGRESS_STATUSES))
-        .all()
-    )
+    stale = db.query(AnalysisJob).filter(AnalysisJob.status.in_(IN_PROGRESS_STATUSES)).all()
     for job in stale:
         job.status = "failed"
         job.error_message = message

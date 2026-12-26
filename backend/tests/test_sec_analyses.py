@@ -128,9 +128,7 @@ class TestRunning:
 
 
 class TestReuse:
-    def test_another_users_older_report_is_not_copied(
-        self, client, auth_headers, db, other
-    ):
+    def test_another_users_older_report_is_not_copied(self, client, auth_headers, db, other):
         _completed_analysis(db, other.id, chart_data=OLD)
         assert start(client, auth_headers)["status"] == "pending"
         assert db.query(models.Report).count() == 1
@@ -140,9 +138,7 @@ class TestReuse:
         job = start(client, auth_headers)
         assert job["id"] != old.id and job["status"] == "pending"
 
-    def test_a_new_report_is_found_behind_a_later_older_one(
-        self, client, auth_headers, db, user
-    ):
+    def test_a_new_report_is_found_behind_a_later_older_one(self, client, auth_headers, db, user):
         """After a rollback, the latest report can be an older kind."""
         new = _completed_analysis(db, user.id)
         # Otherwise both are from the same second, and either could be later.

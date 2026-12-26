@@ -34,9 +34,7 @@ def later(db):
     """Makes every session look as if it was last renewed this long ago."""
 
     def change(ago: timedelta) -> None:
-        db.query(SignInSession).update(
-            {SignInSession.renewed_at: datetime.now(timezone.utc) - ago}
-        )
+        db.query(SignInSession).update({SignInSession.renewed_at: datetime.now(timezone.utc) - ago})
         db.commit()
 
     return change
@@ -65,18 +63,14 @@ def test_a_repeat_soon_after_works_and_changes_nothing(client, db, test_user, la
     renew(client, answers[-1])
 
 
-def test_the_time_allowed_is_from_the_last_refresh_not_the_one_before(
-    client, test_user, later
-):
+def test_the_time_allowed_is_from_the_last_refresh_not_the_one_before(client, test_user, later):
     tokens = sign_in(client, **test_user)
     later(timedelta(days=1))
     renew(client, tokens)
     renew(client, tokens)
 
 
-def test_one_used_again_later_ends_that_session_only(
-    client, db, test_user, later, caplog
-):
+def test_one_used_again_later_ends_that_session_only(client, db, test_user, later, caplog):
     stolen = sign_in(client, **test_user)
     elsewhere = sign_in(client, **test_user)
     newest = renew(client, stolen)

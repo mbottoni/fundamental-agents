@@ -21,9 +21,7 @@ def _register(client: TestClient, email: str) -> dict:
     """Create a user and return auth headers for them."""
     password = "TestPass123"
     client.post("/api/v1/auth/register", json={"email": email, "password": password})
-    resp = client.post(
-        "/api/v1/auth/login", data={"username": email, "password": password}
-    )
+    resp = client.post("/api/v1/auth/login", data={"username": email, "password": password})
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
@@ -102,9 +100,7 @@ class TestSharedReuse:
         """The whole point: ownership checks must pass for the new owner."""
         _completed_analysis(db, other_user.id)
 
-        job = client.post(
-            "/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers
-        ).json()
+        job = client.post("/api/v1/analysis/", json={"ticker": "AAPL"}, headers=auth_headers).json()
 
         resp = client.get(f"/api/v1/reports/{job['report_id']}", headers=auth_headers)
         assert resp.status_code == 200
@@ -271,13 +267,9 @@ class TestFreeTierInteraction:
         """
         from app.core.config import settings
 
-        for ticker in ["AAPL", "MSFT", "GOOG", "AMZN", "META"][
-            : settings.FREE_TIER_DAILY_ANALYSES
-        ]:
+        for ticker in ["AAPL", "MSFT", "GOOG", "AMZN", "META"][: settings.FREE_TIER_DAILY_ANALYSES]:
             _completed_analysis(db, other_user.id, ticker=ticker)
-            resp = client.post(
-                "/api/v1/analysis/", json={"ticker": ticker}, headers=auth_headers
-            )
+            resp = client.post("/api/v1/analysis/", json={"ticker": ticker}, headers=auth_headers)
             assert resp.status_code == 202
 
         _completed_analysis(db, other_user.id, ticker="NVDA")

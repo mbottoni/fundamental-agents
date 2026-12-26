@@ -136,13 +136,33 @@ def usage() -> int:
         print("Nothing recorded.")
         return 0
     line = "{:<9} {:<30} {:>8} {:>9} {:>10} {:>6} {:>10} {:>8}"
-    print(line.format("provider", "endpoint", "requests", "throttled", "restricted", "errors",
-                      "cache hits", "hit rate"))
+    print(
+        line.format(
+            "provider",
+            "endpoint",
+            "requests",
+            "throttled",
+            "restricted",
+            "errors",
+            "cache hits",
+            "hit rate",
+        )
+    )
     for row in rows:
         lookups = row["requests"] + row["cache_hits"]
         rate = f"{row['cache_hits'] / lookups:.0%}" if lookups else "-"
-        print(line.format(row["provider"], row["endpoint"], row["requests"], row["throttled"],
-                          row["restricted"], row["errors"], row["cache_hits"], rate))
+        print(
+            line.format(
+                row["provider"],
+                row["endpoint"],
+                row["requests"],
+                row["throttled"],
+                row["restricted"],
+                row["errors"],
+                row["cache_hits"],
+                rate,
+            )
+        )
     return 0
 
 
@@ -158,8 +178,10 @@ def sec_statements(ticker: str) -> int:
 
     print(f"{ticker.upper()}: {found.standard}, millions of {found.currency}. Source: SEC EDGAR")
     columns = (
-        ("revenue", found.income_statement), ("netIncome", found.income_statement),
-        ("totalDebt", found.balance_sheet), ("freeCashFlow", found.cash_flow),
+        ("revenue", found.income_statement),
+        ("netIncome", found.income_statement),
+        ("totalDebt", found.balance_sheet),
+        ("freeCashFlow", found.cash_flow),
     )
     print("{:<12}".format("year end") + "".join(f"{name:>16}" for name, _ in columns))
     for i, row in enumerate(found.income_statement):

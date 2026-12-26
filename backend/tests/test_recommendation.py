@@ -81,10 +81,21 @@ class TestMultiFactorBehaviour:
         engine = RecommendationEngine()
         result = engine.evaluate(
             metrics=metrics_payload(
-                pe=-5.0, roic=0.01, roe=0.01, operating_margin=0.0, net_margin=-0.05,
-                conversion=0.3, current_ratio=0.7, de_ratio=4.0, coverage=0.8,
-                revenue_growth=-0.15, net_income_growth=-0.40, eps_growth=-0.40,
-                fcf_yield=0.005, peg=None, ev_ebitda=None,
+                pe=-5.0,
+                roic=0.01,
+                roe=0.01,
+                operating_margin=0.0,
+                net_margin=-0.05,
+                conversion=0.3,
+                current_ratio=0.7,
+                de_ratio=4.0,
+                coverage=0.8,
+                revenue_growth=-0.15,
+                net_income_growth=-0.40,
+                eps_growth=-0.40,
+                fcf_yield=0.005,
+                peg=None,
+                ev_ebitda=None,
             ),
             valuation={"dcf_intrinsic_value_per_share": 200.0},
             technical=technical_payload(price=100.0, sma_200=130.0, sma_50=120.0, roc_60d=-25.0),
@@ -99,10 +110,21 @@ class TestMultiFactorBehaviour:
         engine = RecommendationEngine()
         result = engine.evaluate(
             metrics=metrics_payload(
-                pe=14.0, roic=0.25, roe=0.30, operating_margin=0.30, net_margin=0.22,
-                conversion=1.4, current_ratio=2.5, de_ratio=0.2, coverage=25.0,
-                revenue_growth=0.20, net_income_growth=0.25, eps_growth=0.25,
-                fcf_yield=0.07, peg=0.9, ev_ebitda=9.0,
+                pe=14.0,
+                roic=0.25,
+                roe=0.30,
+                operating_margin=0.30,
+                net_margin=0.22,
+                conversion=1.4,
+                current_ratio=2.5,
+                de_ratio=0.2,
+                coverage=25.0,
+                revenue_growth=0.20,
+                net_income_growth=0.25,
+                eps_growth=0.25,
+                fcf_yield=0.07,
+                peg=0.9,
+                ev_ebitda=9.0,
             ),
             valuation={"dcf_intrinsic_value_per_share": 105.0},
             technical=technical_payload(price=100.0, sma_200=88.0, sma_50=95.0, roc_60d=12.0),
@@ -143,7 +165,9 @@ class TestPeerRelativeValuation:
             **args, peers={"relative_valuation_score": 0.8, "peer_count": 5}
         )
 
-        factor = lambda r: next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+        def factor(r):
+            return next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+
         assert factor(with_discount) > factor(without)
 
     def test_a_premium_to_peers_lowers_the_valuation_factor(self):
@@ -161,7 +185,9 @@ class TestPeerRelativeValuation:
             **args, peers={"relative_valuation_score": -0.8, "peer_count": 5}
         )
 
-        factor = lambda r: next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+        def factor(r):
+            return next(f for f in r["factors"] if f["key"] == "valuation")["score"]
+
         assert factor(with_premium) < factor(without)
 
     def test_a_high_multiple_in_a_high_multiple_sector_is_not_condemned(self):
@@ -205,10 +231,21 @@ class TestValuationLimit:
         engine = RecommendationEngine()
         result = engine.evaluate(
             metrics=metrics_payload(
-                pe=60.0, peg=4.0, ev_ebitda=40.0, fcf_yield=0.005,
-                roic=0.40, roe=0.50, operating_margin=0.40, net_margin=0.35,
-                conversion=1.5, current_ratio=3.0, de_ratio=0.1, coverage=40.0,
-                revenue_growth=0.30, net_income_growth=0.35, eps_growth=0.35,
+                pe=60.0,
+                peg=4.0,
+                ev_ebitda=40.0,
+                fcf_yield=0.005,
+                roic=0.40,
+                roe=0.50,
+                operating_margin=0.40,
+                net_margin=0.35,
+                conversion=1.5,
+                current_ratio=3.0,
+                de_ratio=0.1,
+                coverage=40.0,
+                revenue_growth=0.30,
+                net_income_growth=0.35,
+                eps_growth=0.35,
             ),
             valuation={"dcf_intrinsic_value_per_share": 30.0},  # 70% overvalued
             technical=technical_payload(price=100.0, sma_200=80.0, sma_50=95.0, roc_60d=25.0),
@@ -223,11 +260,20 @@ class TestValuationLimit:
         engine = RecommendationEngine()
         valuation_factor_score = -0.3
         result = engine.evaluate(
-            metrics=metrics_payload(pe=32.0, peg=2.4, ev_ebitda=22.0, fcf_yield=0.02,
-                                    roic=0.30, roe=0.35, operating_margin=0.30,
-                                    net_margin=0.25, conversion=1.4,
-                                    revenue_growth=0.25, net_income_growth=0.30,
-                                    eps_growth=0.30),
+            metrics=metrics_payload(
+                pe=32.0,
+                peg=2.4,
+                ev_ebitda=22.0,
+                fcf_yield=0.02,
+                roic=0.30,
+                roe=0.35,
+                operating_margin=0.30,
+                net_margin=0.25,
+                conversion=1.4,
+                revenue_growth=0.25,
+                net_income_growth=0.30,
+                eps_growth=0.30,
+            ),
             valuation={"dcf_intrinsic_value_per_share": 88.0},
             technical=technical_payload(price=100.0, sma_200=85.0, roc_60d=20.0),
             risk={"risk_rating": "low"},
@@ -241,10 +287,21 @@ class TestValuationLimit:
         engine = RecommendationEngine()
         result = engine.evaluate(
             metrics=metrics_payload(
-                pe=6.0, peg=0.4, ev_ebitda=4.0, fcf_yield=0.15,
-                roic=0.02, roe=0.02, operating_margin=0.01, net_margin=0.005,
-                conversion=0.4, current_ratio=0.9, de_ratio=3.0, coverage=1.2,
-                revenue_growth=-0.20, net_income_growth=-0.45, eps_growth=-0.45,
+                pe=6.0,
+                peg=0.4,
+                ev_ebitda=4.0,
+                fcf_yield=0.15,
+                roic=0.02,
+                roe=0.02,
+                operating_margin=0.01,
+                net_margin=0.005,
+                conversion=0.4,
+                current_ratio=0.9,
+                de_ratio=3.0,
+                coverage=1.2,
+                revenue_growth=-0.20,
+                net_income_growth=-0.45,
+                eps_growth=-0.45,
             ),
             valuation={"dcf_intrinsic_value_per_share": 250.0},
             technical=technical_payload(price=100.0, sma_200=140.0, sma_50=125.0, roc_60d=-30.0),
@@ -257,8 +314,12 @@ class TestValuationLimit:
     def test_the_limit_does_not_apply_without_a_valuation_score(self):
         engine = RecommendationEngine()
         result = engine.evaluate(
-            metrics={"groups": {"profitability": {"roic": 0.40, "roe": 0.50},
-                                "growth": {"revenue_growth": 0.35}}},
+            metrics={
+                "groups": {
+                    "profitability": {"roic": 0.40, "roe": 0.50},
+                    "growth": {"revenue_growth": 0.35},
+                }
+            },
             valuation={},
             technical={},
             risk={"risk_rating": "low"},
@@ -277,10 +338,21 @@ class TestMissingData:
         engine = RecommendationEngine()
         result = engine.evaluate(
             metrics=metrics_payload(
-                pe=9.0, roic=0.28, roe=0.32, operating_margin=0.28, net_margin=0.20,
-                conversion=1.5, current_ratio=3.0, de_ratio=0.1, coverage=30.0,
-                revenue_growth=0.25, net_income_growth=0.30, eps_growth=0.30,
-                fcf_yield=0.09, peg=0.7, ev_ebitda=7.0,
+                pe=9.0,
+                roic=0.28,
+                roe=0.32,
+                operating_margin=0.28,
+                net_margin=0.20,
+                conversion=1.5,
+                current_ratio=3.0,
+                de_ratio=0.1,
+                coverage=30.0,
+                revenue_growth=0.25,
+                net_income_growth=0.30,
+                eps_growth=0.30,
+                fcf_yield=0.09,
+                peg=0.7,
+                ev_ebitda=7.0,
             ),
             valuation={"dcf_intrinsic_value_per_share": None, "error": "negative FCF"},
             technical=technical_payload(price=100.0, sma_200=85.0, sma_50=95.0, roc_60d=18.0),
@@ -348,7 +420,11 @@ class TestScoring:
         engine = RecommendationEngine()
         loss_making = engine.evaluate(
             metrics=metrics_payload(pe=-8.0, peg=None, ev_ebitda=None, fcf_yield=None),
-            valuation={}, technical={}, risk={}, sentiment={}, current_price=None,
+            valuation={},
+            technical={},
+            risk={},
+            sentiment={},
+            current_price=None,
         )
         factor = next(f for f in loss_making["factors"] if f["key"] == "valuation")
         assert factor["score"] < 0
@@ -405,8 +481,9 @@ class TestRationale:
     def test_rationale_names_contributing_factors(self):
         engine = RecommendationEngine()
         result = engine.evaluate(
-            metrics=metrics_payload(roic=0.30, roe=0.35, revenue_growth=-0.20,
-                                    net_income_growth=-0.30, eps_growth=-0.30),
+            metrics=metrics_payload(
+                roic=0.30, roe=0.35, revenue_growth=-0.20, net_income_growth=-0.30, eps_growth=-0.30
+            ),
             valuation={"dcf_intrinsic_value_per_share": 130.0},
             technical=technical_payload(),
             risk={"risk_rating": "moderate"},

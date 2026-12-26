@@ -23,6 +23,7 @@ from app.core.market_data import (
 logger = logging.getLogger("stock_analyzer.api.compare")
 router = APIRouter()
 
+
 def _fmp(endpoint: str, params: dict, ttl: float = TTL_PROFILE) -> Any:
     return fmp_get(endpoint, params, ttl=ttl)
 
@@ -110,12 +111,16 @@ def compare_stocks(
     t2 = ticker2.strip().upper()
 
     if t1 == t2:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Please provide two different tickers.")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Please provide two different tickers."
+        )
 
     data1 = _get_stock_data(t1)
     data2 = _get_stock_data(t2)
 
     if not data1.get("price") and not data2.get("price"):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Could not fetch data for either ticker.")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Could not fetch data for either ticker."
+        )
 
     return {"stock1": data1, "stock2": data2}

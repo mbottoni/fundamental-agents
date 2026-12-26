@@ -171,7 +171,9 @@ class ValuationAgent:
             # A nonsensical implied rate usually means the interest expense was
             # reported for a different scope than the debt balance.
             if cost_of_debt > 0.25 or cost_of_debt < 0:
-                warnings.append("Implied cost of debt out of range; used the risk‑free rate instead.")
+                warnings.append(
+                    "Implied cost of debt out of range; used the risk‑free rate instead."
+                )
                 cost_of_debt = self.risk_free_rate
             after_tax_cost_of_debt = cost_of_debt * (1 - effective_tax_rate)
 
@@ -179,10 +181,9 @@ class ValuationAgent:
             if total_capital <= 0:
                 return None, ["Total capital is zero or negative."]
 
-            wacc = (
-                (float(market_cap) / total_capital) * cost_of_equity
-                + (float(total_debt) / total_capital) * after_tax_cost_of_debt
-            )
+            wacc = (float(market_cap) / total_capital) * cost_of_equity + (
+                float(total_debt) / total_capital
+            ) * after_tax_cost_of_debt
 
             floor = max(self.MIN_WACC, self.perpetual_growth_rate + self.MIN_SPREAD_OVER_GROWTH)
             if wacc < floor:
@@ -241,8 +242,7 @@ class ValuationAgent:
 
         added = all(interest is not None for _, _, interest in years)
         fcff = [
-            fcf + (interest or 0.0) * (1 - tax_rate) if added else fcf
-            for fcf, _, interest in years
+            fcf + (interest or 0.0) * (1 - tax_rate) if added else fcf for fcf, _, interest in years
         ]
         return fcff, [revenue for _, revenue, _ in years], added
 
@@ -327,9 +327,7 @@ class ValuationAgent:
 
         projected = self._project(base_fcff, growth, terminal_growth)
 
-        pv_explicit = sum(
-            fcff / ((1 + wacc) ** (year + 1)) for year, fcff in enumerate(projected)
-        )
+        pv_explicit = sum(fcff / ((1 + wacc) ** (year + 1)) for year, fcff in enumerate(projected))
         terminal_value = projected[-1] * (1 + terminal_growth) / (wacc - terminal_growth)
         pv_terminal = terminal_value / ((1 + wacc) ** len(projected))
 
@@ -398,9 +396,7 @@ class ValuationAgent:
         total_debt = self._first(balance_sheet, "totalDebt")
         if total_debt is None:
             return self._unavailable(self.DEBT_UNKNOWN)
-        cash = self._first(
-            balance_sheet, "cashAndShortTermInvestments", "cashAndCashEquivalents"
-        )
+        cash = self._first(balance_sheet, "cashAndShortTermInvestments", "cashAndCashEquivalents")
         if cash is None:
             return self._unavailable(self.CASH_UNKNOWN)
 
@@ -476,16 +472,20 @@ class ValuationAgent:
 
         # FMP /stable removed sharesOutstanding from the profile; fall back to
         # the diluted share count on the latest income statement.
-        shares = (
-            profile.get("sharesOutstanding")
-            or self._first(income_statement, "weightedAverageShsOutDil", "weightedAverageShsOut")
+        shares = profile.get("sharesOutstanding") or self._first(
+            income_statement, "weightedAverageShsOutDil", "weightedAverageShsOut"
         )
         if not shares:
             return self._unavailable("Shares outstanding not available.", wacc=round(wacc, 4))
         shares = float(shares)
 
         value_per_share, terminal_share = self._value_per_share(
-            base_fcff, growth, wacc, self.perpetual_growth_rate, net_debt, shares,
+            base_fcff,
+            growth,
+            wacc,
+            self.perpetual_growth_rate,
+            net_debt,
+            shares,
         )
         if value_per_share is None:
             return self._unavailable(
@@ -509,7 +509,11 @@ class ValuationAgent:
 
         logger.info(
             "DCF valuation complete: %.2f per share (WACC %.2f%%, growth %.2f%%, range %s–%s)",
-            value_per_share, wacc * 100, growth * 100, sensitivity["low"], sensitivity["high"],
+            value_per_share,
+            wacc * 100,
+            growth * 100,
+            sensitivity["low"],
+            sensitivity["high"],
         )
 
         return {

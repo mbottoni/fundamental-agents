@@ -148,7 +148,9 @@ class TestBeta:
         stock = levered_to_market(market, 2.0)
 
         beta, source = agent.compute_beta(
-            price_series(stock), price_series(market), {"beta": 0.5},
+            price_series(stock),
+            price_series(market),
+            {"beta": 0.5},
         )
         assert beta == pytest.approx(2.0, abs=0.01)
         assert source == "regressed vs benchmark"
@@ -157,7 +159,9 @@ class TestBeta:
         agent = RiskAssessmentAgent()
         flat_market = price_series([100.0] * 300)
         beta, source = agent.compute_beta(
-            price_series(compounding_series(300, 0.001)), flat_market, {"beta": 0.9},
+            price_series(compounding_series(300, 0.001)),
+            flat_market,
+            {"beta": 0.9},
         )
         assert beta == 0.9
         assert source == "company profile"
@@ -194,8 +198,13 @@ class TestPayload:
         agent = RiskAssessmentAgent()
         result = agent.run({"prices": price_series(compounding_series(300, 0.0004))})
         for key in (
-            "risk_rating", "annual_volatility", "sharpe_ratio", "sortino_ratio",
-            "max_drawdown_pct", "beta", "var_historical_95",
+            "risk_rating",
+            "annual_volatility",
+            "sharpe_ratio",
+            "sortino_ratio",
+            "max_drawdown_pct",
+            "beta",
+            "var_historical_95",
         ):
             assert key in result
 

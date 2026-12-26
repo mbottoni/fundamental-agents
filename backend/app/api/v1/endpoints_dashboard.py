@@ -36,6 +36,7 @@ MAX_BATCH_SYMBOLS = 25
 
 # ── Quick Quote ───────────────────────────────────────────────
 
+
 @router.get("/quote/{ticker}")
 def get_quick_quote(
     ticker: str,
@@ -107,6 +108,7 @@ def get_batch_quotes(
 
 # ── Dashboard Stats ───────────────────────────────────────────
 
+
 @router.get("/stats")
 def get_dashboard_stats(
     db: Session = Depends(get_db),
@@ -120,7 +122,11 @@ def get_dashboard_stats(
 
     completed = [j for j in jobs if j.status == "complete"]
     failed = [j for j in jobs if j.status == "failed"]
-    pending = [j for j in jobs if j.status in ("pending", "gathering_data", "analyzing", "generating_report")]
+    pending = [
+        j
+        for j in jobs
+        if j.status in ("pending", "gathering_data", "analyzing", "generating_report")
+    ]
 
     # Unique tickers analyzed
     tickers_analyzed = list({j.ticker for j in completed})
@@ -144,6 +150,7 @@ def get_dashboard_stats(
 
 
 # ── Search ────────────────────────────────────────────────────
+
 
 @router.get("/search")
 def search_ticker(

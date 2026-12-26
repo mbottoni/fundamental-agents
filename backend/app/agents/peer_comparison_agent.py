@@ -121,9 +121,7 @@ class PeerComparisonAgent:
 
     # ── comparison building ───────────────────────────────────
 
-    def _compare(
-        self, company_ratios: dict, peer_ratios: dict[str, dict]
-    ) -> list[Comparison]:
+    def _compare(self, company_ratios: dict, peer_ratios: dict[str, dict]) -> list[Comparison]:
         comparisons: list[Comparison] = []
 
         for key, field, label, lower_is_better in self.METRICS:
@@ -246,7 +244,11 @@ class PeerComparisonAgent:
             stance = "trades broadly in line with its peer group"
 
         quality = next(
-            (c for c in comparisons if c.key == "operating_margin" and c.premium_discount is not None),
+            (
+                c
+                for c in comparisons
+                if c.key == "operating_margin" and c.premium_discount is not None
+            ),
             None,
         )
         if quality is not None:
@@ -321,6 +323,9 @@ class PeerComparisonAgent:
             logging.WARNING if score is None and listed else logging.INFO,
             "Peer comparison complete: %d of %d listed peers priced, %d comparable metrics, "
             "relative score %s",
-            len(peer_ratios), listed, len(complete), result["relative_valuation_score"],
+            len(peer_ratios),
+            listed,
+            len(complete),
+            result["relative_valuation_score"],
         )
         return result

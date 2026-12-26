@@ -18,9 +18,7 @@ class StripeEvent(Base, TableNameMixin, TimestampMixin):
     sent_at = Column(DateTime(timezone=True), nullable=False)
     customer_id = Column(String, nullable=True)
     subscription_id = Column(String, nullable=True)
-    user_id = Column(
-        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
-    )
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
     # The status that was saved, or "ignored".
     result = Column(String, nullable=True)
     # Empty until it has been dealt with, so that a failed one is tried again.

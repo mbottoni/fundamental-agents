@@ -39,23 +39,25 @@ def newest(tags: dict, statement="income_statement") -> dict:
 
 
 def test_rows_use_the_fields_the_agents_read():
-    found = build_statements(company({
-        **BASE,
-        "CostOfRevenue": [flow(60)],
-        "OperatingIncomeLoss": [flow(20)],
-        "DepreciationDepletionAndAmortization": [flow(5)],
-        "EarningsPerShareBasic": ("USD/shares", [flow(1.5)]),
-        "WeightedAverageNumberOfSharesOutstandingBasic": ("shares", [flow(7)]),
-        "StockholdersEquity": [balance(50)],
-        "CashAndCashEquivalentsAtCarryingValue": [balance(8)],
-        "MarketableSecuritiesCurrent": [balance(4)],
-        "NetCashProvidedByUsedInOperatingActivities": [flow(30)],
-        "PaymentsToAcquirePropertyPlantAndEquipment": [flow(12)],
-        "PaymentsOfDividends": [flow(3)],
-    }))
-    income, sheet, cash = (
-        found.income_statement[0], found.balance_sheet[0], found.cash_flow[0]
+    found = build_statements(
+        company(
+            {
+                **BASE,
+                "CostOfRevenue": [flow(60)],
+                "OperatingIncomeLoss": [flow(20)],
+                "DepreciationDepletionAndAmortization": [flow(5)],
+                "EarningsPerShareBasic": ("USD/shares", [flow(1.5)]),
+                "WeightedAverageNumberOfSharesOutstandingBasic": ("shares", [flow(7)]),
+                "StockholdersEquity": [balance(50)],
+                "CashAndCashEquivalentsAtCarryingValue": [balance(8)],
+                "MarketableSecuritiesCurrent": [balance(4)],
+                "NetCashProvidedByUsedInOperatingActivities": [flow(30)],
+                "PaymentsToAcquirePropertyPlantAndEquipment": [flow(12)],
+                "PaymentsOfDividends": [flow(3)],
+            }
+        )
     )
+    income, sheet, cash = (found.income_statement[0], found.balance_sheet[0], found.cash_flow[0])
     assert (found.standard, found.currency) == ("us-gaap", "USD")
     assert (income["date"], income["reportedCurrency"]) == (END, "USD")
     assert (income["grossProfit"], income["ebitda"], income["eps"]) == (40, 25, 1.5)
@@ -80,9 +82,17 @@ class TestMissingIsNotZero:
     @pytest.mark.parametrize(
         ("tags", "statement", "field"),
         [
-            ({"NetCashProvidedByUsedInOperatingActivities": [flow(30)]}, "cash_flow", "freeCashFlow"),
+            (
+                {"NetCashProvidedByUsedInOperatingActivities": [flow(30)]},
+                "cash_flow",
+                "freeCashFlow",
+            ),
             ({"OperatingIncomeLoss": [flow(20)]}, "income_statement", "ebitda"),
-            ({"OperatingIncomeLoss": [flow(20)], "Depreciation": [flow(5)]}, "income_statement", "ebitda"),
+            (
+                {"OperatingIncomeLoss": [flow(20)], "Depreciation": [flow(5)]},
+                "income_statement",
+                "ebitda",
+            ),
         ],
     )
     def test_nothing_is_worked_out_from_half_its_parts(self, tags, statement, field):
@@ -91,11 +101,15 @@ class TestMissingIsNotZero:
 
 class TestChoosingTheValue:
     def test_a_year_takes_its_own_tag_when_a_company_switches(self):
-        found = build_statements(company({
-            "SalesRevenueNet": [flow(80, PRIOR)],
-            "RevenueFromContractWithCustomerExcludingAssessedTax": [flow(100)],
-            "NetIncomeLoss": [flow(10), flow(8, PRIOR)],
-        }))
+        found = build_statements(
+            company(
+                {
+                    "SalesRevenueNet": [flow(80, PRIOR)],
+                    "RevenueFromContractWithCustomerExcludingAssessedTax": [flow(100)],
+                    "NetIncomeLoss": [flow(10), flow(8, PRIOR)],
+                }
+            )
+        )
         assert [r["revenue"] for r in found.income_statement] == [100, 80]
 
     def test_total_revenue_is_preferred_to_the_part_from_contracts(self):
@@ -116,15 +130,25 @@ class TestChoosingTheValue:
         ("start", "end"), [("2024-12-29", "2025-12-27"), ("2024-12-29", "2026-01-03")]
     )
     def test_years_of_52_and_53_weeks_count(self, start, end):
-        found = build_statements(company({
-            "Revenues": [flow(100, end, start)], "NetIncomeLoss": [flow(10, end, start)],
-        }))
+        found = build_statements(
+            company(
+                {
+                    "Revenues": [flow(100, end, start)],
+                    "NetIncomeLoss": [flow(10, end, start)],
+                }
+            )
+        )
         assert found.income_statement[0]["date"] == end
 
     def test_quarterly_reports_are_ignored(self):
-        found = build_statements(company({
-            "Revenues": [flow(100, form="10-Q")], "NetIncomeLoss": [flow(10, form="10-Q")],
-        }))
+        found = build_statements(
+            company(
+                {
+                    "Revenues": [flow(100, form="10-Q")],
+                    "NetIncomeLoss": [flow(10, form="10-Q")],
+                }
+            )
+        )
         assert found.income_statement == []
 
     def test_the_latest_filing_wins_in_any_order(self):
@@ -139,9 +163,12 @@ class TestChoosingTheValue:
 
     def test_newest_first_and_no_more_than_asked_for(self):
         years = [f"{y}-12-31" for y in range(2015, 2026)]
-        facts = company({
-            "Revenues": [flow(1, y) for y in years], "NetIncomeLoss": [flow(1, y) for y in years],
-        })
+        facts = company(
+            {
+                "Revenues": [flow(1, y) for y in years],
+                "NetIncomeLoss": [flow(1, y) for y in years],
+            }
+        )
         found = build_statements(facts, years=3)
         assert [r["date"] for r in found.income_statement] == years[:-4:-1]
         assert len(found.balance_sheet) == len(found.cash_flow) == 3
@@ -158,10 +185,14 @@ class TestRowsAreConsecutiveYears:
     @staticmethod
     def years(*ends, revenue_ends=None):
         starts = {end: f"{int(end[:4]) - 1}{end[4:]}" for end in ends}
-        return build_statements(company({
-            "Revenues": [flow(100, e, starts[e]) for e in (revenue_ends or ends)],
-            "NetIncomeLoss": [flow(10, e, starts[e]) for e in ends],
-        }))
+        return build_statements(
+            company(
+                {
+                    "Revenues": [flow(100, e, starts[e]) for e in (revenue_ends or ends)],
+                    "NetIncomeLoss": [flow(10, e, starts[e]) for e in ends],
+                }
+            )
+        )
 
     def test_old_years_do_not_pass_for_the_newest(self):
         """Morgan Stanley's revenue under the tags then read stopped at 2014."""
@@ -188,14 +219,18 @@ class TestPerShareFigures:
         ends = [f"{2025 - i}-12-31" for i in range(len(years))]
         shares = [flow(n, e) for (n, _), e in zip(years, ends) if n]
         eps = [flow(x, e) for (_, x), e in zip(years, ends)]
-        return build_statements(company({
-            "Revenues": [flow(1000, e) for e in ends],
-            "NetIncomeLoss": [flow(100, e) for e in ends],
-            "EarningsPerShareBasic": ("USD/shares", eps),
-            "EarningsPerShareDiluted": ("USD/shares", eps),
-            "WeightedAverageNumberOfSharesOutstandingBasic": ("shares", shares),
-            "WeightedAverageNumberOfDilutedSharesOutstanding": ("shares", shares),
-        })).income_statement
+        return build_statements(
+            company(
+                {
+                    "Revenues": [flow(1000, e) for e in ends],
+                    "NetIncomeLoss": [flow(100, e) for e in ends],
+                    "EarningsPerShareBasic": ("USD/shares", eps),
+                    "EarningsPerShareDiluted": ("USD/shares", eps),
+                    "WeightedAverageNumberOfSharesOutstandingBasic": ("shares", shares),
+                    "WeightedAverageNumberOfDilutedSharesOutstanding": ("shares", shares),
+                }
+            )
+        ).income_statement
 
     def kept(self, *years):
         return [bool(self.PER_SHARE & set(row)) for row in self.rows(*years)]
@@ -237,12 +272,15 @@ class TestGrossProfit:
         assert (row["grossProfit"], row["costOfRevenue"]) == (41, 60)
 
 
-@pytest.mark.parametrize("total, contracts, expected", [
-    (0, 4729, 4729),  # Flowserve, 2025
-    (0, 0, 0),
-    (0, None, 0),  # a company with nothing to sell yet
-    (4619, 6510, 4619),  # Antero, 2021: hedging losses are in the total
-])
+@pytest.mark.parametrize(
+    "total, contracts, expected",
+    [
+        (0, 4729, 4729),  # Flowserve, 2025
+        (0, 0, 0),
+        (0, None, 0),  # a company with nothing to sell yet
+        (4619, 6510, 4619),  # Antero, 2021: hedging losses are in the total
+    ],
+)
 def test_zero_revenue_is_used_only_when_nothing_contradicts_it(total, contracts, expected):
     tags = {"Revenues": [flow(total)], "NetIncomeLoss": [flow(10)]}
     if contracts is not None:
@@ -264,50 +302,70 @@ class TestDepreciation:
 
     def test_the_fullest_total_is_used(self):
         """Salesforce, 2026: the first tag covers its fixed assets only."""
-        row = newest({
-            **self.OPERATING,
-            self.DEPLETION: [flow(1200)], "DepreciationAndAmortization": [flow(3631)],
-        })
+        row = newest(
+            {
+                **self.OPERATING,
+                self.DEPLETION: [flow(1200)],
+                "DepreciationAndAmortization": [flow(3631)],
+            }
+        )
         assert row["depreciationAndAmortization"] == 3631
         assert row["ebitda"] == 8331 + 3631
 
     def test_it_is_chosen_for_each_year_separately(self):
-        rows = build_statements(company({
-            "Revenues": [flow(100), flow(90, PRIOR)],
-            "NetIncomeLoss": [flow(10), flow(9, PRIOR)],
-            self.DEPLETION: [flow(5), flow(8, PRIOR)],
-            "DepreciationAndAmortization": [flow(7), flow(6, PRIOR)],
-        })).income_statement
+        rows = build_statements(
+            company(
+                {
+                    "Revenues": [flow(100), flow(90, PRIOR)],
+                    "NetIncomeLoss": [flow(10), flow(9, PRIOR)],
+                    self.DEPLETION: [flow(5), flow(8, PRIOR)],
+                    "DepreciationAndAmortization": [flow(7), flow(6, PRIOR)],
+                }
+            )
+        ).income_statement
         assert [row["depreciationAndAmortization"] for row in rows] == [7, 8]
 
     def test_a_total_smaller_than_its_parts_is_unknown(self):
         """Marsh, 2025: the total is depreciation alone."""
-        row = newest({
-            **self.OPERATING, self.DEPLETION: [flow(361)],
-            "Depreciation": [flow(361)], "AmortizationOfIntangibleAssets": [flow(549)],
-        })
+        row = newest(
+            {
+                **self.OPERATING,
+                self.DEPLETION: [flow(361)],
+                "Depreciation": [flow(361)],
+                "AmortizationOfIntangibleAssets": [flow(549)],
+            }
+        )
         assert "depreciationAndAmortization" not in row and "ebitda" not in row
 
     @pytest.mark.parametrize("parts", [(60, 40), (60, 44), (30, 20)])
     def test_parts_up_to_the_total_or_slightly_over_are_fine(self, parts):
-        row = newest({
-            self.DEPLETION: [flow(100)],
-            "Depreciation": [flow(parts[0])], "AmortizationOfIntangibleAssets": [flow(parts[1])],
-        })
+        row = newest(
+            {
+                self.DEPLETION: [flow(100)],
+                "Depreciation": [flow(parts[0])],
+                "AmortizationOfIntangibleAssets": [flow(parts[1])],
+            }
+        )
         assert row["depreciationAndAmortization"] == 100
 
     def test_parts_are_not_added_up_to_make_a_total(self):
-        row = newest({
-            "Depreciation": [flow(60)], "AmortizationOfIntangibleAssets": [flow(40)],
-        })
+        row = newest(
+            {
+                "Depreciation": [flow(60)],
+                "AmortizationOfIntangibleAssets": [flow(40)],
+            }
+        )
         assert "depreciationAndAmortization" not in row
 
 
-@pytest.mark.parametrize("tag, field", [
-    ("InterestExpenseNonoperating", "interestExpense"),  # LKQ
-    ("CostOfRevenue", "costOfRevenue"),
-    ("DepreciationAndAmortization", "depreciationAndAmortization"),
-])
+@pytest.mark.parametrize(
+    "tag, field",
+    [
+        ("InterestExpenseNonoperating", "interestExpense"),  # LKQ
+        ("CostOfRevenue", "costOfRevenue"),
+        ("DepreciationAndAmortization", "depreciationAndAmortization"),
+    ],
+)
 def test_a_negative_cost_is_unknown_and_zero_is_kept(tag, field):
     row = newest({tag: [flow(-5)]})
     assert field not in row and "grossProfit" not in row and "ebitda" not in row
@@ -322,22 +380,32 @@ def test_boeings_tags_for_interest_and_inventory():
 
 def test_a_lenders_contract_revenue_is_not_its_total():
     """American Express: $41bn from contracts out of $72bn in 2025."""
-    row = build_statements(company({
-        "NetIncomeLoss": [flow(10)],
-        "RevenueFromContractWithCustomerExcludingAssessedTax": [flow(41)],
-        "RevenuesNetOfInterestExpense": [flow(72)],
-    })).income_statement[0]
+    row = build_statements(
+        company(
+            {
+                "NetIncomeLoss": [flow(10)],
+                "RevenueFromContractWithCustomerExcludingAssessedTax": [flow(41)],
+                "RevenuesNetOfInterestExpense": [flow(72)],
+            }
+        )
+    ).income_statement[0]
     assert row["revenue"] == 72
 
 
 class TestStandardAndCurrency:
     def test_the_standard_with_the_newest_year_is_used_in_its_currency(self):
         """Sony: US GAAP until 2021, IFRS since, and in yen."""
-        old = company({"Revenues": [flow(1, "2020-12-31")], "NetIncomeLoss": [flow(1, "2020-12-31")]})
+        old = company(
+            {"Revenues": [flow(1, "2020-12-31")], "NetIncomeLoss": [flow(1, "2020-12-31")]}
+        )
         new = company(
-            {"Revenue": [flow(900, form="20-F")], "ProfitLoss": [flow(90, form="20-F")],
-             "DilutedEarningsLossPerShare": ("JPY/shares", [flow(7, form="20-F")])},
-            unit="JPY", standard="ifrs-full",
+            {
+                "Revenue": [flow(900, form="20-F")],
+                "ProfitLoss": [flow(90, form="20-F")],
+                "DilutedEarningsLossPerShare": ("JPY/shares", [flow(7, form="20-F")]),
+            },
+            unit="JPY",
+            standard="ifrs-full",
         )
         found = build_statements({"facts": {**old["facts"], **new["facts"]}})
         assert (found.standard, found.currency) == ("ifrs-full", "JPY")
@@ -347,13 +415,21 @@ class TestStandardAndCurrency:
     @pytest.mark.parametrize("order", [("EUR", "USD"), ("USD", "EUR")])
     def test_a_dollar_translation_of_one_year_is_not_mixed_in(self, order):
         """Some foreign companies also give their latest year in dollars."""
+
         def both(euros, euros_prior, dollars):
             units = {"EUR": [flow(euros), flow(euros_prior, PRIOR)], "USD": [flow(dollars)]}
             return {"units": {unit: units[unit] for unit in order}}
 
-        found = build_statements({"facts": {"ifrs-full": {
-            "Revenue": both(100, 90, 117), "ProfitLoss": both(10, 9, 12),
-        }}})
+        found = build_statements(
+            {
+                "facts": {
+                    "ifrs-full": {
+                        "Revenue": both(100, 90, 117),
+                        "ProfitLoss": both(10, 9, 12),
+                    }
+                }
+            }
+        )
         assert found.currency == "EUR"
         assert [r["revenue"] for r in found.income_statement] == [100, 90]
 
@@ -399,8 +475,12 @@ class TestDebt:
 
     @pytest.mark.parametrize(
         "elsewhere",
-        ["DebtLongtermAndShorttermCombinedAmount", "DebtInstrumentCarryingAmount",
-         "SeniorNotes", "DebtCurrent"],
+        [
+            "DebtLongtermAndShorttermCombinedAmount",
+            "DebtInstrumentCarryingAmount",
+            "SeniorNotes",
+            "DebtCurrent",
+        ],
     )
     @pytest.mark.parametrize("reported", [0, 10])
     def test_a_total_contradicted_by_a_larger_figure_is_unknown(self, elsewhere, reported):
@@ -409,34 +489,57 @@ class TestDebt:
         assert "totalDebt" not in newest(tags, "balance_sheet")
 
     def test_oracle_2022(self):
-        sheet = newest({
-            "LongTermDebt": [balance(0)],
-            "LongTermNotesPayable": [balance(72_110)],
-            "DebtCurrent": [balance(3_749)],
-            "DebtInstrumentCarryingAmount": [balance(76_166)],
-            "DebtLongtermAndShorttermCombinedAmount": [balance(75_859)],
-        }, "balance_sheet")
+        sheet = newest(
+            {
+                "LongTermDebt": [balance(0)],
+                "LongTermNotesPayable": [balance(72_110)],
+                "DebtCurrent": [balance(3_749)],
+                "DebtInstrumentCarryingAmount": [balance(76_166)],
+                "DebtLongtermAndShorttermCombinedAmount": [balance(75_859)],
+            },
+            "balance_sheet",
+        )
         assert sheet["totalDebt"] == 75_859
 
-    @pytest.mark.parametrize("others, total", [
-        # Sony, 2025, in billions of yen: the short-term part is not in the total.
-        ({"LongtermBorrowings": 2067, "CurrentPortionOfLongtermBorrowings": 287,
-          "ShorttermBorrowings": 1844}, None),
-        # Without it, the parts add up to the total.
-        ({"LongtermBorrowings": 2067, "CurrentPortionOfLongtermBorrowings": 287}, 2354),
-        ({"BondsIssued": 4000}, None),
-        ({"BondsIssued": 664}, 2354),
-        ({}, 2354),
-    ])
+    @pytest.mark.parametrize(
+        "others, total",
+        [
+            # Sony, 2025, in billions of yen: the short-term part is not in the total.
+            (
+                {
+                    "LongtermBorrowings": 2067,
+                    "CurrentPortionOfLongtermBorrowings": 287,
+                    "ShorttermBorrowings": 1844,
+                },
+                None,
+            ),
+            # Without it, the parts add up to the total.
+            ({"LongtermBorrowings": 2067, "CurrentPortionOfLongtermBorrowings": 287}, 2354),
+            ({"BondsIssued": 4000}, None),
+            ({"BondsIssued": 664}, 2354),
+            ({}, 2354),
+        ],
+    )
     def test_ifrs_borrowings_are_checked_too(self, others, total):
-        sheet = build_statements(company({
-            "Revenue": [flow(100)], "ProfitLoss": [flow(10)], "Borrowings": [balance(2354)],
-            **{tag: [balance(value)] for tag, value in others.items()},
-        }, unit="JPY", standard="ifrs-full")).balance_sheet[0]
+        sheet = build_statements(
+            company(
+                {
+                    "Revenue": [flow(100)],
+                    "ProfitLoss": [flow(10)],
+                    "Borrowings": [balance(2354)],
+                    **{tag: [balance(value)] for tag, value in others.items()},
+                },
+                unit="JPY",
+                standard="ifrs-full",
+            )
+        ).balance_sheet[0]
         assert sheet.get("totalDebt") == total
 
     def test_a_zero_that_nothing_contradicts_is_kept(self):
-        tags = {"LongTermDebtNoncurrent": [balance(0)], "DebtInstrumentCarryingAmount": [balance(0)]}
+        tags = {
+            "LongTermDebtNoncurrent": [balance(0)],
+            "DebtInstrumentCarryingAmount": [balance(0)],
+        }
         assert newest(tags, "balance_sheet")["totalDebt"] == 0
 
     def test_small_differences_and_other_dates_do_not_count(self):

@@ -1,6 +1,6 @@
 .PHONY: help up down build restart logs logs-backend logs-frontend logs-db \
        shell-backend shell-frontend shell-db \
-       health test test-backend test-ci gen-types lock lock-upgrade \
+       health test test-backend test-ci gen-types lock lock-upgrade lint format \
        clean clean-volumes reset \
        migrate migrate-create migrate-history migrate-check \
        prod-build prod-up prod-down prod-logs smoke \
@@ -120,6 +120,12 @@ test-backend: ## Run backend pytest suite
 
 test-local: ## Run backend tests locally (no Docker)
 	cd backend && pytest -v --tb=short
+
+lint: ## Check the backend with ruff, as CI does
+	cd backend && uv run --frozen ruff check . && uv run --frozen ruff format --check .
+
+format: ## Format the backend and fix what ruff can
+	cd backend && uv run --frozen ruff check --fix . && uv run --frozen ruff format .
 
 lock: ## Update uv.lock after editing pyproject.toml, and export the requirements
 	cd backend && uv lock && $(EXPORT_REQUIREMENTS)

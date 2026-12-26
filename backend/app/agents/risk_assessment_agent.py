@@ -178,7 +178,7 @@ class RiskAssessmentAgent:
         market_by_date = {
             p["date"]: p["close"] for p in benchmark_prices if p.get("date") and p.get("close")
         }
-        shared = sorted(set(stock_by_date) & set(market_by_date))[-self.lookback_days:]
+        shared = sorted(set(stock_by_date) & set(market_by_date))[-self.lookback_days :]
         if len(shared) < self.MIN_OBSERVATIONS:
             return None
 
@@ -308,7 +308,9 @@ class RiskAssessmentAgent:
         max_dd = self.compute_max_drawdown(closes)
 
         risk_rating = self._risk_rating(
-            volatility.get("annual_volatility"), max_dd.get("max_drawdown_pct"), beta,
+            volatility.get("annual_volatility"),
+            max_dd.get("max_drawdown_pct"),
+            beta,
         )
 
         result = {
@@ -321,7 +323,8 @@ class RiskAssessmentAgent:
             **self.compute_var(daily_returns),
             "annualized_return": annualized_return,
             "risk_adjusted_return": self.compute_risk_adjusted_return(
-                annualized_return, volatility.get("annual_volatility"),
+                annualized_return,
+                volatility.get("annual_volatility"),
             ),
             "risk_rating": risk_rating,
             "observations": len(daily_returns),
@@ -331,6 +334,9 @@ class RiskAssessmentAgent:
 
         logger.info(
             "Risk assessment complete: rating=%s over %d sessions (%s → %s)",
-            risk_rating, len(daily_returns), result["window_start"], result["window_end"],
+            risk_rating,
+            len(daily_returns),
+            result["window_start"],
+            result["window_end"],
         )
         return result

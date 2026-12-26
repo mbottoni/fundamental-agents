@@ -27,9 +27,7 @@ from app.services import job_queue
 
 POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL")
 
-pytestmark = pytest.mark.skipif(
-    not POSTGRES_URL, reason="TEST_POSTGRES_URL is not set"
-)
+pytestmark = pytest.mark.skipif(not POSTGRES_URL, reason="TEST_POSTGRES_URL is not set")
 
 
 @pytest.fixture

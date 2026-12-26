@@ -19,7 +19,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import settings
-from app.core.config import settings
 from app.core.rate_limit import client_key, limiter
 from app.core.security import create_access_token, create_refresh_token
 
@@ -53,6 +52,7 @@ def _limit() -> int:
 
 
 # ── The key function ──────────────────────────────────────────
+
 
 class TestClientKey:
     def test_authenticated_request_keys_on_the_user(self):
@@ -99,6 +99,7 @@ class TestClientKey:
 
 
 # ── Enforcement ───────────────────────────────────────────────
+
 
 class TestEnforcement:
     def test_limit_is_actually_enforced(self, client: TestClient, limited):
@@ -148,7 +149,6 @@ class TestEnforcement:
         assert 429 in codes, "precondition: the limiter must be active"
 
         health = [
-            client.get("/healthz").status_code
-            for _ in range(settings.RATE_LIMIT_PER_MINUTE + 10)
+            client.get("/healthz").status_code for _ in range(settings.RATE_LIMIT_PER_MINUTE + 10)
         ]
         assert set(health) == {200}

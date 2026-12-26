@@ -46,35 +46,103 @@ class Provider:
         self.calls: list[tuple[str, dict]] = []
         self.routes: dict[str, object] = {
             "historical-price-eod/full": price_history(),
-            "profile": [{"symbol": "AAPL", "companyName": "Apple Inc.", "sector": "Technology",
-                         "industry": "Consumer Electronics", "exchange": "NASDAQ",
-                         "marketCap": 3e12, "beta": 1.2, "price": 200.0, "change": 2.0,
-                         "changePercentage": 1.01, "volume": 5e7, "averageVolume": 6e7}],
-            "quote": [{"symbol": "AAPL", "name": "Apple Inc.", "price": 200.0, "change": 1.5,
-                       "changePercentage": 0.75, "marketCap": 3e12, "volume": 5e7}],
-            "ratios": [{"priceToEarningsRatio": 30.0, "priceToBookRatio": 45.0,
-                        "priceToSalesRatio": 8.0, "priceToEarningsGrowthRatio": 2.0,
-                        "grossProfitMargin": 0.45, "operatingProfitMargin": 0.3,
-                        "netProfitMargin": 0.25, "currentRatio": 1.1,
-                        "debtToEquityRatio": 0.7, "interestCoverageRatio": 12.0,
-                        "dividendYield": 0.004, "dividendPayoutRatio": 0.15}],
-            "key-metrics": [{"evToEBITDA": 22.0, "returnOnEquity": 1.5, "returnOnAssets": 0.3,
-                             "returnOnInvestedCapital": 0.5, "returnOnCapitalEmployed": 0.6}],
-            "financial-growth": [{"revenueGrowth": 0.1, "netIncomeGrowth": 0.12,
-                                  "epsgrowth": 0.13}],
-            "biggest-gainers": [{"symbol": "AAA", "name": "AAA Corp", "price": 5.0,
-                                 "change": 0.5, "changesPercentage": 12.0}],
-            "biggest-losers": [{"symbol": "BBB", "name": "BBB Corp", "price": 4.0,
-                                "change": -0.4, "changesPercentage": -9.0}],
-            "most-actives": [{"symbol": "CCC", "name": "CCC Corp", "price": 9.0,
-                              "change": 0.1, "changesPercentage": 1.0}],
-            "sector-performance-snapshot": [{"date": "2026-11-27", "sector": "Technology",
-                                             "exchange": "NASDAQ", "averageChange": 1.2}],
+            "profile": [
+                {
+                    "symbol": "AAPL",
+                    "companyName": "Apple Inc.",
+                    "sector": "Technology",
+                    "industry": "Consumer Electronics",
+                    "exchange": "NASDAQ",
+                    "marketCap": 3e12,
+                    "beta": 1.2,
+                    "price": 200.0,
+                    "change": 2.0,
+                    "changePercentage": 1.01,
+                    "volume": 5e7,
+                    "averageVolume": 6e7,
+                }
+            ],
+            "quote": [
+                {
+                    "symbol": "AAPL",
+                    "name": "Apple Inc.",
+                    "price": 200.0,
+                    "change": 1.5,
+                    "changePercentage": 0.75,
+                    "marketCap": 3e12,
+                    "volume": 5e7,
+                }
+            ],
+            "ratios": [
+                {
+                    "priceToEarningsRatio": 30.0,
+                    "priceToBookRatio": 45.0,
+                    "priceToSalesRatio": 8.0,
+                    "priceToEarningsGrowthRatio": 2.0,
+                    "grossProfitMargin": 0.45,
+                    "operatingProfitMargin": 0.3,
+                    "netProfitMargin": 0.25,
+                    "currentRatio": 1.1,
+                    "debtToEquityRatio": 0.7,
+                    "interestCoverageRatio": 12.0,
+                    "dividendYield": 0.004,
+                    "dividendPayoutRatio": 0.15,
+                }
+            ],
+            "key-metrics": [
+                {
+                    "evToEBITDA": 22.0,
+                    "returnOnEquity": 1.5,
+                    "returnOnAssets": 0.3,
+                    "returnOnInvestedCapital": 0.5,
+                    "returnOnCapitalEmployed": 0.6,
+                }
+            ],
+            "financial-growth": [
+                {"revenueGrowth": 0.1, "netIncomeGrowth": 0.12, "epsgrowth": 0.13}
+            ],
+            "biggest-gainers": [
+                {
+                    "symbol": "AAA",
+                    "name": "AAA Corp",
+                    "price": 5.0,
+                    "change": 0.5,
+                    "changesPercentage": 12.0,
+                }
+            ],
+            "biggest-losers": [
+                {
+                    "symbol": "BBB",
+                    "name": "BBB Corp",
+                    "price": 4.0,
+                    "change": -0.4,
+                    "changesPercentage": -9.0,
+                }
+            ],
+            "most-actives": [
+                {
+                    "symbol": "CCC",
+                    "name": "CCC Corp",
+                    "price": 9.0,
+                    "change": 0.1,
+                    "changesPercentage": 1.0,
+                }
+            ],
+            "sector-performance-snapshot": [
+                {
+                    "date": "2026-11-27",
+                    "sector": "Technology",
+                    "exchange": "NASDAQ",
+                    "averageChange": 1.2,
+                }
+            ],
             "company-screener": [{"symbol": "DDD", "companyName": "DDD Corp", "marketCap": 5e9}],
             "search-symbol": [{"symbol": "AAPL", "name": "Apple Inc."}],
-            "search-name": [{"symbol": "APC.DE", "name": "Apple Inc."},
-                            {"symbol": "AAPL", "name": "Apple Inc."},
-                            {"symbol": "APPLX", "name": "Appleseed Fund"}],
+            "search-name": [
+                {"symbol": "APC.DE", "name": "Apple Inc."},
+                {"symbol": "AAPL", "name": "Apple Inc."},
+                {"symbol": "APPLX", "name": "Appleseed Fund"},
+            ],
         }
 
     def __call__(self, url, params=None, timeout=None):
@@ -142,7 +210,8 @@ class TestChart:
 
 class TestMarket:
     @pytest.mark.parametrize(
-        "path", ["/api/v1/market/gainers", "/api/v1/market/losers", "/api/v1/market/most-active"],
+        "path",
+        ["/api/v1/market/gainers", "/api/v1/market/losers", "/api/v1/market/most-active"],
     )
     def test_movers_are_served(self, client: TestClient, auth_headers, path):
         response = client.get(path, headers=auth_headers)
@@ -150,7 +219,9 @@ class TestMarket:
         assert isinstance(response.json(), list)
 
     def test_sector_performance_is_served(self, client: TestClient, auth_headers):
-        assert client.get("/api/v1/market/sector-performance", headers=auth_headers).status_code == 200
+        assert (
+            client.get("/api/v1/market/sector-performance", headers=auth_headers).status_code == 200
+        )
 
     def test_curated_lists_are_served(self, client: TestClient, auth_headers):
         assert client.get("/api/v1/market/lists", headers=auth_headers).status_code == 200
@@ -214,15 +285,11 @@ class TestScreener:
 
 class TestCompare:
     def test_two_tickers_are_compared(self, client: TestClient, auth_headers):
-        response = client.get(
-            "/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers
-        )
+        response = client.get("/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers)
         assert response.status_code == 200
 
     def test_identical_tickers_are_rejected(self, client: TestClient, auth_headers):
-        response = client.get(
-            "/api/v1/compare/?ticker1=AAPL&ticker2=AAPL", headers=auth_headers
-        )
+        response = client.get("/api/v1/compare/?ticker1=AAPL&ticker2=AAPL", headers=auth_headers)
         assert response.status_code == 400
 
 
@@ -271,7 +338,9 @@ class TestSymbolsOutsideThePlan:
         assert "not included" in response.json()["detail"]
 
     def test_batch_quotes_treat_a_refused_symbol_as_missing(self, client, auth_headers):
-        response = client.get("/api/v1/dashboard/quote-batch?symbols=MNST,KDP", headers=auth_headers)
+        response = client.get(
+            "/api/v1/dashboard/quote-batch?symbols=MNST,KDP", headers=auth_headers
+        )
         assert response.status_code == 200
 
 
@@ -305,7 +374,8 @@ class TestDashboardStats:
 class TestWatchlist:
     def test_add_list_and_remove(self, client: TestClient, auth_headers):
         created = client.post(
-            "/api/v1/watchlist/", json={"ticker": "AAPL", "notes": "watching"},
+            "/api/v1/watchlist/",
+            json={"ticker": "AAPL", "notes": "watching"},
             headers=auth_headers,
         )
         assert created.status_code == 201
@@ -320,13 +390,13 @@ class TestWatchlist:
         assert patched.status_code == 200
         assert patched.json()["notes"] == "updated"
 
-        assert client.delete(f"/api/v1/watchlist/{item_id}", headers=auth_headers).status_code == 204
+        assert (
+            client.delete(f"/api/v1/watchlist/{item_id}", headers=auth_headers).status_code == 204
+        )
         assert client.get("/api/v1/watchlist/", headers=auth_headers).json() == []
 
     def test_another_users_item_is_not_reachable(self, client: TestClient, auth_headers):
-        created = client.post(
-            "/api/v1/watchlist/", json={"ticker": "AAPL"}, headers=auth_headers
-        )
+        created = client.post("/api/v1/watchlist/", json={"ticker": "AAPL"}, headers=auth_headers)
         item_id = created.json()["id"]
 
         client.post(
@@ -339,16 +409,17 @@ class TestWatchlist:
         ).json()["access_token"]
         other = {"Authorization": f"Bearer {token}"}
 
-        assert client.delete(f"/api/v1/watchlist/{item_id}", headers=other).status_code in (403, 404)
+        assert client.delete(f"/api/v1/watchlist/{item_id}", headers=other).status_code in (
+            403,
+            404,
+        )
 
 
 class TestWhatThePagesShow:
     """A 200 is not enough: these were 200s with the values missing."""
 
     def test_every_comparison_value_is_filled_in(self, client: TestClient, auth_headers):
-        body = client.get(
-            "/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers
-        ).json()
+        body = client.get("/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers).json()
         for side in ("stock1", "stock2"):
             assert [k for k, v in body[side].items() if v is None] == []
         assert body["stock1"]["roic"] == 0.5  # invested capital, not capital employed
@@ -356,28 +427,31 @@ class TestWhatThePagesShow:
 
     def test_no_interest_expense_is_not_zero_coverage(self, client, auth_headers, provider):
         provider.routes["ratios"][0]["interestCoverageRatio"] = 0
-        body = client.get(
-            "/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers
-        ).json()
+        body = client.get("/api/v1/compare/?ticker1=AAPL&ticker2=MSFT", headers=auth_headers).json()
         assert body["stock1"]["interest_coverage"] is None
 
     def test_comparing_a_ticker_outside_the_plan_says_which(self, client, auth_headers, provider):
         ratios = provider.routes["ratios"]
         provider.routes["ratios"] = lambda p: REFUSED_SYMBOL if p["symbol"] == "MNST" else ratios
-        response = client.get(
-            "/api/v1/compare/?ticker1=AAPL&ticker2=MNST", headers=auth_headers
-        )
+        response = client.get("/api/v1/compare/?ticker1=AAPL&ticker2=MNST", headers=auth_headers)
         assert response.status_code == 404
         assert "MNST is not covered" in response.json()["detail"]
 
     def test_lists_have_prices_without_using_quotes(self, client, auth_headers, provider):
         provider.routes["profile"] = lambda p: [
-            {"symbol": p["symbol"], "companyName": p["symbol"] + " Inc.", "price": 10.0,
-             "change": 0.1, "changePercentage": 1.0, "marketCap": 1e9, "volume": 5}
+            {
+                "symbol": p["symbol"],
+                "companyName": p["symbol"] + " Inc.",
+                "price": 10.0,
+                "change": 0.1,
+                "changePercentage": 1.0,
+                "marketCap": 1e9,
+                "volume": 5,
+            }
         ]
-        stocks = client.get(
-            "/api/v1/market/lists/magnificent-7", headers=auth_headers
-        ).json()["stocks"]
+        stocks = client.get("/api/v1/market/lists/magnificent-7", headers=auth_headers).json()[
+            "stocks"
+        ]
         assert len(stocks) == 7
         assert all(v is not None for stock in stocks for v in stock.values())
         assert stocks[0]["name"] == "AAPL Inc."
@@ -387,9 +461,9 @@ class TestWhatThePagesShow:
         provider.routes["profile"] = lambda p: (
             [] if p["symbol"] == "TSLA" else [{"symbol": p["symbol"], "price": 10.0}]
         )
-        stocks = client.get(
-            "/api/v1/market/lists/magnificent-7", headers=auth_headers
-        ).json()["stocks"]
+        stocks = client.get("/api/v1/market/lists/magnificent-7", headers=auth_headers).json()[
+            "stocks"
+        ]
         assert {s["ticker"]: s["price"] for s in stocks}["TSLA"] is None
         assert sum(s["price"] is not None for s in stocks) == 6
 
@@ -403,8 +477,14 @@ class TestWhatThePagesShow:
 
         provider.routes["sector-performance-snapshot"] = snapshot
         body = client.get("/api/v1/market/sector-performance", headers=auth_headers).json()
-        assert body == [{"sector": "Technology", "changesPercentage": 1.2,
-                         "date": "2026-11-27", "exchange": "NASDAQ"}]
+        assert body == [
+            {
+                "sector": "Technology",
+                "changesPercentage": 1.2,
+                "date": "2026-11-27",
+                "exchange": "NASDAQ",
+            }
+        ]
         assert asked == sorted(asked, reverse=True) and len(set(asked)) == 3
 
     def test_a_sector_outage_is_asked_about_once(self, client, auth_headers, provider):
@@ -413,9 +493,7 @@ class TestWhatThePagesShow:
         assert response.status_code == 502
         assert len(provider.calls) == 1
 
-    def test_search_finds_a_company_by_name_us_listing_first(
-        self, client, auth_headers, provider
-    ):
+    def test_search_finds_a_company_by_name_us_listing_first(self, client, auth_headers, provider):
         provider.routes["search-symbol"] = []
         rows = client.get("/api/v1/dashboard/search?q=apple", headers=auth_headers).json()
         assert [row["symbol"] for row in rows] == ["AAPL", "APPLX", "APC.DE"]

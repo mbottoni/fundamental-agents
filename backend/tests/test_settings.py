@@ -172,7 +172,9 @@ def test_an_operator_can_verify_an_account_without_email(client, db, monkeypatch
 
     from app import crud, manage
 
-    client.post("/api/v1/auth/register", json={"email": "owner@example.com", "password": "TestPass123"})
+    client.post(
+        "/api/v1/auth/register", json={"email": "owner@example.com", "password": "TestPass123"}
+    )
     monkeypatch.setattr(manage, "SessionLocal", sessionmaker(bind=db.get_bind()))
 
     assert manage.main(["verify", "nobody@example.com"]) == 1

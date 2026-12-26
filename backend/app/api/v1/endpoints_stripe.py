@@ -68,9 +68,7 @@ def create_checkout_session(
         # build. `sessionId` stays for anything still calling the old way.
         return {"sessionId": checkout_session.id, "url": checkout_session.url}
     except stripe.error.StripeError as e:
-        logger.error(
-            "Stripe checkout error for user %d: %s", user_id, subscriptions.describe(e)
-        )
+        logger.error("Stripe checkout error for user %d: %s", user_id, subscriptions.describe(e))
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Payment processing error. Please try again.",
@@ -152,7 +150,8 @@ def cancel_subscription(
         )
         logger.info(
             "Subscription %s set to cancel at period end for user %d",
-            sub.id, current_user.id,
+            sub.id,
+            current_user.id,
         )
         return {
             "message": "Subscription will be cancelled at the end of the current billing period.",

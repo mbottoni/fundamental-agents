@@ -60,7 +60,9 @@ def run_migrations_online() -> None:
             # Two processes starting together must not both run the same
             # revision. The lock is released when the transaction ends.
             if connection.dialect.name == "postgresql":
-                connection.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK_KEY})
+                connection.execute(
+                    text("SELECT pg_advisory_xact_lock(:key)"), {"key": MIGRATION_LOCK_KEY}
+                )
             context.run_migrations()
 
 

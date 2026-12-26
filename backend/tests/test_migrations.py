@@ -73,7 +73,12 @@ def test_columns_added_by_the_startup_patcher_are_present(migrated_engine):
 # Every table that existed when start-up still called create_all(). Tables
 # added since then can only ever be created by their own revision.
 PRE_ALEMBIC_TABLES = (
-    "users", "analysisjobs", "reports", "watchlistitems", "analysissnapshots", "alerts",
+    "users",
+    "analysisjobs",
+    "reports",
+    "watchlistitems",
+    "analysissnapshots",
+    "alerts",
 )
 
 

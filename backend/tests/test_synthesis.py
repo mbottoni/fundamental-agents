@@ -109,8 +109,12 @@ class TestReportStructure:
     def test_scorecard_lists_every_factor(self, raw_data, valuation, risk):
         report = render(raw_data, valuation, risk)
         for label in (
-            "Valuation", "Profitability & Quality", "Financial Health",
-            "Growth", "Price Momentum", "News Sentiment",
+            "Valuation",
+            "Profitability & Quality",
+            "Financial Health",
+            "Growth",
+            "Price Momentum",
+            "News Sentiment",
         ):
             assert label in report
 
@@ -127,12 +131,20 @@ class TestReportStructure:
 
     def test_supplied_assessment_is_used(self, raw_data, valuation, risk):
         assessment = RecommendationEngine().evaluate(
-            metrics=metrics_payload(), valuation=valuation, technical=technical_payload(),
-            risk=risk, sentiment=sentiment_payload(), current_price=100.0,
+            metrics=metrics_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
+            sentiment=sentiment_payload(),
+            current_price=100.0,
         )
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
-            valuation=valuation, technical=technical_payload(), risk=risk,
+            raw_data=raw_data,
+            metrics=metrics_payload(),
+            sentiment=sentiment_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
             assessment=assessment,
         )
         assert assessment["recommendation"].upper() in report
@@ -149,24 +161,49 @@ class TestPeerSection:
                 {"symbol": "CCC", "name": "CCC Corp", "market_cap": 3e11},
             ],
             "comparisons": [
-                {"key": "pe_ratio", "label": "P/E", "company": 35.0, "peer_median": 40.0,
-                 "premium_discount": -0.125, "percentile": 66.7, "lower_is_better": True,
-                 "verdict": "13% below the peer median"},
-                {"key": "operating_margin", "label": "Operating Margin", "company": 0.28,
-                 "peer_median": 0.30, "premium_discount": -0.067, "percentile": 33.3,
-                 "lower_is_better": False, "verdict": "in line with peers"},
+                {
+                    "key": "pe_ratio",
+                    "label": "P/E",
+                    "company": 35.0,
+                    "peer_median": 40.0,
+                    "premium_discount": -0.125,
+                    "percentile": 66.7,
+                    "lower_is_better": True,
+                    "verdict": "13% below the peer median",
+                },
+                {
+                    "key": "operating_margin",
+                    "label": "Operating Margin",
+                    "company": 0.28,
+                    "peer_median": 0.30,
+                    "premium_discount": -0.067,
+                    "percentile": 33.3,
+                    "lower_is_better": False,
+                    "verdict": "in line with peers",
+                },
             ],
-            "sector": {"sector": "Technology", "industry": "Software", "sector_pe": 46.6,
-                       "industry_pe": 35.0, "vs_sector_pe": -0.25, "vs_industry_pe": 0.0,
-                       "as_of": "2026-08-14"},
+            "sector": {
+                "sector": "Technology",
+                "industry": "Software",
+                "sector_pe": 46.6,
+                "industry_pe": 35.0,
+                "vs_sector_pe": -0.25,
+                "vs_industry_pe": 0.0,
+                "as_of": "2026-08-14",
+            },
             "relative_valuation_score": 0.31,
             "summary": "Against 3 peers the company trades at a discount to its peer group.",
         }
 
     def test_peer_table_and_benchmarks_render(self, raw_data, valuation, risk, peers):
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
-            valuation=valuation, technical=technical_payload(), risk=risk, peers=peers,
+            raw_data=raw_data,
+            metrics=metrics_payload(),
+            sentiment=sentiment_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
+            peers=peers,
         )
         assert "## Peer & Sector Comparison" in report
         assert "AAA" in report and "BBB" in report
@@ -176,8 +213,13 @@ class TestPeerSection:
 
     def test_sector_comparison_states_which_way_it_runs(self, raw_data, valuation, risk, peers):
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
-            valuation=valuation, technical=technical_payload(), risk=risk, peers=peers,
+            raw_data=raw_data,
+            metrics=metrics_payload(),
+            sentiment=sentiment_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
+            peers=peers,
         )
         # vs_sector_pe of -0.25 means the company is below the sector.
         assert "the company trades 25% below" in report
@@ -186,15 +228,24 @@ class TestPeerSection:
 
     def test_margins_render_as_percentages(self, raw_data, valuation, risk, peers):
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
-            valuation=valuation, technical=technical_payload(), risk=risk, peers=peers,
+            raw_data=raw_data,
+            metrics=metrics_payload(),
+            sentiment=sentiment_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
+            peers=peers,
         )
         assert "28.00%" in report
 
     def test_missing_peers_are_explained(self, raw_data, valuation, risk):
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
-            valuation=valuation, technical=technical_payload(), risk=risk,
+            raw_data=raw_data,
+            metrics=metrics_payload(),
+            sentiment=sentiment_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
             peers={"error": "No comparable companies were available for this ticker."},
         )
         assert "No comparable companies" in report
@@ -205,13 +256,24 @@ class TestPeerSection:
         the peers; the section used to stop at the missing-peers line.
         """
         reason = "None of the 10 comparable companies listed for this ticker could be priced."
-        peers.update({
-            "peer_count": 0, "peers": [], "comparisons": [],
-            "relative_valuation_score": None, "summary": reason, "error": reason,
-        })
+        peers.update(
+            {
+                "peer_count": 0,
+                "peers": [],
+                "comparisons": [],
+                "relative_valuation_score": None,
+                "summary": reason,
+                "error": reason,
+            }
+        )
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics=metrics_payload(), sentiment=sentiment_payload(),
-            valuation=valuation, technical=technical_payload(), risk=risk, peers=peers,
+            raw_data=raw_data,
+            metrics=metrics_payload(),
+            sentiment=sentiment_payload(),
+            valuation=valuation,
+            technical=technical_payload(),
+            risk=risk,
+            peers=peers,
         )
         assert report.count(reason) == 1  # stated once, not as error and summary both
         assert "Technology sector P/E" in report
@@ -225,7 +287,12 @@ class TestPeerSection:
 class TestDegradedInputs:
     def test_renders_without_any_agent_output(self, raw_data):
         report = SynthesisReportingAgent().run(
-            raw_data=raw_data, metrics={}, sentiment={}, valuation={}, technical={}, risk={},
+            raw_data=raw_data,
+            metrics={},
+            sentiment={},
+            valuation={},
+            technical={},
+            risk={},
         )
         assert "## Investment Thesis" in report
         assert "HOLD" in report

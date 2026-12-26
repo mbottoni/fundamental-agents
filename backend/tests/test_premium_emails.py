@@ -7,7 +7,6 @@ address there; and "held" meant only "registered it first", because nothing
 checked the address had been verified.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -24,7 +23,9 @@ def _sign_up(client: TestClient, email: str = EMAIL) -> dict:
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
 
 
-def _status_after_a_request(client: TestClient, db: Session, headers: dict, email: str = EMAIL) -> str:
+def _status_after_a_request(
+    client: TestClient, db: Session, headers: dict, email: str = EMAIL
+) -> str:
     assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
     db.expire_all()
     return crud.get_user_by_email(db, email=email).subscription_status

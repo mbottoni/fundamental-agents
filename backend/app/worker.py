@@ -61,9 +61,7 @@ def _run_one(job_id: int, ticker: str) -> None:
         finally:
             hb.close()
 
-    heartbeat_thread = threading.Thread(
-        target=beat, name=f"heartbeat-{job_id}", daemon=True
-    )
+    heartbeat_thread = threading.Thread(target=beat, name=f"heartbeat-{job_id}", daemon=True)
     heartbeat_thread.start()
 
     try:
@@ -86,9 +84,7 @@ def _run_one(job_id: int, ticker: str) -> None:
             # like a final failure. Most are worth another try, because the provider did not answer.
             # One that another try cannot change, such as an unknown ticker, is
             # not.
-            job_queue.requeue_or_fail(
-                db, job_id, failure.message, retry=not failure.permanent
-            )
+            job_queue.requeue_or_fail(db, job_id, failure.message, retry=not failure.permanent)
     except Exception as e:  # noqa: BLE001 - one bad job must not stop the worker
         logger.error("Job %d raised: %s", job_id, e, exc_info=True)
         try:
@@ -160,7 +156,9 @@ class Worker:
     def run_forever(self) -> None:
         logger.info(
             "Analysis worker %s started (concurrency=%d, poll=%ss)",
-            self.worker_id, self.concurrency, settings.ANALYSIS_POLL_SECONDS,
+            self.worker_id,
+            self.concurrency,
+            settings.ANALYSIS_POLL_SECONDS,
         )
         last_reclaim = 0.0
         last_heartbeat = float("-inf")

@@ -100,7 +100,10 @@ def claim_next_job(
 
     logger.info(
         "Worker %s claimed job %d (%s), attempt %d",
-        worker_id, job.id, job.ticker, job.attempts,
+        worker_id,
+        job.id,
+        job.ticker,
+        job.attempts,
     )
     return job
 
@@ -150,7 +153,10 @@ def requeue_or_fail(db: Session, job_id: int, message: str, retry: bool = True) 
         db.commit()
         logger.warning(
             "Job %d (%s) failed on attempt %d, requeued: %s",
-            job.id, job.ticker, job.attempts, message,
+            job.id,
+            job.ticker,
+            job.attempts,
+            message,
         )
         return True
 
@@ -161,7 +167,10 @@ def requeue_or_fail(db: Session, job_id: int, message: str, retry: bool = True) 
     db.commit()
     logger.error(
         "Job %d (%s) failed permanently after %d attempt(s): %s",
-        job.id, job.ticker, job.attempts, message,
+        job.id,
+        job.ticker,
+        job.attempts,
+        message,
     )
     return False
 
