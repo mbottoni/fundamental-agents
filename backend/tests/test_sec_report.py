@@ -70,6 +70,39 @@ class TestContent:
         assert [y["year_end"] for y in report.chart_data["sec"]["years"]] == shown[::-1]
 
 
+class TestTheYearBefore:
+    def test_each_measure_is_shown_for_the_year_before_too(self):
+        found = valued()
+        found.income_statement[1]["netIncome"] = 80 * M
+        found.income_statement[1]["operatingIncome"] = 120 * M
+        report = build(found)
+        profitability = section(report.content, "Profitability")
+        assert "| Measure | Year ended 2025-12-31 | Year ended 2024-12-31 |" in profitability
+        # 120 of 900, and 80 of 900.
+        assert "| Operating margin | 15.0% | 13.3% |" in profitability
+        assert "| Net margin | 10.0% | 8.9% |" in profitability
+
+    def test_it_is_worked_out_from_that_year_only(self):
+        found = valued()
+        older = Statements(
+            income_statement=found.income_statement[1:],
+            balance_sheet=found.balance_sheet[1:],
+            cash_flow=found.cash_flow[1:],
+        )
+        expected = rating.measure(older)["leverage"]["de_ratio"]
+        shown = expected and f"{expected:.2f}"
+        row = re.search(r"^\| Debt to equity \| [^|]+ \| ([^|]+) \|$", build(found).content, re.M)
+        assert row.group(1).strip() == (shown or "Not available")
+
+    def test_with_one_year_there_is_no_year_before(self):
+        found = valued()
+        for rows in (found.income_statement, found.balance_sheet, found.cash_flow):
+            del rows[1:]
+        content = build(found).content
+        assert "| Measure | Newest year |" in content
+        assert "Year ended" not in section(content, "Profitability")
+
+
 class TestMissingFigures:
     def test_they_are_not_available_and_never_zero(self):
         found = valued(operatingIncome=None, totalDebt=None, freeCashFlow=None)
