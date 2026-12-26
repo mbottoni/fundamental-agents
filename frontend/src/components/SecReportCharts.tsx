@@ -4,6 +4,7 @@ import React from 'react';
 import type { ChartData, SecReportData, YearFigures } from '@/types';
 import ChartSection from './charts/ChartSection';
 import ChartTable from './charts/ChartTable';
+import MarginLines from './charts/MarginLines';
 import MetricBars from './charts/MetricBars';
 import YearBars from './charts/YearBars';
 import { BAR_FILL } from './charts/chartTheme';
@@ -58,6 +59,14 @@ export default function SecReportCharts({ data, sec }: { data: ChartData; sec: S
               ...FIGURES.map(({ field }) => fmtAmount(year[field], sec.currency)),
             ])}
         />
+      </ChartSection>
+
+      <ChartSection
+        title="Margins"
+        subtitle="Each as a share of that year's revenue. A year without the figures is a gap."
+        id="viz-margins"
+      >
+        <MarginLines years={sec.years} />
       </ChartSection>
 
       <div className="grid lg:grid-cols-2 gap-6">
