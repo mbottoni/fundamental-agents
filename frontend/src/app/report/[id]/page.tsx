@@ -58,7 +58,8 @@ function ReportPageContent() {
       {/* ── Top Bar ────────────────────────────────────────── */}
       <nav className="border-b border-gray-800 bg-gray-950/80 backdrop-blur-sm sticky top-0 z-50 print:hidden">
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-14">
+          {/* Wraps on a narrow phone, where the links do not fit in one row. */}
+          <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-2 min-h-14 py-2">
             <div className="flex items-center gap-4">
               <Link
                 href="/dashboard"
@@ -72,7 +73,7 @@ function ReportPageContent() {
               <span className="text-gray-700">|</span>
               <span className="text-gray-300 font-medium text-sm">Report #{reportId}</span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <InterfaceSwitch to="office" className="text-gray-400 hover:text-white transition text-sm" />
               {report && (
                 <>
