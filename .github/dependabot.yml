@@ -1,5 +1,5 @@
-# Weekly updates, at most two pull requests per ecosystem: minor and patch
-# together, majors together (#53). CI must pass before one is merged.
+# Weekly updates, one grouped pull request per ecosystem (#53). CI must pass
+# before one is merged.
 #
 # Python is not here: Dependabot would update uv.lock but not the exported
 # requirements files, which CI checks, so every pull request would fail. Run
@@ -11,7 +11,10 @@ updates:
     schedule: { interval: weekly }
     groups:
       minor-and-patch: { update-types: [minor, patch] }
-      major: { update-types: [major] }
+    ignore:
+      # Each major is a migration of its own (#200): done by hand, one at a time.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
