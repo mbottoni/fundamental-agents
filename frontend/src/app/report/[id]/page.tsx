@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import { ErrorBlock } from '@/components/PageState';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
 import RequireAuth from '@/components/RequireAuth';
-import { ReportCharts, ReportText, useReport } from '@/components/report/shared';
+import { ReportCharts, ReportNotice, ReportText, useReport } from '@/components/report/shared';
 
 function ReportPageContent() {
   const [activeSection, setActiveSection] = useState('');
@@ -140,6 +140,7 @@ function ReportPageContent() {
               prose-p:text-gray-300
               prose-hr:border-gray-800
             ">
+              <ReportNotice />
               <ReportText content={report.content} />
             </article>
 

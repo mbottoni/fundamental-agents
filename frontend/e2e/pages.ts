@@ -41,6 +41,12 @@ export const PAGES: {
   { path: `/verify-email?token=${LINK_TOKEN}`, ready: 'text=Email Verified!' },
   { path: '/pricing', ready: 'h1' },
   { path: '/pricing', name: '/pricing in classic', ready: 'h1', ui: 'classic' },
+  { path: '/terms', ready: 'h1' },
+  { path: '/terms', name: '/terms in classic', ready: 'h1', ui: 'classic' },
+  { path: '/privacy', ready: 'h1' },
+  { path: '/privacy', name: '/privacy in classic', ready: 'h1', ui: 'classic' },
+  { path: '/methodology', ready: 'h1' },
+  { path: '/methodology', name: '/methodology in classic', ready: 'h1', ui: 'classic' },
   { path: '/dashboard', ready: 'form', signedIn: true },
   { path: '/rating', ready: 'form', signedIn: true },
   {

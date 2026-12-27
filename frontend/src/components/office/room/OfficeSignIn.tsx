@@ -154,6 +154,17 @@ export function OfficeRegister() {
         </Button>
       </form>
       <p className="mt-6">
+        Creating an account accepts the{' '}
+        <Link href="/terms" className={LINK}>
+          terms
+        </Link>
+        . See also{' '}
+        <Link href="/privacy" className={LINK}>
+          privacy
+        </Link>
+        .
+      </p>
+      <p className="mt-4">
         Already have an account?{' '}
         <Link href="/login" className={LINK}>
           Sign in

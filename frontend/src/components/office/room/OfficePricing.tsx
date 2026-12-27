@@ -5,6 +5,7 @@ import React from 'react';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
 import { useAuth } from '@/hooks/useAuth';
 import { useCheckout } from '@/hooks/useCheckout';
+import { LEGAL_LINKS, NOT_ADVICE } from '@/lib/legalText';
 import { FEATURE_SECTIONS, PLANS } from '@/lib/pricingText';
 import PixelText from '../art/PixelText';
 import { Button, ButtonLink, Kit, Message, Panel, Table } from '../kit';
@@ -99,7 +100,16 @@ export default function OfficePricing() {
       </main>
 
       <footer className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 pb-8">
-        <p>Not investment advice.</p>
+        <p>{NOT_ADVICE}</p>
+        <ul className="flex flex-wrap gap-x-6 gap-y-2">
+          {LEGAL_LINKS.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} className="underline underline-offset-4">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <InterfaceSwitch to="classic" className="underline underline-offset-4" />
       </footer>
     </Kit>

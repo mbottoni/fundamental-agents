@@ -5,10 +5,12 @@
  * charts. Only the frame around them differs, so the two cannot disagree.
  */
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import React, { useEffect, useMemo } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useApi } from '@/hooks/useApi';
+import { METHOD, NOT_ADVICE } from '@/lib/legalText';
 import type { ChartData, Report } from '@/types';
 import { ErrorBlock, LoadingBlock } from '@/components/PageState';
 
@@ -104,5 +106,14 @@ export function ReportText({
     <ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }]]} components={components}>
       {content}
     </ReactMarkdown>
+  );
+}
+
+/** Above every report's text, in both interfaces (#46). */
+export function ReportNotice() {
+  return (
+    <p>
+      <em>{NOT_ADVICE}</em> <Link href={METHOD.path}>{METHOD.title}</Link>.
+    </p>
   );
 }

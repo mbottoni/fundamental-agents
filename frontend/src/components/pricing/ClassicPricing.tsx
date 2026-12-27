@@ -5,6 +5,7 @@ import Link from 'next/link';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
 import { useAuth } from '@/hooks/useAuth';
 import { useCheckout } from '@/hooks/useCheckout';
+import { LEGAL_LINKS, NOT_ADVICE } from '@/lib/legalText';
 import { FEATURE_SECTIONS, PLANS } from '@/lib/pricingText';
 
 export default function ClassicPricing() {
@@ -161,7 +162,13 @@ export default function ClassicPricing() {
             </button>
           </div>
         </div>
-        <p className="mt-12 text-center text-sm">
+        <p className="mt-12 text-center text-sm text-gray-600">{NOT_ADVICE}</p>
+        <p className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm">
+          {LEGAL_LINKS.map((link) => (
+            <Link key={link.href} href={link.href} className="text-gray-600 underline underline-offset-4">
+              {link.label}
+            </Link>
+          ))}
           <InterfaceSwitch to="office" className="text-gray-600 underline underline-offset-4" />
         </p>
       </div>
