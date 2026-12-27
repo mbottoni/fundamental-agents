@@ -129,7 +129,7 @@ export default function AlertsContent({ heading }: { heading: React.ReactNode })
                   <div className="flex items-center gap-2 mb-1.5">
                     <Link
                       href={`/chart/${alert.ticker}`}
-                      className="font-mono font-bold text-blue-400 hover:text-blue-300"
+                      className="inline-block min-w-6 font-mono font-bold text-blue-400 hover:text-blue-300"
                     >
                       {alert.ticker}
                     </Link>

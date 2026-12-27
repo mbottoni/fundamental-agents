@@ -130,7 +130,7 @@ export default function SubscriptionCard() {
             </p>
           )}
           {data.plan === 'free' && count === 0 && (
-            <Link href="/pricing" className="inline-block text-blue-400 hover:text-blue-300 text-sm underline">
+            <Link href="/pricing" className="inline-block py-1 text-blue-400 hover:text-blue-300 text-sm underline">
               See what Premium has
             </Link>
           )}

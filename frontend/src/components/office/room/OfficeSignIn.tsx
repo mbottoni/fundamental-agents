@@ -84,7 +84,7 @@ export function OfficeLogin() {
         </Button>
       </form>
       <p className="mt-6">
-        <Link href="/forgot-password" className={LINK}>
+        <Link href="/forgot-password" className={`${LINK} inline-block py-0.5`}>
           Forgot your password?
         </Link>
       </p>
@@ -206,7 +206,7 @@ export function OfficeForgotPassword() {
         </form>
       )}
       <p className="mt-6">
-        <Link href="/login" className={LINK}>
+        <Link href="/login" className={`${LINK} inline-block py-0.5`}>
           Back to login
         </Link>
       </p>
@@ -236,7 +236,7 @@ export function OfficeResetPassword() {
         <>
           <Message kind="bad">Invalid or missing reset token.</Message>
           <p className="mt-6">
-            <Link href="/forgot-password" className={LINK}>
+            <Link href="/forgot-password" className={`${LINK} inline-block py-0.5`}>
               Request a new reset link
             </Link>
           </p>
