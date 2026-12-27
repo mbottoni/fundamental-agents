@@ -15,6 +15,17 @@
   line-height: 1.5;
 }
 
+/* At least 24 pixels to tap (WCAG 2.5.8, #157). A link inside a sentence is
+   exempt and keeps its line; these are the ones that stand alone. */
+/* :where() gives these no weight, so a part's own size still wins. */
+:where(.kit) :where(nav, header, footer, td) a {
+  display: inline-block;
+  padding-block: 0.125rem;
+}
+:where(.kit) :where(button, summary) {
+  min-height: 1.5rem;
+}
+
 /* Printing is for what is on the page, on white paper. */
 @media print {
   .kit { background: #ffffff; color: #000000; }

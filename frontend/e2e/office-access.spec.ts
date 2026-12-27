@@ -218,3 +218,35 @@ for (const [width, height] of [
     expect(overlaps).toEqual([]);
   });
 }
+
+// WCAG 2.5.8: at least 24 pixels to tap. A link inside a sentence is exempt.
+test('on a phone, every control that stands alone is at least 24 pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const api = await FakeApi.start(page);
+  const pages: [string, string, boolean][] = [
+    ['/', 'h1', false], ['/pricing', 'h1', false], ['/login', 'h1', false], ['/register', 'h1', false],
+    ['/terms', 'h1', false], ['/office', 'form', true], ['/office/report/8', 'summary', true],
+    ['/office/desk', 'h1', true], ['/office/account', 'h1', true], ['/office/alerts', 'h1', true],
+  ];
+  const small: string[] = [];
+  for (const [path, ready, signedIn] of pages) {
+    if (signedIn) await api.signIn(page);
+    await visit(page, path);
+    await page.locator(ready).first().waitFor();
+    const found = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('a, button, input, select, summary, textarea')).flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        if (!box.width || !box.height) return [];
+        const sentence =
+          el.tagName === 'A' &&
+          getComputedStyle(el).display === 'inline' &&
+          (el.parentElement?.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 3;
+        const tooSmall = box.height < 24 || box.width < 24;
+        return !sentence && tooSmall ? [`"${(el.textContent ?? '').trim()}" ${box.width}x${box.height}`] : [];
+      })
+    );
+    small.push(...found.map((text) => `${path}: ${text}`));
+  }
+  expect(small).toEqual([]);
+  api.expectNothingUnexpected();
+});
