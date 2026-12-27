@@ -117,6 +117,7 @@ test('a report can be read while its charts are still loading', async ({ page })
   await visit(page, '/report/7');
   await expect(page.getByRole('heading', { name: 'AAPL report' })).toBeVisible();
   await expect(page.getByText('Loading the charts…')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'How reports are made' })).toHaveAttribute('href', '/methodology');
   // It is counted once its contents are read, which can be after the page shows this.
   await expect.poll(found).toBeGreaterThan(0);
 

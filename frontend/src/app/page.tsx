@@ -3,6 +3,7 @@ import Link from 'next/link';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
 import OfficeHome from '@/components/office/room/OfficeHome';
 import { HOME_FEATURES, HOME_LEAD } from '@/lib/homeText';
+import { LEGAL_LINKS } from '@/lib/legalText';
 import { chosen, UI_COOKIE } from '@/lib/ui';
 
 /* ── Stock data for marquees ─────────────────────────────────── */
@@ -449,6 +450,16 @@ function ClassicHome() {
                   <Link href="/register" className="text-sm text-gray-500 hover:text-gray-700 transition">Sign Up</Link>
                   <Link href="/dashboard" className="text-sm text-gray-500 hover:text-gray-700 transition">Dashboard</Link>
                   <InterfaceSwitch to="office" className="text-sm text-gray-500 hover:text-gray-700 transition" />
+                </div>
+              </div>
+              <div>
+                <h4 className="font-semibold text-sm mb-3">About</h4>
+                <div className="flex flex-col gap-2">
+                  {LEGAL_LINKS.map((link) => (
+                    <Link key={link.href} href={link.href} className="text-sm text-gray-500 hover:text-gray-700 transition">
+                      {link.label}
+                    </Link>
+                  ))}
                 </div>
               </div>
             </div>

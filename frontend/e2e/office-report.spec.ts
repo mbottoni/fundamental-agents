@@ -19,6 +19,9 @@ test('a new report opens directly, says who made each part, and has its charts',
   await expect(page.getByText('By the writer').first()).toBeVisible();
   await expect(page.getByText('This is an older report')).toHaveCount(0);
   await expect(page.getByText('This is not financial advice.').last()).toBeVisible();
+  // At the top too, with how reports are made (#46).
+  await expect(article(page).getByText(/not investment advice/).first()).toBeVisible();
+  await expect(article(page).getByRole('link', { name: 'How reports are made' })).toHaveAttribute('href', '/methodology');
   await expect(page.locator('#viz-years svg.recharts-surface').first()).toBeVisible();
   await expect(page.locator('#viz-margins svg.recharts-surface').first()).toBeVisible();
   // -1.33T of 4.7T, the newest year first.

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import React, { useEffect, useState } from 'react';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
-import { ReportCharts, ReportText, useReport } from '@/components/report/shared';
+import { ReportCharts, ReportNotice, ReportText, useReport } from '@/components/report/shared';
 import { PEOPLE, type PersonId } from '../art/people';
 import PixelText from '../art/PixelText';
 import { Button, Kit, Message, Panel, PanelState } from '../kit';
@@ -106,6 +106,7 @@ export default function OfficeReport({ reportId }: { reportId: string }) {
               {/* On a wide screen the list of sections stays beside the report. */}
               <article className="lg:grid lg:grid-cols-[10rem_minmax(0,1fr)] lg:gap-x-10 lg:[&>*:not(nav)]:col-start-2">
                 <div className={`${PROSE} mb-6`}>
+                  <ReportNotice />
                   <ReportText content={head} />
                 </div>
                 {isNew && chartData?.sec && (

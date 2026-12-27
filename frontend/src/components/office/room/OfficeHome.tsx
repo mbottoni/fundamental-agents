@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import InterfaceSwitch from '@/components/InterfaceSwitch';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { HOME_FEATURES, HOME_LEAD } from '@/lib/homeText';
+import { LEGAL_LINKS } from '@/lib/legalText';
 import { PEOPLE } from '../art/people';
 import PixelText from '../art/PixelText';
 import { Button, ButtonLink, Kit, Message, Panel, Window } from '../kit';
@@ -179,6 +180,15 @@ export default function OfficeHome() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 pb-8">
         <p>Financial data provided for educational purposes only. Not investment advice.</p>
+        <ul className="flex flex-wrap gap-x-6 gap-y-2">
+          {LEGAL_LINKS.map((link) => (
+            <li key={link.href}>
+              <Link href={link.href} className="underline underline-offset-4">
+                {link.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
         <InterfaceSwitch to="classic" className="underline underline-offset-4" />
       </footer>
 
