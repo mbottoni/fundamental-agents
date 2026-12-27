@@ -20,7 +20,7 @@ import logging
 import threading
 import time
 from contextvars import copy_context
-from typing import Any, Callable, Optional, Protocol
+from typing import Any, Callable, Optional, Protocol, cast
 
 import httpx
 
@@ -148,7 +148,8 @@ class RedisCache:
         if raw is None:
             return _MISS
         try:
-            return json.loads(raw)
+            # The client is synchronous; its types also allow the async one's.
+            return json.loads(cast("str | bytes", raw))
         except (TypeError, ValueError):
             return _MISS
 

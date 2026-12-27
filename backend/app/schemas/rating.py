@@ -21,7 +21,8 @@ class BusinessRating(BaseModel):
 class PriceRating(BusinessRating):
     """How the user's price compares with what the company earns."""
 
-    label: Optional[Literal["cheap", "fair", "expensive"]] = None
+    # Its own labels: a price is not strong or weak.
+    label: Optional[Literal["cheap", "fair", "expensive"]] = None  # type: ignore[assignment]
 
 
 class EstimatedValue(BaseModel):

@@ -9,6 +9,7 @@ Provides market-wide data:
 
 import logging
 from datetime import date, timedelta
+from functools import partial
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -173,10 +174,7 @@ def get_stock_list_detail(list_id: str, current_user: models.User = Depends(get_
         )
 
     profiles = client.get_many(
-        {
-            t: (lambda symbol=t: fmp_get("profile", {"symbol": symbol}, ttl=TTL_PROFILE))
-            for t in theme["tickers"]
-        }
+        {t: partial(fmp_get, "profile", {"symbol": t}, ttl=TTL_PROFILE) for t in theme["tickers"]}
     )
 
     if not any(profiles.values()):

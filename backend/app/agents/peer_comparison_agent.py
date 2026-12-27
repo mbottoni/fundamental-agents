@@ -251,7 +251,7 @@ class PeerComparisonAgent:
             ),
             None,
         )
-        if quality is not None:
+        if quality is not None and quality.premium_discount is not None:
             better = "more" if quality.premium_discount > 0 else "less"
             return (
                 f"Against {peer_count} peers the company {stance}, and is {better} profitable "
