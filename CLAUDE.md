@@ -38,6 +38,8 @@ make lock-upgrade                                 # take newer versions, on purp
 
 Every push to `main` builds and deploys, so without the lock a release of any package could reach the live site without a change here. CI fails if the lock or the generated files are stale, and the smoke test fails if the image holds anything else (`ops/check-packages.py`). Use the uv version CI pins: another one may format the files differently.
 
+**Updates** (#53): Dependabot (`.github/dependabot.yml`) opens weekly grouped pull requests for npm, the Actions and the Docker images. It leaves out Python, because it would not update the exported requirements, so run `make lock-upgrade` now and then. It ignores PostgreSQL's major versions, which cannot read the old data, and Python's and Node's, which CI pins. The Actions are pinned to commit SHAs, with the version in a comment. `main` is protected: the four CI checks must pass, and nothing is pushed to it directly or by force.
+
 Frontend checks (what CI runs — `.github/workflows/ci.yml`):
 
 ```bash

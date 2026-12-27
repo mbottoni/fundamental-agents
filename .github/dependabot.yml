@@ -1,0 +1,43 @@
+# Weekly updates, at most two pull requests per ecosystem: minor and patch
+# together, majors together (#53). CI must pass before one is merged.
+#
+# Python is not here: Dependabot would update uv.lock but not the exported
+# requirements files, which CI checks, so every pull request would fail. Run
+# `make lock-upgrade` instead (CLAUDE.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+      major: { update-types: [major] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: docker
+    directories: [/backend, /frontend]
+    schedule: { interval: weekly }
+    groups:
+      images: { patterns: ["*"] }
+    ignore:
+      # CI tests Python 3.11 and Node 22: change those on purpose, with CI.
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      compose: { patterns: ["*"] }
+    ignore:
+      # A new major version cannot read the old one's data: that needs
+      # pg_upgrade or a dump and restore (docs/deployment.md).
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
