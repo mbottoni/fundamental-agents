@@ -203,7 +203,7 @@ function ChartPageContent() {
                   <Tooltip
                     contentStyle={{ backgroundColor: '#111827', border: '1px solid #1f2937', borderRadius: '12px', fontSize: '12px' }}
                     labelStyle={{ color: '#9ca3af' }}
-                    formatter={(v: number | undefined, name: string | undefined) => [`$${(v ?? 0).toFixed(2)}`, name ?? '']}
+                    formatter={(v, name) => [`$${Number(v ?? 0).toFixed(2)}`, String(name ?? '')]}
                   />
                   <Area type="monotone" dataKey="close" stroke="#3b82f6" strokeWidth={2} fill="url(#priceGradient)" dot={false} name="Price" />
                   {activeIndicators.has('sma') && (
@@ -244,7 +244,7 @@ function ChartPageContent() {
                     tickFormatter={(v) => `${(v / 1e6).toFixed(0)}M`}
                   />
                   <Tooltip contentStyle={{ backgroundColor: '#111827', border: '1px solid #1f2937', borderRadius: '12px', fontSize: '12px' }}
-                    formatter={(v: number | undefined) => [`${((v ?? 0) / 1e6).toFixed(2)}M`, 'Volume'] as [string, string]}
+                    formatter={(v) => [`${(Number(v ?? 0) / 1e6).toFixed(2)}M`, 'Volume']}
                   />
                   <Bar dataKey="volume" fill="#374151" radius={[2, 2, 0, 0]} />
                 </BarChart>

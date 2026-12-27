@@ -34,7 +34,7 @@ export default function DividendChart({ data }: { data: { date: string; dividend
         <Tooltip
           isAnimationActive={!reducedMotion}
           contentStyle={{ backgroundColor: '#111827', border: '1px solid #1f2937', borderRadius: '12px', fontSize: '12px' }}
-          formatter={(v: number | undefined) => [`$${(v ?? 0).toFixed(4)}`, 'Dividend'] as [string, string]}
+          formatter={(v) => [`$${Number(v ?? 0).toFixed(4)}`, 'Dividend']}
         />
         <Bar dataKey="dividend" fill={COLORS.emerald} radius={[4, 4, 0, 0]} barSize={16} isAnimationActive={!reducedMotion} />
       </BarChart>
