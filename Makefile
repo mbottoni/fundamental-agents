@@ -22,25 +22,25 @@ help: ## Show this help message
 # ══════════════════════════════════════════════════════════════
 
 up: ## Start all services (with build)
-	docker-compose up --build
+	docker compose up --build
 
 up-d: ## Start all services in background
-	docker-compose up --build -d
+	docker compose up --build -d
 
 down: ## Stop all services
-	docker-compose down
+	docker compose down
 
 build: ## Rebuild all images without cache
-	docker-compose build --no-cache
+	docker compose build --no-cache
 
 restart: ## Restart all services
-	docker-compose down && docker-compose up --build
+	docker compose down && docker compose up --build
 
 restart-backend: ## Restart only the backend
-	docker-compose restart backend
+	docker compose restart backend
 
 restart-frontend: ## Restart only the frontend
-	docker-compose restart frontend
+	docker compose restart frontend
 
 # ══════════════════════════════════════════════════════════════
 # Production
@@ -85,29 +85,29 @@ prod-logs: ## Tail the local production stack's logs
 # ══════════════════════════════════════════════════════════════
 
 logs: ## Tail logs for all services
-	docker-compose logs -f
+	docker compose logs -f
 
 logs-backend: ## Tail backend logs
-	docker-compose logs -f backend
+	docker compose logs -f backend
 
 logs-frontend: ## Tail frontend logs
-	docker-compose logs -f frontend
+	docker compose logs -f frontend
 
 logs-db: ## Tail database logs
-	docker-compose logs -f db
+	docker compose logs -f db
 
 # ══════════════════════════════════════════════════════════════
 # Shell Access
 # ══════════════════════════════════════════════════════════════
 
 shell-backend: ## Open a shell in the backend container
-	docker-compose exec backend bash
+	docker compose exec backend bash
 
 shell-frontend: ## Open a shell in the frontend container
-	docker-compose exec frontend sh
+	docker compose exec frontend sh
 
 shell-db: ## Open a psql session in the database
-	docker-compose exec db psql -U user -d stock-analyzer
+	$(PSQL)
 
 # ══════════════════════════════════════════════════════════════
 # Testing
@@ -116,7 +116,7 @@ shell-db: ## Open a psql session in the database
 test: test-backend ## Run all tests
 
 test-backend: ## Run backend pytest suite
-	docker-compose exec backend pytest -v --tb=short
+	docker compose exec backend pytest -v --tb=short
 
 test-local: ## Run backend tests locally (no Docker)
 	cd backend && pytest -v --tb=short
@@ -146,16 +146,16 @@ gen-types: ## Regenerate frontend types from the backend's OpenAPI schema
 # ══════════════════════════════════════════════════════════════
 
 migrate: ## Run database migrations (alembic upgrade head)
-	docker-compose exec backend alembic upgrade head
+	docker compose exec backend alembic upgrade head
 
 migrate-create: ## Create a new migration (usage: make migrate-create MSG="add foo")
-	docker-compose exec backend alembic revision --autogenerate -m "$(MSG)"
+	docker compose exec backend alembic revision --autogenerate -m "$(MSG)"
 
 migrate-history: ## Show migration history
-	docker-compose exec backend alembic history
+	docker compose exec backend alembic history
 
 migrate-check: ## Fail if the models and the migrations have drifted apart
-	docker-compose exec backend alembic check
+	docker compose exec backend alembic check
 
 # ══════════════════════════════════════════════════════════════
 # Quick Smoke Tests
@@ -179,15 +179,15 @@ test-login: ## Login as test user (prints token)
 # ══════════════════════════════════════════════════════════════
 
 clean: ## Stop services and remove containers
-	docker-compose down --remove-orphans
+	docker compose down --remove-orphans
 
 clean-volumes: ## Stop services and remove all volumes (DELETES DB DATA)
-	docker-compose down -v --remove-orphans
+	docker compose down -v --remove-orphans
 
 reset: ## Full reset: remove everything and rebuild from scratch
-	docker-compose down -v --remove-orphans
-	docker-compose build --no-cache
-	docker-compose up -d
+	docker compose down -v --remove-orphans
+	docker compose build --no-cache
+	docker compose up -d
 
 # ══════════════════════════════════════════════════════════════
 # Utilities
@@ -196,11 +196,14 @@ reset: ## Full reset: remove everything and rebuild from scratch
 secret-key: ## Generate a new SECRET_KEY
 	@python3 -c "import secrets; print(secrets.token_urlsafe(64))"
 
+# psql as the database's own user, whatever docker-compose.yml names it.
+PSQL = docker compose exec db sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB" "$$@"' psql
+
 db-tables: ## List all tables in the database
-	docker-compose exec db psql -U user -d stock-analyzer -c "\dt"
+	$(PSQL) -c "\dt"
 
 db-users: ## List all users in the database
-	docker-compose exec db psql -U user -d stock-analyzer -c "SELECT id, email, is_verified, subscription_status, created_at FROM users;"
+	$(PSQL) -c "SELECT id, email, is_verified, subscription_status, created_at FROM users;"
 
 db-jobs: ## List all analysis jobs
-	docker-compose exec db psql -U user -d stock-analyzer -c "SELECT id, user_id, ticker, status, created_at FROM analysisjobs ORDER BY created_at DESC;"
+	$(PSQL) -c "SELECT id, user_id, ticker, status, created_at FROM analysisjobs ORDER BY created_at DESC;"
