@@ -40,7 +40,7 @@ jobs:
 
       # The compose file and site.caddy come from that same commit, so the
       # whole stack is the one that was tested together.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.image_tag }}
           sparse-checkout: |
@@ -51,13 +51,13 @@ jobs:
 
       # The deploy action itself comes from the branch the workflow was
       # started on, so a rollback uses today's deploy logic, not an old copy.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .deploy-action
           sparse-checkout: .github/actions/deploy
           sparse-checkout-cone-mode: false
 
-      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
