@@ -37,8 +37,9 @@ function storeTokens({ access_token, refresh_token }: Token) {
  *
  * Never ask for it again inside `work`: that would wait for ever.
  */
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  return navigator.locks ? navigator.locks.request('tokens', work) : work();
+async function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  // The lock's answer is the promise `work` returns, which `await` unwraps.
+  return navigator.locks ? await navigator.locks.request('tokens', work) : work();
 }
 
 /** See `newToken`. Only call this in turn. */
