@@ -67,7 +67,7 @@ def _refusal(chosen: dict[str, float], defaults: dict[str, float]) -> Optional[s
 def run(statements: Optional[Statements], today: date, chosen: dict[str, float]) -> Scenario:
     """The value per share with the chosen assumptions, and the usual ones for the rest."""
     reason = unusable(statements, today)
-    if reason:
+    if reason or statements is None:
         return Scenario(reason=reason)
 
     raw_data = dcf_input(statements)

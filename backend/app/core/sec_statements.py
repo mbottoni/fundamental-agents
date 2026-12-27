@@ -579,9 +579,9 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         return Statements()
     ends = _consecutive(ends)[:years]
 
-    name = company_facts.get("entityName")
+    entity = company_facts.get("entityName")
     result = Statements(
-        name=name.strip() or None if isinstance(name, str) else None,
+        name=entity.strip() or None if isinstance(entity, str) else None,
         currency=currency,
         standard=standard.name,
         form=_form(facts, standard.flows["netIncome"], currency, ends[0]),
@@ -599,11 +599,11 @@ def build_statements(company_facts: dict[str, Any], years: int = 5) -> Statement
         _derive(values)
 
         about = {"date": end, "reportedCurrency": currency, "period": "FY"}
-        for rows, names in (
+        for rows, fields in (
             (result.income_statement, INCOME_FIELDS),
             (result.balance_sheet, BALANCE_FIELDS),
             (result.cash_flow, CASH_FLOW_FIELDS),
         ):
-            rows.append({**about, **{n: values[n] for n in names if n in values}})
+            rows.append({**about, **{n: values[n] for n in fields if n in values}})
     _drop_old_share_basis(result.income_statement)
     return result
