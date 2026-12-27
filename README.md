@@ -59,4 +59,5 @@ deploys them.
 
 ## Licence
 
-There is no licence file yet: choosing one is the owner's decision (#51).
+All rights reserved (`LICENSE`). The code is public to read, but not licensed for
+reuse. That can be opened later; a licence given cannot be taken back (#51).
