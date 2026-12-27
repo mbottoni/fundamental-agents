@@ -5,9 +5,8 @@ import axios, {
   InternalAxiosRequestConfig,
 } from 'axios';
 import type { Token } from '@/types';
+import { API_BASE_URL } from './apiBase';
 import { isSignInRefused } from './errors';
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 const TIMEOUT_MS = 30000;
 

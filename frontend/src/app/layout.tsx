@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { connection } from 'next/server';
 import { Inter } from 'next/font/google';
 import '../styles/globals.css';
 import { AuthProvider } from '@/hooks/useAuth';
@@ -28,11 +29,14 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Made for each request, not ahead of time: the security policy's nonce
+  // (#42, `middleware.ts`) is new each time, and Next.js puts it on its scripts.
+  await connection();
   return (
     <html lang="en">
       <body className={inter.className}>
